@@ -31,6 +31,7 @@ from cogs.snacks import (
 )
 from db.activity import ActivityRepo, InteractionKind
 from db.badges import BadgeRepo
+from db.beta import BetaRepo
 from db.cravings import CravingRepo
 from db.database import Database
 from db.drawings import DrawingRepo
@@ -164,6 +165,7 @@ def bot(
 ) -> Iterator[app.WispBot]:
     wisp_bot = app.WispBot()
     wisp_bot.settings = SettingsRepo(db)
+    wisp_bot.beta = BetaRepo(db)
     wisp_bot.lives = LifeRepo(db)
     wisp_bot.story = LifeStoryRepo(db)
     wisp_bot.players = PlayerRepo(db)
@@ -1484,6 +1486,18 @@ async def test_feed_takes_one_and_adds_full_growth_bond(
 
 
 @pytest.mark.parametrize("key", ["sinewave", "cheese"])
+async def test_a_snack_or_the_free_snack_counts_as_beta_testing(
+    bot: app.WispBot, key: str
+) -> None:
+    await lay(bot)
+    await bot.activity_log.add_snack(GUILD_ID, USER_ID, "cheese")
+
+    await eat(bot, key)
+
+    assert USER_ID in await bot.beta.last_active(GUILD_ID)
+
+
+@pytest.mark.parametrize("key", ["sinewave", "cheese"])
 async def test_a_snack_fills_wellbeing_by_eight_not_health(
     bot: app.WispBot, key: str
 ) -> None:
@@ -1892,6 +1906,27 @@ async def test_buying_medicine_cures_him_and_pays_three(
     assert life.id is not None
     (given,) = await bot.story.recent(GUILD_ID, life.id)
     assert (given.kind, given.member_id) == ("medicine", USER_ID)
+
+
+async def test_medicine_counts_as_beta_testing(bot: app.WispBot) -> None:
+    await lay(bot)
+    await catch_cold(bot)
+    await bot.players.add_points(GUILD_ID, USER_ID, 10)
+    select = await medicine_select(bot)
+
+    await choose(bot, select, "medicine")
+
+    assert USER_ID in await bot.beta.last_active(GUILD_ID)
+
+
+async def test_medicine_refused_is_not_beta_testing(bot: app.WispBot) -> None:
+    await lay(bot)
+    await catch_cold(bot)
+    select = await medicine_select(bot)
+
+    await choose(bot, select, "medicine")
+
+    assert await bot.beta.last_active(GUILD_ID) == {}
 
 
 async def test_medicine_while_he_naps_gets_a_sleepy_line(

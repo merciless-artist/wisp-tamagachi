@@ -21,6 +21,7 @@ from cogs.conversation import Conversation
 from cogs.moody import MoodyMenu, draw, moody_round, post
 from cogs.moody_staff import list_messages
 from db.activity import ActivityRepo
+from db.beta import BetaRepo
 from db.database import Database
 from db.lives import LifeRepo
 from db.lunchbox import WispLunchboxRepo
@@ -339,6 +340,7 @@ def bot(
 ) -> Iterator[app.WispBot]:
     wisp_bot = app.WispBot()
     wisp_bot.settings = SettingsRepo(db)
+    wisp_bot.beta = BetaRepo(db)
     wisp_bot.lives = LifeRepo(db)
     wisp_bot.story = LifeStoryRepo(db)
     wisp_bot.players = PlayerRepo(db)
@@ -863,6 +865,18 @@ async def test_the_first_right_guess_wins_and_pays_once(
     assert len(menu.item.options) == 3
     stored = await bot.moody.get_round(GUILD_ID, round_id)
     assert stored is not None and stored.winner_id == MEMBER_ID
+
+
+async def test_every_guess_taken_counts_as_beta_testing(
+    bot: app.WispBot, server: FakeServer
+) -> None:
+    round_id, answer, wrong = await open_round(bot)
+
+    await guess(bot, server, round_id, wrong, MEMBER_ID)
+    await guess(bot, server, round_id, answer, SECOND_ID)
+    await guess(bot, server, round_id, answer, STRANGER_ID)
+
+    assert await bot.beta.last_active(GUILD_ID) == {MEMBER_ID: NOW, SECOND_ID: NOW}
 
 
 async def test_a_round_past_its_time_is_done(

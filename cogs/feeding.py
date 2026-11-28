@@ -283,6 +283,7 @@ async def credit_feed(
     events = feed(life, grant, user_id, now, health=track_health(grant, feeders))
     schedule_mess(life, rng)
     await bot.lives.save(guild_id, life)
+    await bot.beta.mark_active(guild_id, user_id, now)
     return events
 
 

@@ -17,6 +17,7 @@ import app
 from cogs import players
 from cogs.players import NameButton, NameModal, maybe_meet
 from db.activity import ActivityRepo, InteractionKind
+from db.beta import BetaRepo
 from db.database import Database
 from db.lives import LifeRepo
 from db.players import PlayerRepo
@@ -300,6 +301,19 @@ async def test_chat_credit_records_a_chat_with_no_bond_or_meal(
         for kind in (InteractionKind.CHAT, InteractionKind.POKE)
     ]
     assert (await bot.players.get(GUILD_ID, FIRST_USER)).bond == 0
+
+
+async def test_chatting_and_poking_do_not_count_as_beta_testing(
+    bot: app.WispBot, db: Database
+) -> None:
+    bot.beta = BetaRepo(db)
+    await lay(bot)
+    await enroll(bot)
+
+    assert (await players.credit_chat(bot, GUILD_ID, make_member(), NOW)).credited
+    assert (await players.credit_poke(bot, GUILD_ID, make_member(), NOW)).credited
+
+    assert await bot.beta.last_active(GUILD_ID) == {}
 
 
 @pytest.mark.parametrize(

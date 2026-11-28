@@ -1,5 +1,38 @@
 # Changelog
 
+## 2026-11-28 (Beta testing button and 14-day idle check)
+
+- **Join button:** `!wisp beta #waiting-room @role #feedback` saves the
+  waiting room, the Beta Testers role and the bug reports and feedback
+  channel, and posts (or edits) one plain post in the waiting room with a
+  **Join beta testing** button (`cogs/beta.py`, custom id `wisp:betajoin`, so
+  it survives restarts). Pressing it gives the role and starts the tester's
+  14 days; a member who already holds it is told so. `!wisp beta off` clears
+  the role: the check stops and the button says beta testing isn't open.
+  @everyone is refused.
+- **What counts as testing:** feeding a track, snacks and the free snack,
+  medicine, gifts, chores, every Rhyme Duel (counted or not), starting a
+  Craving and each guess, each Moody guess, a post in the feedback channel
+  (threads and forum posts too) and a vote in any poll. Looking (board,
+  leaderboard, Vault, status), chatting and poking don't count. Each is kept
+  in the new `tester_activity` table (`db/beta.py`, `bot.beta`). The mark is
+  the last write of each action, so a failed mark can never leave a feed,
+  snack, gift or Moody guess half done.
+- **Daily idle check:** once per UTC day per guild, Wisp takes the role from
+  every tester (staff never) whose last testing and last join are both more
+  than `BETA_IDLE` (14 days, `wisp/rules.py`) ago, with their first
+  `/wisp board` as the fallback. They are back in the waiting room and can
+  press the button again. Members are fetched one by one (no members
+  intent); one who left is forgotten as a tester; a missing permission stops
+  that guild's check and is reported once. No public announcement.
+- **Storage:** new tables `beta_testers` and `tester_activity`; new settings
+  `beta_role_id`, `waiting_room_channel_id`, `beta_button_message_id` and
+  `feedback_channel_id`. A one-time data fix
+  (`tester_activity_from_history`) fills `tester_activity` from what was
+  already stored, so current testers aren't removed on day one. Data fixes
+  can now name any table, not only `{lives}`.
+- `help_pings._holds` is now `holds_role`, shared with beta testing.
+
 ## 2026-11-27 (/wisp gift, Wisp's TV in order, his favorite shows)
 
 - **/wisp gift:** shows only the Vault's Gifts, privately, with the same two

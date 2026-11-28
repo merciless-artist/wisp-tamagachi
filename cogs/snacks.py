@@ -1120,6 +1120,7 @@ async def _take_medicine(
     cure_sniffles(life)
     await bot.lives.save(guild_id, life)
     await bot.players.add_points(guild_id, member.id, MEDICINE_POINTS)
+    await bot.beta.mark_active(guild_id, member.id, now)
     return life, player
 
 
@@ -1474,6 +1475,7 @@ async def _eat(
         guild_id, life.id, user_id, kind, bond, points, now, snack=snack.key
     )
     await bot.lives.save(guild_id, life)
+    await bot.beta.mark_active(guild_id, user_id, now)
     return _Meal(life, player, before, won, bought)
 
 

@@ -55,7 +55,8 @@ _CANNOT_GIVE: Final = (
 # ---
 
 
-def _holds(member: discord.Member, role: discord.Role) -> bool:
+def holds_role(member: discord.Member, role: discord.Role) -> bool:
+    """Whether `member` holds `role`."""
     return any(held.id == role.id for held in member.roles)
 
 
@@ -84,7 +85,7 @@ async def give_on_board(
     role = helper_role(guild, await bot.settings.get(guild.id))
     if role is None:
         return None
-    if _holds(member, role):
+    if holds_role(member, role):
         return True
     if (await bot.players.get(guild.id, member.id)).help_pings_off:
         return False
@@ -116,7 +117,7 @@ async def give_to_board_openers(
             continue
         try:
             member = await guild.fetch_member(player.user_id)
-            if _holds(member, role):
+            if holds_role(member, role):
                 continue
             await member.add_roles(role, reason=_BOARD_REASON)
         except discord.NotFound:
@@ -187,7 +188,7 @@ class HelpPingsButton(
         if role is None or not isinstance(member, discord.Member):
             await say_privately(interaction, _NO_ROLE)
             return
-        turning_on = not _holds(member, role)
+        turning_on = not holds_role(member, role)
         if turning_on:
             await member.add_roles(role, reason=_ON_REASON)
         else:

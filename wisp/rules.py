@@ -866,3 +866,13 @@ POKE_MOOD_WEIGHT = 12
 POKE_LONELY_WEIGHT = 8
 POKE_CRANKY_WEIGHT = 10
 POKE_SPOILED_WEIGHT = 8
+
+# ---
+# Beta testing
+# ---
+
+# A beta tester who does nothing with Wisp for more than BETA_IDLE loses the
+# Beta Testers role. The check runs at most once per UTC day per guild; its
+# loop wakes every BETA_SWEEP_EVERY to see whether the day's check is due.
+BETA_IDLE = timedelta(days=14)
+BETA_SWEEP_EVERY = timedelta(hours=1)

@@ -24,6 +24,7 @@ from cogs.life_loop import BeginButton, LifeLoop
 from cogs.lifetester import LifeTest
 from db.activity import ActivityRepo
 from db.badges import BadgeRepo
+from db.beta import BetaRepo
 from db.cravings import CravingRepo
 from db.database import Database
 from db.drawings import DrawingRepo
@@ -225,6 +226,7 @@ def bot(
 ) -> Iterator[app.WispBot]:
     wisp_bot = app.WispBot()
     wisp_bot.settings = SettingsRepo(db)
+    wisp_bot.beta = BetaRepo(db)
     wisp_bot.lives = LifeRepo(db)
     wisp_bot.story = LifeStoryRepo(db)
     wisp_bot.players = PlayerRepo(db)

@@ -298,7 +298,8 @@ async def _do_chore(
     bot = bot_of(interaction)
     user = interaction.user
     player = await bot.players.get(guild_id, user.id)
-    blocker = await member_blocker(bot, guild_id, user, discord.utils.utcnow())
+    now = discord.utils.utcnow()
+    blocker = await member_blocker(bot, guild_id, user, now)
     if blocker is not None:
         refusal = await chore_refusal_text(bot, guild_id, blocker)
         await say_privately(interaction, refusal)
@@ -312,6 +313,7 @@ async def _do_chore(
     except Refusal as refusal:
         await say_privately(interaction, str(refusal))
         return
+    await bot.beta.mark_active(guild_id, user.id, now)
     done, moment = _DONE[chore]
     line = bot.lines.pick(moment, mood(life), name=player.name or user.display_name)
     earned = f"+{CHORE_POINTS[chore]} WC"

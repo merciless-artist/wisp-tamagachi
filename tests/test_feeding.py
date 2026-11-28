@@ -26,6 +26,7 @@ from cogs.feeding import Feeding
 from cogs.share_links import ShareLinkResolver
 from cogs.studio import rules_text
 from db.activity import ActivityRepo, InteractionKind
+from db.beta import BetaRepo
 from db.database import Database
 from db.gifts import GiftRepo
 from db.keepsakes import KeepsakeRepo
@@ -156,6 +157,7 @@ def bot(
 ) -> Iterator[app.WispBot]:
     wisp_bot = app.WispBot()
     wisp_bot.settings = SettingsRepo(db)
+    wisp_bot.beta = BetaRepo(db)
     wisp_bot.lives = LifeRepo(db)
     wisp_bot.story = LifeStoryRepo(db)
     wisp_bot.players = PlayerRepo(db)
@@ -308,6 +310,19 @@ async def test_viibr_track_feeds_five_and_forwards(
     assert sends_without_pinging(server.mealtime.send.await_args.kwargs)
     assert post.method_calls == []
     server.house.send.assert_not_awaited()
+
+
+async def test_a_fed_track_counts_as_beta_testing(
+    cog: Feeding,
+    bot: app.WispBot,
+    message: MessageFactory,
+    ready: Life,
+) -> None:
+    before = discord.utils.utcnow().replace(microsecond=0)
+
+    await cog.on_message(message(f"new one {VIIBR_URL}"))
+
+    assert (await bot.beta.last_active(GUILD_ID))[FIRST_USER] >= before
 
 
 async def test_a_fed_track_fills_health_and_restarts_its_stretch(

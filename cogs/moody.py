@@ -197,12 +197,15 @@ async def _guess(interaction: discord.Interaction, round_id: int, chosen: int) -
         await say_privately(interaction, _ALREADY)
         return
     if chosen != answer.id:
+        await bot.beta.mark_active(guild_id, user_id, now)
         await say_privately(interaction, _NOPE)
         return
     if not await bot.moody.win(round_id, user_id):
+        await bot.beta.mark_active(guild_id, user_id, now)
         await say_privately(interaction, _TOO_LATE)
         return
     await bot.players.add_points(guild_id, user_id, MOODY_PHRASE_REWARD)
+    await bot.beta.mark_active(guild_id, user_id, now)
     shown = [phrases[option] for option in round_.options if option in phrases]
     said = "" if interaction.message is None else interaction.message.content
     await interaction.edit_original_response(

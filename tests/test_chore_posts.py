@@ -18,6 +18,7 @@ import app
 from cogs import assets
 from cogs import chores as chore_posts
 from cogs.chores import ChoreButton, chore_view, post_chores
+from db.beta import BetaRepo
 from db.database import Database
 from db.lives import LifeRepo
 from db.players import PlayerRepo
@@ -130,6 +131,7 @@ def bot(
 ) -> Iterator[app.WispBot]:
     wisp_bot = app.WispBot()
     wisp_bot.settings = SettingsRepo(db)
+    wisp_bot.beta = BetaRepo(db)
     wisp_bot.lives = LifeRepo(db)
     wisp_bot.story = LifeStoryRepo(db)
     wisp_bot.players = PlayerRepo(db)
@@ -751,6 +753,19 @@ async def test_a_later_press_is_told_it_is_already_done(bot: app.WispBot) -> Non
     assert private_replies(later) == [ALREADY_DONE]
     assert await points(bot, OTHER_USER_ID) == 0
     post.edit.assert_awaited_once()
+
+
+async def test_only_the_press_that_does_the_chore_counts_as_beta_testing(
+    bot: app.WispBot,
+) -> None:
+    life = await open_chore(bot, Chore.MESS)
+    assert life.id is not None
+    post = make_post(FIRST_POST_ID)
+    await press(bot, Chore.MESS, life.id, post)
+
+    await press(bot, Chore.MESS, life.id, post, OTHER_USER_ID)
+
+    assert set(await bot.beta.last_active(GUILD_ID)) == {USER_ID}
 
 
 @pytest.mark.parametrize(

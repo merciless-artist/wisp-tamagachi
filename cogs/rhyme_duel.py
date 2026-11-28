@@ -267,6 +267,7 @@ async def _record_play(
                 f"{left} left today."
             )
         best = await bot.players.record_rhyme_score(guild_id, user_id, points)
+        await bot.beta.mark_active(guild_id, user_id, now)
     return _Played(best, receipt)
 
 

@@ -37,6 +37,10 @@ _DEFINITIONS: dict[str, str] = {
         interaction_thread_id BIGINT NULL,
         interaction_message_id BIGINT NULL,
         helper_role_id BIGINT NULL,
+        beta_role_id BIGINT NULL,
+        waiting_room_channel_id BIGINT NULL,
+        beta_button_message_id BIGINT NULL,
+        feedback_channel_id BIGINT NULL,
         PRIMARY KEY (guild_id)
     """,
     "qualifying_roles": """
@@ -297,6 +301,18 @@ _DEFINITIONS: dict[str, str] = {
         applied_at DATETIME NOT NULL,
         PRIMARY KEY (name)
     """,
+    "beta_testers": """
+        guild_id BIGINT NOT NULL,
+        user_id BIGINT NOT NULL,
+        joined_at DATETIME NOT NULL,
+        PRIMARY KEY (guild_id, user_id)
+    """,
+    "tester_activity": """
+        guild_id BIGINT NOT NULL,
+        user_id BIGINT NOT NULL,
+        last_at DATETIME NOT NULL,
+        PRIMARY KEY (guild_id, user_id)
+    """,
     "suno_auth": """
         id TINYINT NOT NULL,
         client_id VARCHAR(255) NOT NULL,
@@ -337,6 +353,10 @@ _ADDED_COLUMNS: dict[str, dict[str, str]] = {
         "interaction_thread_id": "BIGINT NULL",
         "interaction_message_id": "BIGINT NULL",
         "helper_role_id": "BIGINT NULL",
+        "beta_role_id": "BIGINT NULL",
+        "waiting_room_channel_id": "BIGINT NULL",
+        "beta_button_message_id": "BIGINT NULL",
+        "feedback_channel_id": "BIGINT NULL",
     },
     "badges": {"removed_at": "DATETIME NULL"},
     "favorites": {"artist": "VARCHAR(100) NULL", "title": "VARCHAR(200) NULL"},
@@ -393,12 +413,31 @@ _RENAMED_BADGES: dict[str, str] = {"team_wisp": "team_viibr"}
 _BADGE_KEY_TABLES: tuple[str, ...] = ("badge_roles", "badges")
 
 # One-time changes to live data, by name, each run once per database and then
-# recorded in `data_fixes`. `{lives}` is the lives table.
+# recorded in `data_fixes`. Each `{name}` is the prefixed table of that name.
 # rockstar_streak_on_wellbeing: Mood folded into Wellbeing on 2026-11-06, so a
 # living Wisp's Rockstar streak, begun on the old Mood meter, starts over.
+# tester_activity_from_history: beta testing began on 2026-11-28, so each
+# member's last real action with Wisp before then is read from what was
+# already stored: interactions other than chats and pokes, fed tracks, gifts,
+# Cravings and medicine.
 _DATA_FIXES: dict[str, str] = {
     "rockstar_streak_on_wellbeing": (
         "UPDATE {lives} SET high_happiness_since = NULL WHERE ended_at IS NULL"
+    ),
+    "tester_activity_from_history": (
+        "INSERT INTO {tester_activity} (guild_id, user_id, last_at) "
+        "SELECT guild_id, user_id, seen FROM ("
+        "SELECT guild_id, user_id, MAX(at) AS seen FROM ("
+        "SELECT guild_id, user_id, at FROM {interactions} "
+        "WHERE kind NOT IN ('chat', 'poke') "
+        "UNION ALL SELECT guild_id, user_id, fed_at FROM {feeds} "
+        "UNION ALL SELECT guild_id, user_id, at FROM {gift_attempts} "
+        "UNION ALL SELECT guild_id, user_id, last_at FROM {cravings} "
+        "UNION ALL SELECT guild_id, member_id, at FROM {life_story} "
+        "WHERE kind = 'medicine' AND member_id IS NOT NULL"
+        ") AS done GROUP BY guild_id, user_id"
+        ") AS latest "
+        "ON DUPLICATE KEY UPDATE last_at = GREATEST(last_at, latest.seen)"
     ),
 }
 
@@ -508,7 +547,7 @@ async def _apply_data_fixes(db: Database) -> None:
     for name, statement in _DATA_FIXES.items():
         if name in applied:
             continue
-        await db.execute(statement.format(lives=db.t("lives")))
+        await db.execute(statement.format(**{table: db.t(table) for table in TABLES}))
         await db.execute(
             f"INSERT IGNORE INTO {db.t('data_fixes')} (name, applied_at) "
             "VALUES (%s, UTC_TIMESTAMP())",

@@ -21,6 +21,7 @@ from cogs.gifts import Gifts
 from cogs.wisp_lunchbox import lunchbox_text
 from db.activity import ActivityRepo, InteractionKind
 from db.badges import BadgeRepo
+from db.beta import BetaRepo
 from db.database import Database
 from db.drawings import DrawingRepo
 from db.gifts import GiftAttempt, GiftRepo
@@ -129,6 +130,7 @@ def bot(
 ) -> Iterator[app.WispBot]:
     wisp_bot = app.WispBot()
     wisp_bot.settings = SettingsRepo(db)
+    wisp_bot.beta = BetaRepo(db)
     wisp_bot.lives = LifeRepo(db)
     wisp_bot.story = LifeStoryRepo(db)
     wisp_bot.players = PlayerRepo(db)
@@ -798,6 +800,19 @@ async def test_every_gift_bought_adds_eight_wellbeing_and_ends_its_stretch(
     assert (await current_life(bot)).wellbeing == expected
 
 
+@pytest.mark.parametrize("roll", [KEEP, PASS])
+async def test_every_gift_given_counts_as_beta_testing(
+    bot: app.WispBot, cog: Gifts, roll: float
+) -> None:
+    await lay(bot)
+    cog.rng = FixedRandom(roll)
+    say(bot)
+
+    await give(bot, "alien_blue")
+
+    assert USER_ID in await bot.beta.last_active(GUILD_ID)
+
+
 async def test_a_refused_gift_adds_no_care(bot: app.WispBot) -> None:
     await lay(bot)
     await bot.players.spend(GUILD_ID, USER_ID, 100 - rules.GIFT_COST + 1)
@@ -806,6 +821,7 @@ async def test_a_refused_gift_adds_no_care(bot: app.WispBot) -> None:
     await give(bot, "alien_blue")
 
     assert (await current_life(bot)).wellbeing == rules.WELLBEING_START
+    assert await bot.beta.last_active(GUILD_ID) == {}
 
 
 async def test_a_collection_is_given_from_once_a_day(

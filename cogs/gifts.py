@@ -322,6 +322,7 @@ async def give_gift(
         await bot.players.add_bond(guild_id, member.id, bond)
         add_growth(life, GROWTH_PER_BOND_MOMENT)
     await bot.lives.save(guild_id, life)
+    await bot.beta.mark_active(guild_id, member.id, now)
     return GiftGiven(
         gift, outcome, completed, life, player, bond if kept else 0, before
     )

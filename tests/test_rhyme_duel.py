@@ -30,6 +30,7 @@ from cogs.rhyme_duel import (
 from cogs.rooms import NOT_JOINED, RoomError
 from cogs.vault import render_leaderboard
 from db.activity import ActivityRepo, InteractionKind
+from db.beta import BetaRepo
 from db.cravings import CravingRepo
 from db.database import Database
 from db.lives import LifeRepo
@@ -193,6 +194,7 @@ def bot(
 ) -> Iterator[app.WispBot]:
     wisp_bot = app.WispBot()
     wisp_bot.settings = SettingsRepo(db)
+    wisp_bot.beta = BetaRepo(db)
     wisp_bot.lives = LifeRepo(db)
     wisp_bot.story = LifeStoryRepo(db)
     wisp_bot.players = PlayerRepo(db)
@@ -742,6 +744,32 @@ async def test_a_duel_by_someone_who_cannot_feed_keeps_only_the_score(
     current = await bot.lives.current(GUILD_ID)
     assert current is not None
     assert current.growth == life.growth
+
+
+async def test_a_counted_duel_counts_as_beta_testing(
+    bot: app.WispBot, server: FakeServer, wisp_says: Callable[..., list[Any]]
+) -> None:
+    await lay(bot)
+    wisp_says(None)
+
+    await duel(bot, server, said("choir"))
+
+    assert USER_ID in await bot.beta.last_active(GUILD_ID)
+
+
+async def test_a_duel_that_does_not_count_is_still_beta_testing(
+    bot: app.WispBot, server: FakeServer, wisp_says: Callable[..., list[Any]]
+) -> None:
+    await lay(bot)
+    wisp_says(None)
+    newcomer = OTHER_USER_ID + 1
+    await bot.players.activate(GUILD_ID, newcomer, discord.utils.utcnow())
+    await bot.players.set_rhyme_language(GUILD_ID, newcomer, Language.EN)
+    cast(Turns, bot.wait_for).load(said("choir", user_id=newcomer))
+
+    await start(make_interaction(bot, server, newcomer, roles=()))
+
+    assert set(await bot.beta.last_active(GUILD_ID)) == {newcomer}
 
 
 async def test_a_counted_duel_adds_ten_wellbeing_and_restarts_its_stretch(

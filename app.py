@@ -32,6 +32,7 @@ from cogs.staff import (
 )
 from db.activity import ActivityRepo
 from db.badges import BadgeRepo
+from db.beta import BetaRepo
 from db.cravings import CravingRepo
 from db.database import Database
 from db.drawings import DrawingRepo
@@ -63,6 +64,7 @@ EXTENSIONS: tuple[str, ...] = (
     "cogs.snacks",
     "cogs.vault",
     "cogs.help_pings",
+    "cogs.beta",
     "cogs.shop",
     "cogs.wisp_lunchbox",
     "cogs.craving",
@@ -210,6 +212,7 @@ class WispBot(commands.Bot):
         self.drawings = DrawingRepo(self.db)
         self.cravings = CravingRepo(self.db)
         self.moody = MoodyRepo(self.db)
+        self.beta = BetaRepo(self.db)
         self.ai = chain_from_config()
         self.vision = vision_from_config()
         self.embedder = embedder_from_config()

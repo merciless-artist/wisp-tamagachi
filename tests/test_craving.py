@@ -18,6 +18,7 @@ from cogs import craving, groups, rhyme_duel
 from cogs.craving import CravingButton, GuessMenu, end_idle_cravings
 from cogs.games import craving_live
 from db.activity import ActivityRepo, InteractionKind
+from db.beta import BetaRepo
 from db.cravings import CravingRepo
 from db.database import Database
 from db.lives import LifeRepo
@@ -187,6 +188,7 @@ def bot(
 ) -> Iterator[app.WispBot]:
     wisp_bot = app.WispBot()
     wisp_bot.settings = SettingsRepo(db)
+    wisp_bot.beta = BetaRepo(db)
     wisp_bot.lives = LifeRepo(db)
     wisp_bot.story = LifeStoryRepo(db)
     wisp_bot.players = PlayerRepo(db)
@@ -381,6 +383,20 @@ async def test_a_wrong_guess_leaves_the_menu_and_gives_the_next_hint(
     ]
     stored = await bot.cravings.today(GUILD_ID, USER_ID, NOW)
     assert stored is not None and stored.guesses == ("cheese",)
+
+
+@pytest.mark.parametrize("pick", [CRAVED, "cheese"], ids=["right", "wrong"])
+async def test_starting_and_every_guess_count_as_beta_testing(
+    bot: app.WispBot, server: FakeServer, db: Database, pick: str
+) -> None:
+    await lay(bot)
+    await start(bot, server)
+    assert await bot.beta.last_active(GUILD_ID) == {USER_ID: NOW}
+    await db.execute(f"DELETE FROM {db.t('tester_activity')}")
+
+    await guess(bot, server, pick)
+
+    assert await bot.beta.last_active(GUILD_ID) == {USER_ID: NOW}
 
 
 async def test_three_wrong_guesses_lose_and_name_the_snack(

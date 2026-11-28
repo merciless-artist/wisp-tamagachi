@@ -283,8 +283,11 @@ async def test_a_living_wisps_mood_streak_is_cleared_once_for_wellbeing(
 
     again = await repo.current(1)
     assert again is not None and again.high_mood_since == started
-    assert await db.fetchall(f"SELECT name FROM {db.t('data_fixes')}") == [
-        {"name": "rockstar_streak_on_wellbeing"}
+    assert await db.fetchall(
+        f"SELECT name FROM {db.t('data_fixes')} ORDER BY name"
+    ) == [
+        {"name": "rockstar_streak_on_wellbeing"},
+        {"name": "tester_activity_from_history"},
     ]
 
 

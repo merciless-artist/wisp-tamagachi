@@ -256,6 +256,7 @@ async def _open_round(
     if round_ is None:
         snack = pick_craving(random.Random())
         round_ = await bot.cravings.start(room.guild.id, user.id, snack.key, now)
+        await bot.beta.mark_active(room.guild.id, user.id, now)
     await _post_round(bot, room, round_, line)
     await say_privately(interaction, f"♪ Your Craving is on in {room.mention}.")
 
@@ -416,6 +417,7 @@ async def _guess(
                         _feeling(await bot.lives.current(guild_id)),
                         snack=SNACK_BY_KEY[guess].name,
                     )
+            await bot.beta.mark_active(guild_id, user_id, now)
     if ended is not None:
         await _announce(bot, room, interaction.user, ended)
     elif round_ is None:

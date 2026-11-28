@@ -31,6 +31,10 @@ class Settings:
     the Interaction post and `interaction_message_id` its card of buttons.
     `helper_role_id` is the role pinged by the House posts that need a
     member's help: a mess, a tantrum and lights off.
+    `beta_role_id` is the Beta Testers role, None while beta testing is
+    closed. `waiting_room_channel_id` is where the Join beta testing post is,
+    `beta_button_message_id` that post, and `feedback_channel_id` the bug
+    reports and feedback channel, where posting counts as testing.
     """
 
     tracks_channel_id: int | None = None
@@ -57,6 +61,10 @@ class Settings:
     interaction_thread_id: int | None = None
     interaction_message_id: int | None = None
     helper_role_id: int | None = None
+    beta_role_id: int | None = None
+    waiting_room_channel_id: int | None = None
+    beta_button_message_id: int | None = None
+    feedback_channel_id: int | None = None
 
 
 _COLUMNS = tuple(field.name for field in fields(Settings))
