@@ -564,10 +564,10 @@ class Conversation(commands.Cog):
             if reply is None:
                 moment = _sick_moment(life, level) or _FALLBACK[level]
                 line = bot.lines.pick(moment, mood(life))
-                picture = talk_image(life, line, now, bot.talk.rng)
+                picture = talk_image(life, line, now, bot.talk.rng, text)
                 await _reply(bot, message, line, picture)
                 return
-            picture = talk_image(life, reply.text, now, bot.talk.rng)
+            picture = talk_image(life, reply.text, now, bot.talk.rng, text)
 
             async def send(text: str, view: discord.ui.View | None) -> discord.Message:
                 return await _reply(bot, message, text, picture, view)

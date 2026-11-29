@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-11-28 (He laughs along, smaller mood gifs)
+
+- **Laughing along:** when a member laughs at Wisp ("lol", "haha",
+  "*giggles*"), his answer can carry his stage's lol gif even if his own
+  words don't laugh (`talk_mood`/`talk_image` take what the member said as
+  `heard`). Angry, annoyed and crying still come first, and the gif still
+  shows only with MOOD_TALK_PICTURE_CHANCE.
+- **Smaller gifs:** every mood gif in `ASSETS/wispmoods/gifs` is half its
+  old width and height (about a third of the file size). Myra's full-size
+  originals stay local in `ASSETS/wispmoods/gifs_full_size` (gitignored).
+
 ## 2026-11-28 (Beta testing button and 14-day idle check)
 
 - **Join button:** `!wisp beta #waiting-room @role #feedback` saves the

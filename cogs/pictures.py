@@ -116,12 +116,12 @@ def sick_talk_image(life: Life, rng: random.Random) -> Path | None:
     return rng.choice(found) if found else None
 
 
-def talk_mood(life: Life, text: str, now: datetime) -> MoodGif | None:
+def talk_mood(life: Life, text: str, now: datetime, heard: str = "") -> MoodGif | None:
     """The mood gif that fits what he feels at `now` and says in `text`, or None.
 
     Starving or an unscolded tantrum is angry; else cranky or an open mess is
-    annoyed; else lonely (hangry hiding it or not) cries; else `text` that
-    laughs is lol.
+    annoyed; else lonely (hangry hiding it or not) cries; else lol when `text`
+    laughs, or when the member laughed in `heard` and he laughs along.
     """
     feelings = feelings_of(life, now)
     if feelings & _ANGRY_FEELINGS:
@@ -130,13 +130,17 @@ def talk_mood(life: Life, text: str, now: datetime) -> MoodGif | None:
         return MoodGif.ANNOYED
     if Feeling.LONELY in feelings or mood(life) is Mood.LONELY:
         return MoodGif.CRY
-    if _LAUGH.search(text):
+    if _LAUGH.search(text) or _LAUGH.search(heard):
         return MoodGif.LOL
     return None
 
 
-def talk_image(life: Life, text: str, now: datetime, rng: random.Random) -> Path | None:
+def talk_image(
+    life: Life, text: str, now: datetime, rng: random.Random, heard: str = ""
+) -> Path | None:
     """The picture for his answer `text` to a mention or a poke, or None.
+
+    `heard` is what the member said to him, empty for a poke.
 
     While he is sick it is a sick picture with SICK_TALK_PICTURE_CHANCE and
     otherwise none, never a mood gif. A living Wisp who is not sick shows the
@@ -149,7 +153,7 @@ def talk_image(life: Life, text: str, now: datetime, rng: random.Random) -> Path
         return sick_talk_image(life, rng)
     if life.phase is not Phase.ALIVE:
         return None
-    feeling = talk_mood(life, text, now)
+    feeling = talk_mood(life, text, now, heard)
     if feeling is None or rng.random() >= MOOD_TALK_PICTURE_CHANCE:
         return None
     return mood_image(life.stage, feeling, rng)

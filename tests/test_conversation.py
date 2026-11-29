@@ -3234,6 +3234,24 @@ def test_words_that_do_not_laugh(text: str) -> None:
     assert talk_mood(living(), text, START) is None
 
 
+def test_he_laughs_along_when_the_member_laughs() -> None:
+    assert talk_mood(living(), "you're silly", START, "lmao wisp") is MoodGif.LOL
+    assert talk_mood(living(), "you're silly", START, "hi wisp") is None
+
+
+def test_a_bad_mood_beats_laughing_along() -> None:
+    life = living(wellbeing=LONELY_BELOW - 1)
+
+    assert talk_mood(life, "you're silly", START, "lol") is MoodGif.CRY
+
+
+def test_the_lol_gif_shows_for_what_the_member_said() -> None:
+    life = living(stage=Stage.TEEN)
+
+    assert talk_image(life, "ok", START, SHOWS, heard="hahaha") is not None
+    assert talk_image(life, "ok", START, SHOWS) is None
+
+
 def test_the_mood_gif_shows_only_within_its_chance() -> None:
     life = living(stage=Stage.TEEN)
 
