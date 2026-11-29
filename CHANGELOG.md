@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-11-28 (His laughing face brings the lol gif)
+
+- **The lol gif is his to send:** when Wisp puts his `wisp_lol` or
+  `wisp_rofl` face in a reply, the answer always carries his stage's lol
+  gif, with no MOOD_TALK_PICTURE_CHANCE roll (`_LAUGH_FACE` in
+  `cogs/pictures.py`). The prompt is unchanged: he already picks his faces
+  sparingly. Angry, annoyed and crying still come first, and being sick
+  still shows no mood gif.
+
 ## 2026-11-28 (He laughs along, smaller mood gifs)
 
 - **Laughing along:** when a member laughs at Wisp ("lol", "haha",

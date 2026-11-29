@@ -52,6 +52,8 @@ _LAUGH: Final = re.compile(
     re.IGNORECASE,
 )
 """Words and action text that laugh: "lol", "hahaha", "*giggles*"."""
+_LAUGH_FACE: Final = re.compile(r"<a?:wisp_(?:lol|rofl):\d+>")
+"""His laughing faces as posted: choosing one is choosing the lol gif."""
 _ANGRY_FEELINGS: Final = frozenset({Feeling.STARVING, Feeling.TANTRUM})
 _ANNOYED_FEELINGS: Final = frozenset({Feeling.CRANKY, Feeling.MESS})
 
@@ -121,7 +123,8 @@ def talk_mood(life: Life, text: str, now: datetime, heard: str = "") -> MoodGif 
 
     Starving or an unscolded tantrum is angry; else cranky or an open mess is
     annoyed; else lonely (hangry hiding it or not) cries; else lol when `text`
-    laughs, or when the member laughed in `heard` and he laughs along.
+    laughs or wears one of his laughing faces, or when the member laughed in
+    `heard` and he laughs along.
     """
     feelings = feelings_of(life, now)
     if feelings & _ANGRY_FEELINGS:
@@ -130,7 +133,7 @@ def talk_mood(life: Life, text: str, now: datetime, heard: str = "") -> MoodGif 
         return MoodGif.ANNOYED
     if Feeling.LONELY in feelings or mood(life) is Mood.LONELY:
         return MoodGif.CRY
-    if _LAUGH.search(text) or _LAUGH.search(heard):
+    if _LAUGH.search(text) or _LAUGH_FACE.search(text) or _LAUGH.search(heard):
         return MoodGif.LOL
     return None
 
@@ -145,7 +148,7 @@ def talk_image(
     While he is sick it is a sick picture with SICK_TALK_PICTURE_CHANCE and
     otherwise none, never a mood gif. A living Wisp who is not sick shows the
     mood gif of `talk_mood` with MOOD_TALK_PICTURE_CHANCE, when his stage has
-    one on disk.
+    one on disk. A laughing face he chose himself always brings the lol gif.
     """
     if sickness(life) is not None:
         if rng.random() >= SICK_TALK_PICTURE_CHANCE:
@@ -154,7 +157,10 @@ def talk_image(
     if life.phase is not Phase.ALIVE:
         return None
     feeling = talk_mood(life, text, now, heard)
-    if feeling is None or rng.random() >= MOOD_TALK_PICTURE_CHANCE:
+    if feeling is None:
+        return None
+    chose = feeling is MoodGif.LOL and _LAUGH_FACE.search(text) is not None
+    if not chose and rng.random() >= MOOD_TALK_PICTURE_CHANCE:
         return None
     return mood_image(life.stage, feeling, rng)
 

@@ -3252,6 +3252,30 @@ def test_the_lol_gif_shows_for_what_the_member_said() -> None:
     assert talk_image(life, "ok", START, SHOWS) is None
 
 
+@pytest.mark.parametrize(
+    "face", ["<:wisp_lol:123>", "<:wisp_rofl:456>", "<a:wisp_lol:789>"]
+)
+def test_his_laughing_face_always_brings_the_lol_gif(face: str) -> None:
+    life = living(stage=Stage.TEEN)
+
+    picture = talk_image(life, f"you're silly {face}", START, HIDES)
+
+    assert picture is not None
+    assert "lol" in picture.name
+
+
+def test_a_bad_mood_beats_his_laughing_face() -> None:
+    life = living(stage=Stage.TEEN, wellbeing=LONELY_BELOW - 1)
+
+    assert talk_mood(life, "ok <:wisp_lol:123>", START) is MoodGif.CRY
+    assert talk_image(life, "ok <:wisp_lol:123>", START, HIDES) is None
+
+
+def test_his_other_faces_do_not_laugh() -> None:
+    assert talk_mood(living(), "hi <:wisp_happy:123>", START) is None
+    assert talk_mood(living(), "hi :wisp_lol:", START) is None
+
+
 def test_the_mood_gif_shows_only_within_its_chance() -> None:
     life = living(stage=Stage.TEEN)
 
