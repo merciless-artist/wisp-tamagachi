@@ -260,6 +260,13 @@ _TRACK_DROP_NOTE: Final = (
     f"your House, you can't eat it here, so send them to {TRACK_DROP}."
 )
 
+_LANGUAGES_NOTE: Final = (
+    "You speak English, Spanish and French fluently, the same three languages "
+    "your Rhyme Duel is played in. When someone writes to you in Spanish or "
+    "French, answer in that language, in your own voice. Never say you can't "
+    "speak them."
+)
+
 _STAGE_VOICES: Final = {
     Stage.BABY: (
         "You're a Baby right now, freshly hatched, and you can't make full "
@@ -646,10 +653,16 @@ STAGE_FACES: Final = {
     Stage.OLD_FOGEY: GROWN_FACES,
 }
 
-_SHOCKED: Final = "wisp_shocked"
-# The stages whose shocked face brings Myra's happy surprise gif, so he saves
-# it for good surprises.
-_HAPPY_SHOCK_STAGES: Final = frozenset({Stage.TEEN, Stage.ADULT})
+# Faces whose gif (Teen and Adult only) means one thing, so at those stages he
+# saves the face for it.
+_GIF_FACE_USES: Final = {
+    "wisp_shocked": "happy surprises, like good news or something amazing",
+    "wisp_skeptical": (
+        "when you are truly confused and don't get what someone means, never "
+        "for teasing, doubt or sass"
+    ),
+}
+_GIF_FACE_STAGES: Final = frozenset({Stage.TEEN, Stage.ADULT})
 
 # Myra's dance emojis and what each one shows.
 DANCES: Final = {
@@ -786,7 +799,7 @@ def _reactions(
     *,
     gif: bool,
     dances: Sequence[str] = (),
-    happy_shock: bool = False,
+    gif_faces: bool = False,
 ) -> str:
     parts = ["Reactions you can use:"]
     if expressions or dances:
@@ -802,10 +815,11 @@ def _reactions(
             "Always remember they are wrapped in colons. If you forget one, it will "
             "break the emoji. Don't do that."
         )
-    if happy_shock and _SHOCKED in expressions:
-        parts.append(
-            f"- Use :{_SHOCKED}: only for happy surprises, like good news or "
-            "something amazing."
+    if gif_faces:
+        parts.extend(
+            f"- Use :{name}: only for {use}."
+            for name, use in _GIF_FACE_USES.items()
+            if name in expressions
         )
     if dances:
         parts.append(
@@ -1125,9 +1139,10 @@ def build_prompt(
             expressions,
             gif=not baby,
             dances=dances,
-            happy_shock=stage in _HAPPY_SHOCK_STAGES,
+            gif_faces=stage in _GIF_FACE_STAGES,
         ),
         voice,
+        _LANGUAGES_NOTE,
     ]
     if (number := _STAGE_NUMBERS.get(stage)) is not None:
         system.append(_THINGS_YOU_KNOW.format(number=number))

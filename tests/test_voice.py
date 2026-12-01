@@ -1668,3 +1668,35 @@ def test_other_stages_use_their_shocked_face_freely(stage: Stage) -> None:
 
 def test_no_shocked_face_means_no_shock_rule() -> None:
     assert "only for happy surprises" not in prompt_for(Stage.TEEN).system
+
+
+@pytest.mark.parametrize("stage", [Stage.TEEN, Stage.ADULT])
+def test_a_teen_or_adult_saves_his_skeptical_face_for_real_confusion(
+    stage: Stage,
+) -> None:
+    system = build_prompt(
+        stage, Mood.HAPPY, speaker(), CONTEXT, "hey", expressions=["wisp_skeptical"]
+    ).system
+
+    assert ":wisp_skeptical: only for when you are truly confused" in system
+    assert "never for teasing, doubt or sass" in system
+    assert "only for happy surprises" not in system
+
+
+@pytest.mark.parametrize(
+    "stage", [Stage.BABY, Stage.CHILD, Stage.TEEN, Stage.ADULT, Stage.OLD_FOGEY]
+)
+def test_he_answers_spanish_and_french_in_kind_at_every_stage(stage: Stage) -> None:
+    system = prompt_for(stage).system
+
+    assert "You speak English, Spanish and French fluently" in system
+    assert "Never say you can't speak them." in system
+
+
+@pytest.mark.parametrize("stage", [Stage.CHILD, Stage.ROCKSTAR])
+def test_other_stages_use_their_skeptical_face_freely(stage: Stage) -> None:
+    system = build_prompt(
+        stage, Mood.HAPPY, speaker(), CONTEXT, "hey", expressions=["wisp_skeptical"]
+    ).system
+
+    assert "truly confused" not in system

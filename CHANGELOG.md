@@ -1,5 +1,19 @@
 # Changelog
 
+## 2026-12-01 (He speaks Spanish and French, "huh?" only when he's confused)
+
+- **Spanish and French:** asked in Spanish, Wisp said he didn't speak it,
+  then stuck to it when corrected. Every stage is now told he speaks
+  English, Spanish and French fluently, like his Rhyme Duel, answers in the
+  member's language and never says he can't (`_LANGUAGES_NOTE` in
+  `wisp/voice.py`).
+- **Skeptical means confused:** his `:wisp_skeptical:` face brings the
+  confused "huh?" gif, but his prompt never said what the face meant, so he
+  wore it for sass ("switching genres on me?"). A Teen or Adult Wisp is now
+  told to use it only when he truly doesn't get what someone means, never for
+  teasing, doubt or sass, the same way he saves `:wisp_shocked:` for happy
+  surprises (`_GIF_FACE_USES` in `wisp/voice.py`).
+
 ## 2026-12-01 (Caretaker goes to feeders, drawings retry a dropped connection)
 
 - **Caretaker is earned by feeding:** the helper role is given the first
