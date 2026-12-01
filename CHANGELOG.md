@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-12-01 (A wake-up video for every stage, and he knows his lamp bed)
+
+- **Every stage has its video:** Myra's poked-awake videos for Baby,
+  Child, Adult, Rockstar and Old Fogey join the Teen's in `ASSETS/wakeups`
+  (Baby and Child sleep in little lanterns). Checked: each has its picture
+  and its sound.
+- **He knows his bed:** every stage's prompt tells him his bed is a little
+  kerosene lamp he naps curled up in (`_BED_NOTE` in `wisp/voice.py`). The
+  Lights off chore and its lines stay as they are.
+- **Spec:** the Naps section says where he sleeps and that a poke that wakes
+  him brings his stage's video.
+
 ## 2026-12-01 (Poked awake in his lamp, with sound)
 
 - **Wake-up videos:** a poke that wakes Wisp from a nap now posts Myra's

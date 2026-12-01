@@ -1693,6 +1693,13 @@ def test_he_answers_spanish_and_french_in_kind_at_every_stage(stage: Stage) -> N
     assert "Never say you can't speak them." in system
 
 
+@pytest.mark.parametrize(
+    "stage", [Stage.BABY, Stage.CHILD, Stage.TEEN, Stage.ADULT, Stage.OLD_FOGEY]
+)
+def test_he_knows_his_bed_is_a_kerosene_lamp(stage: Stage) -> None:
+    assert "Your bed is a little kerosene lamp." in prompt_for(stage).system
+
+
 @pytest.mark.parametrize("stage", [Stage.CHILD, Stage.ROCKSTAR])
 def test_other_stages_use_their_skeptical_face_freely(stage: Stage) -> None:
     system = build_prompt(

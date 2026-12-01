@@ -267,6 +267,11 @@ _LANGUAGES_NOTE: Final = (
     "speak them."
 )
 
+_BED_NOTE: Final = (
+    "Your bed is a little kerosene lamp. You nap curled up inside it, and "
+    "being poked awake in there is the worst."
+)
+
 _STAGE_VOICES: Final = {
     Stage.BABY: (
         "You're a Baby right now, freshly hatched, and you can't make full "
@@ -1143,6 +1148,7 @@ def build_prompt(
         ),
         voice,
         _LANGUAGES_NOTE,
+        _BED_NOTE,
     ]
     if (number := _STAGE_NUMBERS.get(stage)) is not None:
         system.append(_THINGS_YOU_KNOW.format(number=number))
