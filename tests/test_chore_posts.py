@@ -408,9 +408,10 @@ async def test_a_tantrum_without_its_angry_gif_falls_back_to_its_old_picture(
 
 
 @pytest.mark.parametrize(
-    ("stage", "picture"), [(Stage.BABY, "nap.gif"), (Stage.TEEN, None)]
+    ("stage", "picture"),
+    [(Stage.BABY, "babysleep.gif"), (Stage.TEEN, "teensleep.gif")],
 )
-async def test_a_nap_post_shows_nap_gif_for_little_stages_and_text_after(
+async def test_a_nap_post_shows_his_stages_sleeping_gif(
     bot: app.WispBot, server: FakeServer, stage: Stage, picture: str | None
 ) -> None:
     life = await lay(bot, stage)

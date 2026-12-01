@@ -1462,13 +1462,13 @@ async def test_quiet_line_once_per_stretch(
 @pytest.mark.parametrize(
     ("stage", "picture"),
     [
-        (Stage.BABY, "nap.gif"),
-        (Stage.CHILD, "nap.gif"),
-        (Stage.TEEN, None),
-        (Stage.ADULT, None),
+        (Stage.BABY, "babysleep.gif"),
+        (Stage.CHILD, "childsleep.gif"),
+        (Stage.TEEN, "teensleep.gif"),
+        (Stage.ADULT, "adultsleep.gif"),
     ],
 )
-async def test_the_quiet_post_shows_the_nap_picture_only_while_young(
+async def test_the_quiet_post_shows_his_stages_sleeping_gif(
     cog: LifeLoop,
     bot: app.WispBot,
     server: FakeServer,

@@ -9,10 +9,12 @@ from cogs import assets
 from cogs.assets import (
     ASSETS_DIR,
     MOOD_GIFS,
+    NAP_GIFS,
     WAKE_VIDEOS,
     MoodGif,
     asset_image,
     mood_image,
+    nap_image,
     stage_art,
     wake_video,
 )
@@ -269,3 +271,14 @@ def test_the_teen_wake_video_is_on_disk() -> None:
     assert wake_video(Stage.TEEN, random.Random(0)) == (
         ASSETS_DIR / WAKE_VIDEOS / "teenpoke.mp4"
     )
+
+
+@pytest.mark.parametrize("stage", GROWN)
+def test_every_hatched_stage_has_a_sleeping_gif_on_disk(stage: Stage) -> None:
+    assert nap_image(stage) == (
+        ASSETS_DIR / NAP_GIFS / f"{assets.stage_name(stage)}sleep.gif"
+    )
+
+
+def test_the_egg_has_no_sleeping_gif() -> None:
+    assert nap_image(Stage.EGG) is None

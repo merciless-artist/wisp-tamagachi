@@ -7,7 +7,7 @@ from enum import StrEnum, auto
 from pathlib import Path
 from typing import Final
 
-from wisp.rules import NAP_STAGES, Gift, Stage
+from wisp.rules import Gift, Stage
 
 ASSETS_DIR: Final = Path(__file__).resolve().parent.parent / "ASSETS"
 BANNERS: Final = "wisp-studio-rooms"
@@ -20,6 +20,9 @@ A gif for several stages names them all with dashes: `teen-adulthappy.gif`.
 WAKE_VIDEOS: Final = "wakeups"
 """The folder under ASSETS with Myra's poked-awake videos, `<stage>poke.mp4`."""
 _WAKE_KIND: Final = "poke"
+NAP_GIFS: Final = "naps"
+"""The folder under ASSETS with Myra's gifs of him asleep, `<stage>sleep.gif`."""
+_NAP_KIND: Final = "sleep"
 _ART_FORMATS: Final = (".gif", ".png")
 
 
@@ -78,10 +81,12 @@ def moment_image(name: str) -> Path | None:
 
 
 def nap_image(stage: Stage) -> Path | None:
-    """The nap picture while Wisp is young enough to have one, else None."""
-    if stage not in NAP_STAGES:
-        return None
-    return asset_image(ASSETS_DIR / "moments", "nap")
+    """Myra's gif of Wisp at `stage` asleep in his lamp bed, or None.
+
+    Named as `_stage_file` says (`teensleep.gif`), picked at random when a
+    stage has several.
+    """
+    return _stage_file(NAP_GIFS, ".gif", stage, [_NAP_KIND], random.Random())
 
 
 def _stage_file(

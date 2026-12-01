@@ -437,9 +437,6 @@ QUIET_AFTER = timedelta(hours=9)
 # so its posts can be read.
 TEST_STEP_PAUSE = timedelta(seconds=8)
 
-# The stages that have nap art, and so show it when he is woken or goes quiet.
-NAP_STAGES: Final = frozenset({Stage.BABY, Stage.CHILD})
-
 # ---
 # Snacks
 # ---

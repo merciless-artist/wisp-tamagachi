@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-12-01 (Every stage naps on camera in his lamp)
+
+- **Sleeping gifs for every stage:** Myra's gifs of Wisp asleep in his lamp
+  bed (Baby and Child in their lanterns) live in `ASSETS/naps` as
+  `<stage>sleep.gif`. The nap post and the "House has gone quiet" post show
+  his stage's one, so Teen, Adult, Rockstar and Old Fogey get a picture for
+  the first time (`nap_image` in `cogs/assets.py`). NAP_STAGES is gone, and
+  the old `moments/nap.gif` is no longer used.
+- **Wake-up fallbacks:** a poke that wakes him shows his stage's video,
+  else his annoyed gif, else his sleeping gif.
+
 ## 2026-12-01 (A wake-up video for every stage, and he knows his lamp bed)
 
 - **Every stage has its video:** Myra's poked-awake videos for Baby,

@@ -1488,13 +1488,15 @@ def house_pictures(server: FakeServer) -> list[str | None]:
 @pytest.mark.parametrize(
     ("stage", "pictures"),
     [
-        (Stage.BABY, {"babyannoyed.gif"}),
-        (Stage.CHILD, {"childannoyed.gif"}),
+        (Stage.BABY, {"babypoke.mp4"}),
+        (Stage.CHILD, {"childpoke.mp4"}),
         (Stage.TEEN, {"teenpoke.mp4"}),
-        (Stage.ADULT, {"adultannoyed.gif", "teen-adultsus.gif"}),
+        (Stage.ADULT, {"adultpoke.mp4"}),
+        (Stage.ROCKSTAR, {"rockstarpoke.mp4"}),
+        (Stage.OLD_FOGEY, {"oldfogeypoke.mp4"}),
     ],
 )
-async def test_waking_him_shows_his_wake_video_else_his_annoyed_gif(
+async def test_waking_him_shows_his_stages_wake_video(
     bot: app.WispBot,
     ai: AsyncMock,
     message: MessageFactory,
@@ -1519,9 +1521,14 @@ async def test_waking_him_shows_his_wake_video_else_his_annoyed_gif(
 
 @pytest.mark.parametrize(
     ("stage", "picture"),
-    [(Stage.BABY, "nap.gif"), (Stage.CHILD, "nap.gif"), (Stage.TEEN, None)],
+    [
+        (Stage.BABY, "babysleep.gif"),
+        (Stage.TEEN, "teensleep.gif"),
+        (Stage.ADULT, "adultannoyed.gif"),
+        (Stage.ROCKSTAR, None),
+    ],
 )
-async def test_without_an_annoyed_gif_waking_him_shows_the_nap_picture_while_young(
+async def test_without_a_video_waking_him_shows_his_annoyed_then_sleeping_gif(
     bot: app.WispBot,
     ai: AsyncMock,
     message: MessageFactory,
@@ -1534,8 +1541,11 @@ async def test_without_an_annoyed_gif_waking_him_shows_the_nap_picture_while_you
     stage: Stage,
     picture: str | None,
 ) -> None:
-    (tmp_path / "moments").mkdir()
-    (tmp_path / "moments" / "nap.gif").write_bytes(b"GIF89a")
+    (tmp_path / "naps").mkdir()
+    for name in ("babysleep.gif", "teensleep.gif", "adultsleep.gif"):
+        (tmp_path / "naps" / name).write_bytes(b"GIF89a")
+    (tmp_path / assets.MOOD_GIFS).mkdir(parents=True)
+    (tmp_path / assets.MOOD_GIFS / "adultannoyed.gif").write_bytes(b"GIF89a")
     monkeypatch.setattr(assets, "ASSETS_DIR", tmp_path)
     await lay(bot, stage)
     await cog.on_message(message("anyone here", author=MEMBERS[SECOND]))
@@ -2232,7 +2242,7 @@ async def test_a_poke_wakes_him_cranky_with_no_wellbeing_plus(
     assert "woken up from a nap" in prompt.system
     assert "this poke woke you up" in prompt.user
     (shown,) = house_pictures(server)
-    assert shown in {"adultannoyed.gif", "teen-adultsus.gif"}
+    assert shown == "adultpoke.mp4"
 
 
 async def test_waking_him_with_the_lights_on_leaves_the_lights_post_open(
