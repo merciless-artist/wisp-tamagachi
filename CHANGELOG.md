@@ -1,5 +1,27 @@
 # Changelog
 
+## 2026-11-30 (His faces bring Myra's Teen and Adult gifs, GG after games)
+
+- **New mood gifs:** Myra's Teen and Adult gifs, halved, in
+  `ASSETS/wispmoods/gifs` as `teen-adult<mood>.gif`: confused, sus, cocky,
+  happy, sleepy (two), surprised and gg. A gif named for several stages
+  with dashes belongs to each of them (`mood_image`). Her full-size
+  originals stay local in `gifs_full_size`.
+- **Faces pick the gif:** the face he wears in a reply brings its gif
+  (`_FACE_MOODS` in `cogs/pictures.py`): skeptical confused, meh sus, wink
+  cocky, happy happy, yawn and sleepy sleepy, shocked surprised. They show
+  with MOOD_TALK_PICTURE_CHANCE; a laughing face still always brings the
+  lol gif, and angry, annoyed and crying still come first. A stage with no
+  gif for that mood shows none.
+- **Sus is annoyed too:** the sus gif joins the annoyed gifs for Teen and
+  Adult (`_ALSO_SHOWN`).
+- **Happy surprises only:** a Teen or Adult Wisp is told to save
+  `:wisp_shocked:` for happy surprises, since its gif is a big smiling one.
+- **GG after games:** a Teen or Adult Wisp ends every Rhyme Duel summary and
+  every Wisp's Craving ending with the GG gif (`gg_art` in `cogs/games.py`).
+- **Set aside:** the two looking-around gifs and the happy bounce stay
+  unused in `ASSETS/wispmoods/old_sparks`.
+
 ## 2026-11-28 (His laughing face brings the lol gif)
 
 - **The lol gif is his to send:** when Wisp puts his `wisp_lol` or

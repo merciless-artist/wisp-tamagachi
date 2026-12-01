@@ -1,17 +1,22 @@
 """What every game with Wisp shares: the member's room and the reward.
 
 Games run in the member's room, one at a time, and a counted game gives the
-same bond, growth, Wellbeing and wisp coin whichever game it was.
+same bond, growth, Wellbeing and wisp coin whichever game it was. Every game
+ends with Wisp's GG gif where his stage has one.
 """
 
+import random
 from dataclasses import dataclass
 from datetime import datetime
+from pathlib import Path
 from typing import TYPE_CHECKING, Final
 
 import discord
 from discord import app_commands
 
+from cogs.assets import MoodGif, mood_image
 from cogs.channels import where_of
+from cogs.pictures import Picture, art_kwargs
 from cogs.players import FROZEN_REASON, bot_of, is_frozen, no_wisp_text, say_privately
 from cogs.rooms import NOT_JOINED, RoomError, open_room
 from db.activity import InteractionKind
@@ -32,6 +37,7 @@ from wisp.voice import MINI_COIN_EMOJI
 if TYPE_CHECKING:
     from app import WispBot
 
+_NO_PING: Final = discord.AllowedMentions.none()
 ROOM_BUSY: Final = (
     "♪ You already have a game going in your storage locker. Finish that one first."
 )
@@ -163,3 +169,37 @@ async def reward_game(
         meter_receipt("Wellbeing", before, life.wellbeing),
         with_emoji(bot.emoji(MINI_COIN_EMOJI), f"+{PLAY_POINTS} WC"),
     )
+
+
+# ---
+# After a game
+# ---
+
+
+def gg_image(life: Life | None) -> Path | None:
+    """Myra's GG gif of living Wisp at his stage for a game's end, or None.
+
+    Only the stages she drew one for have it.
+    """
+    if life is None or life.phase is not Phase.ALIVE:
+        return None
+    return mood_image(life.stage, MoodGif.GG, random.Random())
+
+
+async def send_with_gg(
+    bot: "WispBot", room: discord.Thread, life: Life | None, text: str
+) -> discord.Message:
+    """Post a game's ending in its room with the GG gif when there is one.
+
+    A refused gif is posted again as text alone and reported in the room once
+    per streak (`Picture`), so the ending and what it gave always show.
+    """
+
+    async def send(art: discord.File | None) -> discord.Message:
+        return await room.send(
+            text, allowed_mentions=_NO_PING, **art_kwargs("file", art)
+        )
+
+    picture = Picture(bot, room.guild.id, room, "gg", "GG")
+    message, _ = await picture.attach(gg_image(life), send)
+    return message

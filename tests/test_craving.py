@@ -6,7 +6,7 @@ Discord objects are fakes; the repositories are the real ones.
 import random
 from collections.abc import Iterator
 from datetime import UTC, date, datetime, timedelta
-from typing import Any
+from typing import Any, cast
 from unittest.mock import AsyncMock, MagicMock
 
 import discord
@@ -266,13 +266,15 @@ async def cravings_counted(db: Database) -> int:
     return len(rows)
 
 
-async def lay(bot: app.WispBot, phase: Phase = Phase.ALIVE) -> Life:
+async def lay(
+    bot: app.WispBot, phase: Phase = Phase.ALIVE, stage: Stage = Stage.BABY
+) -> Life:
     life = new_egg(1, NOW - timedelta(days=1))
     life.phase = phase
     life.health = 50.0
     life.wellbeing = 40.0
     if phase is Phase.ALIVE:
-        life.stage = life.peak_stage = Stage.BABY
+        life.stage = life.peak_stage = stage
         life.hatched_at = life.stage_started_at = NOW - timedelta(hours=1)
     return await bot.lives.insert(GUILD_ID, life)
 
@@ -880,3 +882,35 @@ def test_craving_hangs_off_the_play_group() -> None:
 
 def test_craving_is_a_loaded_extension() -> None:
     assert "cogs.craving" in app.EXTENSIONS
+
+
+def sent_files(server: FakeServer) -> list[str]:
+    """The names of the pictures posted in the room, in order."""
+    return [
+        cast(discord.File, call.kwargs["file"]).filename
+        for call in server.thread.send.await_args_list
+        if "file" in call.kwargs
+    ]
+
+
+@pytest.mark.parametrize("stage", [Stage.TEEN, Stage.ADULT])
+async def test_a_teen_or_adult_says_gg_when_the_round_ends(
+    bot: app.WispBot, server: FakeServer, pack: AsyncMock, stage: Stage
+) -> None:
+    await lay(bot, stage=stage)
+    await start(bot, server)
+
+    await guess(bot, server, CRAVED)
+
+    assert sent_files(server) == ["teen-adultgg.gif"]
+
+
+async def test_a_baby_has_no_gg_gif(
+    bot: app.WispBot, server: FakeServer, pack: AsyncMock
+) -> None:
+    await lay(bot)
+    await start(bot, server)
+
+    await guess(bot, server, CRAVED)
+
+    assert sent_files(server) == []

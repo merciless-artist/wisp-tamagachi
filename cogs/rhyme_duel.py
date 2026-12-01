@@ -18,7 +18,14 @@ import discord
 from discord import app_commands
 
 from cogs.craving import CravingButton
-from cogs.games import ROOM_BUSY, check_game, craving_live, enter_room, reward_game
+from cogs.games import (
+    ROOM_BUSY,
+    check_game,
+    craving_live,
+    enter_room,
+    reward_game,
+    send_with_gg,
+)
 from cogs.groups import play, require_guild
 from cogs.players import (
     EXPECTED_FAILURES,
@@ -343,7 +350,10 @@ async def _host(
     await say_privately(interaction, started)
     outcome = await _duel(bot, thread, user.id, life, random.Random(), language)
     line = bot.lines.pick(outcome.ending, mood(life))
-    await thread.send(
+    await send_with_gg(
+        bot,
+        thread,
+        life,
         summary_text(
             line,
             outcome.reason,
@@ -352,7 +362,6 @@ async def _host(
             text=DUEL_TEXT[language],
             divider=frame_of(bot.emoji).divider,
         ),
-        allowed_mentions=_NO_PING,
     )
     played = await _record_play(bot, guild_id, user, outcome.points)
     try:

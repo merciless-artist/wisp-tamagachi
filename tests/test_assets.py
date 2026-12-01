@@ -157,3 +157,66 @@ def test_a_stage_without_a_cry_gif_has_a_lonely_fallback(stage: Stage) -> None:
     crying = mood_image(stage, MoodGif.CRY, random.Random(0))
 
     assert crying is not None or stage in LONELY_PICTURES
+
+
+def write_gifs(root: Path, *names: str) -> None:
+    folder = root / MOOD_GIFS
+    folder.mkdir(parents=True, exist_ok=True)
+    for name in names:
+        (folder / f"{name}.gif").write_bytes(b"GIF")
+
+
+@pytest.mark.parametrize("stage", [Stage.TEEN, Stage.ADULT])
+def test_a_gif_named_for_several_stages_is_each_ones(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, stage: Stage
+) -> None:
+    monkeypatch.setattr(assets, "ASSETS_DIR", tmp_path)
+    write_gifs(tmp_path, "teen-adulthappy")
+
+    found = mood_image(stage, MoodGif.HAPPY, random.Random(1))
+
+    assert found is not None and found.name == "teen-adulthappy.gif"
+
+
+@pytest.mark.parametrize("stage", [Stage.BABY, Stage.CHILD, Stage.ROCKSTAR])
+def test_a_shared_gif_is_not_for_stages_it_does_not_name(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, stage: Stage
+) -> None:
+    monkeypatch.setattr(assets, "ASSETS_DIR", tmp_path)
+    write_gifs(tmp_path, "teen-adulthappy", "teenhappy-adult", "rockstarteenhappy")
+
+    assert mood_image(stage, MoodGif.HAPPY, random.Random(1)) is None
+
+
+def test_a_sus_look_is_one_of_his_annoyed_gifs(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(assets, "ASSETS_DIR", tmp_path)
+    write_gifs(tmp_path, "teenannoyed", "teen-adultsus", "teenangry")
+    rng = random.Random(3)
+
+    annoyed = {mood_image(Stage.TEEN, MoodGif.ANNOYED, rng) for _ in range(40)}
+    sus = mood_image(Stage.TEEN, MoodGif.SUS, rng)
+
+    assert {path.name for path in annoyed if path} == {
+        "teenannoyed.gif",
+        "teen-adultsus.gif",
+    }
+    assert sus is not None and sus.name == "teen-adultsus.gif"
+
+
+@pytest.mark.parametrize(
+    "mood",
+    [
+        MoodGif.CONFUSED,
+        MoodGif.SUS,
+        MoodGif.COCKY,
+        MoodGif.HAPPY,
+        MoodGif.SLEEPY,
+        MoodGif.SURPRISED,
+        MoodGif.GG,
+    ],
+)
+@pytest.mark.parametrize("stage", [Stage.TEEN, Stage.ADULT])
+def test_the_teen_and_adult_gifs_are_on_disk(stage: Stage, mood: MoodGif) -> None:
+    assert mood_image(stage, mood, random.Random(1)) is not None

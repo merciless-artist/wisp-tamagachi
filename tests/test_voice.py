@@ -1644,3 +1644,27 @@ def test_what_he_recalls_is_in_the_system_prompt_when_he_has_any() -> None:
 
     assert "**Things you remember from your House.**" in told.system
     assert "Things you remember" not in prompt_for().system
+
+
+@pytest.mark.parametrize("stage", [Stage.TEEN, Stage.ADULT])
+def test_a_teen_or_adult_saves_his_shocked_face_for_happy_surprises(
+    stage: Stage,
+) -> None:
+    system = build_prompt(
+        stage, Mood.HAPPY, speaker(), CONTEXT, "hey", expressions=["wisp_shocked"]
+    ).system
+
+    assert ":wisp_shocked: only for happy surprises" in system
+
+
+@pytest.mark.parametrize("stage", [Stage.CHILD, Stage.ROCKSTAR])
+def test_other_stages_use_their_shocked_face_freely(stage: Stage) -> None:
+    system = build_prompt(
+        stage, Mood.HAPPY, speaker(), CONTEXT, "hey", expressions=["wisp_shocked"]
+    ).system
+
+    assert "only for happy surprises" not in system
+
+
+def test_no_shocked_face_means_no_shock_rule() -> None:
+    assert "only for happy surprises" not in prompt_for(Stage.TEEN).system

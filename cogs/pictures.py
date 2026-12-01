@@ -52,8 +52,20 @@ _LAUGH: Final = re.compile(
     re.IGNORECASE,
 )
 """Words and action text that laugh: "lol", "hahaha", "*giggles*"."""
-_LAUGH_FACE: Final = re.compile(r"<a?:wisp_(?:lol|rofl):\d+>")
-"""His laughing faces as posted: choosing one is choosing the lol gif."""
+_FACE: Final = re.compile(r"<a?:(wisp_\w+):\d+>")
+"""One of his app emojis as posted, with its name."""
+_FACE_MOODS: Final = {
+    "wisp_lol": MoodGif.LOL,
+    "wisp_rofl": MoodGif.LOL,
+    "wisp_skeptical": MoodGif.CONFUSED,
+    "wisp_meh": MoodGif.SUS,
+    "wisp_wink": MoodGif.COCKY,
+    "wisp_happy": MoodGif.HAPPY,
+    "wisp_yawn": MoodGif.SLEEPY,
+    "wisp_sleepy": MoodGif.SLEEPY,
+    "wisp_shocked": MoodGif.SURPRISED,
+}
+"""The mood gif each of his faces brings, as Myra matched them."""
 _ANGRY_FEELINGS: Final = frozenset({Feeling.STARVING, Feeling.TANTRUM})
 _ANNOYED_FEELINGS: Final = frozenset({Feeling.CRANKY, Feeling.MESS})
 
@@ -118,14 +130,27 @@ def sick_talk_image(life: Life, rng: random.Random) -> Path | None:
     return rng.choice(found) if found else None
 
 
+def face_mood(text: str) -> MoodGif | None:
+    """The mood gif of the first face in `text` that has one, or None."""
+    return next(
+        (
+            _FACE_MOODS[name]
+            for name in (match[1] for match in _FACE.finditer(text))
+            if name in _FACE_MOODS
+        ),
+        None,
+    )
+
+
 def talk_mood(life: Life, text: str, now: datetime, heard: str = "") -> MoodGif | None:
     """The mood gif that fits what he feels at `now` and says in `text`, or None.
 
     Starving or an unscolded tantrum is angry; else cranky or an open mess is
     annoyed; else lonely (hangry hiding it or not) cries; else lol when `text`
     laughs or wears one of his laughing faces, or when the member laughed in
-    `heard` and he laughs along.
+    `heard` and he laughs along; else the mood of the face he wears.
     """
+    face = face_mood(text)
     feelings = feelings_of(life, now)
     if feelings & _ANGRY_FEELINGS:
         return MoodGif.ANGRY
@@ -133,9 +158,9 @@ def talk_mood(life: Life, text: str, now: datetime, heard: str = "") -> MoodGif 
         return MoodGif.ANNOYED
     if Feeling.LONELY in feelings or mood(life) is Mood.LONELY:
         return MoodGif.CRY
-    if _LAUGH.search(text) or _LAUGH_FACE.search(text) or _LAUGH.search(heard):
+    if _LAUGH.search(text) or face is MoodGif.LOL or _LAUGH.search(heard):
         return MoodGif.LOL
-    return None
+    return face
 
 
 def talk_image(
@@ -149,6 +174,8 @@ def talk_image(
     otherwise none, never a mood gif. A living Wisp who is not sick shows the
     mood gif of `talk_mood` with MOOD_TALK_PICTURE_CHANCE, when his stage has
     one on disk. A laughing face he chose himself always brings the lol gif.
+    Several moods only have gifs for some stages (Myra's Teen and Adult
+    ones), so for the others a face brings none.
     """
     if sickness(life) is not None:
         if rng.random() >= SICK_TALK_PICTURE_CHANCE:
@@ -159,7 +186,7 @@ def talk_image(
     feeling = talk_mood(life, text, now, heard)
     if feeling is None:
         return None
-    chose = feeling is MoodGif.LOL and _LAUGH_FACE.search(text) is not None
+    chose = feeling is MoodGif.LOL and face_mood(text) is MoodGif.LOL
     if not chose and rng.random() >= MOOD_TALK_PICTURE_CHANCE:
         return None
     return mood_image(life.stage, feeling, rng)

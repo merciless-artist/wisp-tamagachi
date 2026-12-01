@@ -1486,12 +1486,12 @@ def house_pictures(server: FakeServer) -> list[str | None]:
 
 
 @pytest.mark.parametrize(
-    ("stage", "picture"),
+    ("stage", "pictures"),
     [
-        (Stage.BABY, "babyannoyed.gif"),
-        (Stage.CHILD, "childannoyed.gif"),
-        (Stage.TEEN, "teenannoyed.gif"),
-        (Stage.ADULT, "adultannoyed.gif"),
+        (Stage.BABY, {"babyannoyed.gif"}),
+        (Stage.CHILD, {"childannoyed.gif"}),
+        (Stage.TEEN, {"teenannoyed.gif", "teen-adultsus.gif"}),
+        (Stage.ADULT, {"adultannoyed.gif", "teen-adultsus.gif"}),
     ],
 )
 async def test_waking_him_shows_his_stages_annoyed_gif(
@@ -1503,7 +1503,7 @@ async def test_waking_him_shows_his_stages_annoyed_gif(
     server: FakeServer,
     poke: Press,
     stage: Stage,
-    picture: str | None,
+    pictures: set[str],
 ) -> None:
     await lay(bot, stage)
     await cog.on_message(message("anyone here", author=MEMBERS[SECOND]))
@@ -1513,7 +1513,8 @@ async def test_waking_him_shows_his_stages_annoyed_gif(
 
     (prompt,) = prompts(ai)
     assert "this poke woke you up" in prompt.user
-    assert house_pictures(server) == [picture]
+    (shown,) = house_pictures(server)
+    assert shown in pictures
 
 
 @pytest.mark.parametrize(
@@ -2230,7 +2231,8 @@ async def test_a_poke_wakes_him_cranky_with_no_wellbeing_plus(
     (prompt,) = prompts(ai)
     assert "woken up from a nap" in prompt.system
     assert "this poke woke you up" in prompt.user
-    assert house_pictures(server) == ["adultannoyed.gif"]
+    (shown,) = house_pictures(server)
+    assert shown in {"adultannoyed.gif", "teen-adultsus.gif"}
 
 
 async def test_waking_him_with_the_lights_on_leaves_the_lights_post_open(
@@ -3272,7 +3274,7 @@ def test_a_bad_mood_beats_his_laughing_face() -> None:
 
 
 def test_his_other_faces_do_not_laugh() -> None:
-    assert talk_mood(living(), "hi <:wisp_happy:123>", START) is None
+    assert talk_mood(living(), "hi <:wisp_happy:123>", START) is MoodGif.HAPPY
     assert talk_mood(living(), "hi :wisp_lol:", START) is None
 
 
@@ -3416,3 +3418,53 @@ async def test_a_poke_reaction_that_laughs_can_carry_his_lol_gif(
     await poke()
 
     assert house_pictures(server) == ["oldfogeylol.gif"]
+
+
+@pytest.mark.parametrize(
+    ("face", "expected"),
+    [
+        ("wisp_skeptical", "teen-adultconfused.gif"),
+        ("wisp_meh", "teen-adultsus.gif"),
+        ("wisp_wink", "teen-adultcocky.gif"),
+        ("wisp_happy", "teen-adulthappy.gif"),
+        ("wisp_shocked", "teen-adultsurprised.gif"),
+    ],
+)
+@pytest.mark.parametrize("stage", [Stage.TEEN, Stage.ADULT])
+def test_his_face_brings_its_gif(stage: Stage, face: str, expected: str) -> None:
+    picture = talk_image(living(stage=stage), f"oh <:{face}:12>", START, SHOWS)
+
+    assert picture is not None and picture.name == expected
+
+
+@pytest.mark.parametrize("face", ["wisp_yawn", "wisp_sleepy"])
+def test_a_sleepy_face_brings_a_sleepy_gif(face: str) -> None:
+    picture = talk_image(living(stage=Stage.TEEN), f"<a:{face}:12>", START, SHOWS)
+
+    assert picture is not None
+    assert picture.name in {"teen-adultsleepy.gif", "teen-adultsleepy2.gif"}
+
+
+def test_a_face_gif_shows_only_within_its_chance() -> None:
+    life = living(stage=Stage.TEEN)
+
+    assert talk_image(life, "oh <:wisp_wink:12>", START, HIDES) is None
+
+
+@pytest.mark.parametrize("stage", [Stage.BABY, Stage.CHILD, Stage.ROCKSTAR])
+def test_a_face_brings_nothing_where_the_stage_has_no_gif(stage: Stage) -> None:
+    assert talk_image(living(stage=stage), "<:wisp_wink:12>", START, SHOWS) is None
+
+
+def test_laughing_beats_his_other_faces() -> None:
+    assert talk_mood(living(), "haha <:wisp_wink:12>", START) is MoodGif.LOL
+
+
+def test_a_bad_mood_beats_his_face() -> None:
+    assert talk_mood(with_mess(), "<:wisp_happy:12>", START) is MoodGif.ANNOYED
+
+
+def test_the_first_face_with_a_gif_counts() -> None:
+    text = "<:wisp_sad:1> then <:wisp_wink:2> <:wisp_happy:3>"
+
+    assert talk_mood(living(), text, START) is MoodGif.COCKY

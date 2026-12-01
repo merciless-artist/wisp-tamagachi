@@ -646,6 +646,11 @@ STAGE_FACES: Final = {
     Stage.OLD_FOGEY: GROWN_FACES,
 }
 
+_SHOCKED: Final = "wisp_shocked"
+# The stages whose shocked face brings Myra's happy surprise gif, so he saves
+# it for good surprises.
+_HAPPY_SHOCK_STAGES: Final = frozenset({Stage.TEEN, Stage.ADULT})
+
 # Myra's dance emojis and what each one shows.
 DANCES: Final = {
     "wisp_child_dance": "a happy little bouncing dance",
@@ -777,7 +782,11 @@ def _output(length: str) -> str:
 
 
 def _reactions(
-    expressions: Sequence[str], *, gif: bool, dances: Sequence[str] = ()
+    expressions: Sequence[str],
+    *,
+    gif: bool,
+    dances: Sequence[str] = (),
+    happy_shock: bool = False,
 ) -> str:
     parts = ["Reactions you can use:"]
     if expressions or dances:
@@ -792,6 +801,11 @@ def _reactions(
             "face per message, and not in every message, so they stay special. "
             "Always remember they are wrapped in colons. If you forget one, it will "
             "break the emoji. Don't do that."
+        )
+    if happy_shock and _SHOCKED in expressions:
+        parts.append(
+            f"- Use :{_SHOCKED}: only for happy surprises, like good news or "
+            "something amazing."
         )
     if dances:
         parts.append(
@@ -1107,7 +1121,12 @@ def build_prompt(
     baby = stage is Stage.BABY
     system = [
         *_personality(stage),
-        _reactions(expressions, gif=not baby, dances=dances),
+        _reactions(
+            expressions,
+            gif=not baby,
+            dances=dances,
+            happy_shock=stage in _HAPPY_SHOCK_STAGES,
+        ),
         voice,
     ]
     if (number := _STAGE_NUMBERS.get(stage)) is not None:

@@ -12,7 +12,10 @@ ASSETS_DIR: Final = Path(__file__).resolve().parent.parent / "ASSETS"
 BANNERS: Final = "wisp-studio-rooms"
 """The folder under ASSETS with Myra's banner for each Studio post."""
 MOOD_GIFS: Final = "wispmoods/gifs"
-"""The folder under ASSETS with Myra's mood gifs, `<stage><mood>.gif`."""
+"""The folder under ASSETS with Myra's mood gifs, `<stage><mood>.gif`.
+
+A gif for several stages names them all with dashes: `teen-adulthappy.gif`.
+"""
 _ART_FORMATS: Final = (".gif", ".png")
 
 
@@ -23,6 +26,17 @@ class MoodGif(StrEnum):
     ANNOYED = auto()
     LOL = auto()
     CRY = auto()
+    CONFUSED = auto()
+    SUS = auto()
+    COCKY = auto()
+    HAPPY = auto()
+    SLEEPY = auto()
+    SURPRISED = auto()
+    GG = auto()
+
+
+_ALSO_SHOWN: Final = {MoodGif.ANNOYED: (MoodGif.SUS,)}
+"""Moods whose gifs also show for another: a sus look is annoyed too."""
 
 
 def stage_name(stage: Stage) -> str:
@@ -69,14 +83,19 @@ def nap_image(stage: Stage) -> Path | None:
 def mood_image(stage: Stage, mood: MoodGif, rng: random.Random) -> Path | None:
     """One of Myra's gifs of Wisp at `stage` showing `mood`, at random, or None.
 
-    The options are `<stage><mood>.gif` and its numbered variants
-    (`teenlol2.gif`); a new one is used as soon as it is on disk.
+    The options are `<stage><mood>.gif`, the same for a gif naming several
+    stages (`teen-adulthappy.gif`), and their numbered variants
+    (`teenlol2.gif`), plus those of the moods `_ALSO_SHOWN` with it. A new
+    one is used as soon as it is on disk.
     """
-    name = f"{stage_name(stage)}{mood.value}"
-    variant = re.compile(rf"{re.escape(name)}\d*")
+    moods = "|".join(
+        re.escape(shown.value) for shown in (mood, *_ALSO_SHOWN.get(mood, ()))
+    )
+    stage_part = re.escape(stage_name(stage))
+    variant = re.compile(rf"(?:[a-z]+-)*{stage_part}(?:-[a-z]+)*(?:{moods})\d*")
     found = sorted(
         path
-        for path in (ASSETS_DIR / MOOD_GIFS).glob(f"{name}*.gif")
+        for path in (ASSETS_DIR / MOOD_GIFS).glob("*.gif")
         if path.is_file() and variant.fullmatch(path.stem)
     )
     return rng.choice(found) if found else None

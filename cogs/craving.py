@@ -15,7 +15,14 @@ from typing import TYPE_CHECKING, Any, Final
 
 import discord
 
-from cogs.games import ROOM_BUSY, check_game, craving_live, enter_room, reward_game
+from cogs.games import (
+    ROOM_BUSY,
+    check_game,
+    craving_live,
+    enter_room,
+    reward_game,
+    send_with_gg,
+)
 from cogs.groups import play, require_guild
 from cogs.players import (
     EXPECTED_FAILURES,
@@ -125,12 +132,13 @@ _ENDING_MOMENTS: Final = {
 
 @dataclass(frozen=True)
 class _Ended:
-    """A round that just ended: how, the receipt and how Wisp felt."""
+    """A round that just ended: how, the receipt, how Wisp felt and his life."""
 
     round: Round
     ending: Ending
     receipt: str
     feeling: Mood
+    life: Life | None
 
 
 def _feeling(life: Life | None) -> Mood:
@@ -178,7 +186,7 @@ async def _end(
             f"♪ Your Craving counted ・ {reward.wellbeing} ・ {bond} ・ {reward.coins}"
         )
     await bot.notes.add(guild_id, user_id, _note(snack, ending), now)
-    return _Ended(round_, ending, receipt, _feeling(life))
+    return _Ended(round_, ending, receipt, _feeling(life), life)
 
 
 async def _announce(
@@ -187,7 +195,7 @@ async def _announce(
     member: discord.abc.User,
     ended: _Ended,
 ) -> None:
-    """Say in the room how the round ended and what it gave.
+    """Say in the room how the round ended and what it gave, with his GG gif.
 
     After a win the member's Snack Pack in the room is posted again.
     """
@@ -197,7 +205,7 @@ async def _announce(
         player = await bot.players.get(ended.round.guild_id, member.id)
         fields["name"] = player.name or member.display_name
     line = bot.lines.pick(_ENDING_MOMENTS[ended.ending], ended.feeling, **fields)
-    await room.send(f"{line}\n{ended.receipt}", allowed_mentions=_NO_PING)
+    await send_with_gg(bot, room, ended.life, f"{line}\n{ended.receipt}")
     if ended.ending is Ending.WON:
         await show_pack_in_room(bot, room.guild, member, where=room)
 

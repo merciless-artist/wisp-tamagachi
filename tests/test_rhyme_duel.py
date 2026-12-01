@@ -314,12 +314,14 @@ def replies(interaction: MagicMock) -> list[str]:
     return sent
 
 
-async def lay(bot: app.WispBot, phase: Phase = Phase.ALIVE) -> Life:
+async def lay(
+    bot: app.WispBot, phase: Phase = Phase.ALIVE, stage: Stage = Stage.BABY
+) -> Life:
     life = new_egg(1, discord.utils.utcnow() - timedelta(days=1))
     life.phase = phase
     life.health = 50.0
     if phase is Phase.ALIVE:
-        life.stage = life.peak_stage = Stage.BABY
+        life.stage = life.peak_stage = stage
         life.hatched_at = life.stage_started_at = discord.utils.utcnow()
     return await bot.lives.insert(GUILD_ID, life)
 
@@ -1882,3 +1884,35 @@ async def test_wisp_posts_nothing_in_the_house_when_a_duel_starts(
 
     server.house.create_thread.assert_awaited_once()
     server.house.send.assert_not_awaited()
+
+
+def sent_files(server: FakeServer) -> list[str]:
+    """The names of the pictures posted in the room, in order."""
+    return [
+        cast(discord.File, call.kwargs["file"]).filename
+        for call in server.thread.send.await_args_list
+        if "file" in call.kwargs
+    ]
+
+
+@pytest.mark.parametrize("stage", [Stage.TEEN, Stage.ADULT])
+async def test_a_teen_or_adult_says_gg_after_the_duel(
+    bot: app.WispBot, server: FakeServer, stage: Stage
+) -> None:
+    await lay(bot, stage=stage)
+
+    await duel(bot, server)
+
+    summary = server.thread.send.await_args_list[-2]
+    assert cast(discord.File, summary.kwargs["file"]).filename == "teen-adultgg.gif"
+    assert sent_files(server) == ["teen-adultgg.gif"]
+
+
+async def test_a_baby_ends_the_duel_with_no_gg_gif(
+    bot: app.WispBot, server: FakeServer
+) -> None:
+    await lay(bot)
+
+    await duel(bot, server)
+
+    assert sent_files(server) == []
