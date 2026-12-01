@@ -18,7 +18,7 @@ from discord.ext import commands
 from ai.chain import ProviderError
 from ai.prompt import Prompt
 from cogs.announce import display_name, post_in_house
-from cogs.assets import MoodGif, mood_image, nap_image
+from cogs.assets import MoodGif, mood_image, nap_image, wake_video
 from cogs.channels import where_of
 from cogs.chores import wake_by_poke
 from cogs.groups import require_guild
@@ -729,7 +729,9 @@ async def _poke(interaction: discord.Interaction) -> None:
     reaction = await _reaction(interaction, life, level, player, name, flavor, now)
     poked = "the egg" if level is Talk.EGG else "Wisp"
     image = (
-        mood_image(life.stage, MoodGif.ANNOYED, talk.rng) or nap_image(life.stage)
+        wake_video(life.stage, talk.rng)
+        or mood_image(life.stage, MoodGif.ANNOYED, talk.rng)
+        or nap_image(life.stage)
         if flavor is PokeFlavor.WOKE_UP
         else talk_image(life, reaction, now, talk.rng)
     )

@@ -9,10 +9,12 @@ from cogs import assets
 from cogs.assets import (
     ASSETS_DIR,
     MOOD_GIFS,
+    WAKE_VIDEOS,
     MoodGif,
     asset_image,
     mood_image,
     stage_art,
+    wake_video,
 )
 from wisp.rules import (
     LONELY_PICTURES,
@@ -220,3 +222,50 @@ def test_a_sus_look_is_one_of_his_annoyed_gifs(
 @pytest.mark.parametrize("stage", [Stage.TEEN, Stage.ADULT])
 def test_the_teen_and_adult_gifs_are_on_disk(stage: Stage, mood: MoodGif) -> None:
     assert mood_image(stage, mood, random.Random(1)) is not None
+
+
+# ---
+# Poked-awake videos
+# ---
+
+
+@pytest.fixture
+def videos(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """An empty wake-up video folder standing in for ASSETS."""
+    monkeypatch.setattr(assets, "ASSETS_DIR", tmp_path)
+    folder = tmp_path / WAKE_VIDEOS
+    folder.mkdir(parents=True)
+    return folder
+
+
+def test_a_wake_video_is_found_by_stage_and_poke(videos: Path) -> None:
+    (videos / "teenpoke.mp4").write_bytes(b"mp4")
+
+    assert wake_video(Stage.TEEN, random.Random(0)) == videos / "teenpoke.mp4"
+    assert wake_video(Stage.ADULT, random.Random(0)) is None
+
+
+def test_a_wake_video_can_name_several_stages_and_have_variants(
+    videos: Path,
+) -> None:
+    for name in ("teen-adultpoke.mp4", "adultpoke2.mp4", "adultpoke.gif"):
+        (videos / name).write_bytes(b"mp4")
+    rng = random.Random(4)
+
+    picked = {wake_video(Stage.ADULT, rng) for _ in range(40)}
+
+    assert picked == {videos / "teen-adultpoke.mp4", videos / "adultpoke2.mp4"}
+
+
+def test_no_wake_video_folder_is_none(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(assets, "ASSETS_DIR", tmp_path)
+
+    assert wake_video(Stage.TEEN, random.Random(0)) is None
+
+
+def test_the_teen_wake_video_is_on_disk() -> None:
+    assert wake_video(Stage.TEEN, random.Random(0)) == (
+        ASSETS_DIR / WAKE_VIDEOS / "teenpoke.mp4"
+    )

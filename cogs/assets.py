@@ -2,6 +2,7 @@
 
 import random
 import re
+from collections.abc import Sequence
 from enum import StrEnum, auto
 from pathlib import Path
 from typing import Final
@@ -16,6 +17,9 @@ MOOD_GIFS: Final = "wispmoods/gifs"
 
 A gif for several stages names them all with dashes: `teen-adulthappy.gif`.
 """
+WAKE_VIDEOS: Final = "wakeups"
+"""The folder under ASSETS with Myra's poked-awake videos, `<stage>poke.mp4`."""
+_WAKE_KIND: Final = "poke"
 _ART_FORMATS: Final = (".gif", ".png")
 
 
@@ -80,22 +84,41 @@ def nap_image(stage: Stage) -> Path | None:
     return asset_image(ASSETS_DIR / "moments", "nap")
 
 
-def mood_image(stage: Stage, mood: MoodGif, rng: random.Random) -> Path | None:
-    """One of Myra's gifs of Wisp at `stage` showing `mood`, at random, or None.
+def _stage_file(
+    folder: str, suffix: str, stage: Stage, kinds: Sequence[str], rng: random.Random
+) -> Path | None:
+    """One file in ASSETS/`folder` of Wisp at `stage` showing one of `kinds`.
 
-    The options are `<stage><mood>.gif`, the same for a gif naming several
-    stages (`teen-adulthappy.gif`), and their numbered variants
-    (`teenlol2.gif`), plus those of the moods `_ALSO_SHOWN` with it. A new
-    one is used as soon as it is on disk.
+    The options are `<stage><kind><suffix>`, the same for a file naming
+    several stages with dashes (`teen-adulthappy.gif`), and their numbered
+    variants (`teenlol2.gif`), picked at random; None when there are none.
+    A new one is used as soon as it is on disk.
     """
-    moods = "|".join(
-        re.escape(shown.value) for shown in (mood, *_ALSO_SHOWN.get(mood, ()))
-    )
+    kind_part = "|".join(re.escape(kind) for kind in kinds)
     stage_part = re.escape(stage_name(stage))
-    variant = re.compile(rf"(?:[a-z]+-)*{stage_part}(?:-[a-z]+)*(?:{moods})\d*")
+    variant = re.compile(rf"(?:[a-z]+-)*{stage_part}(?:-[a-z]+)*(?:{kind_part})\d*")
     found = sorted(
         path
-        for path in (ASSETS_DIR / MOOD_GIFS).glob("*.gif")
+        for path in (ASSETS_DIR / folder).glob(f"*{suffix}")
         if path.is_file() and variant.fullmatch(path.stem)
     )
     return rng.choice(found) if found else None
+
+
+def mood_image(stage: Stage, mood: MoodGif, rng: random.Random) -> Path | None:
+    """One of Myra's gifs of Wisp at `stage` showing `mood`, at random, or None.
+
+    Named as `_stage_file` says (`teenannoyed.gif`); the gifs of the moods
+    `_ALSO_SHOWN` with `mood` count too.
+    """
+    moods = [shown.value for shown in (mood, *_ALSO_SHOWN.get(mood, ()))]
+    return _stage_file(MOOD_GIFS, ".gif", stage, moods, rng)
+
+
+def wake_video(stage: Stage, rng: random.Random) -> Path | None:
+    """One of Myra's videos of Wisp at `stage` poked awake in his lamp, or None.
+
+    Named as `_stage_file` says (`teenpoke.mp4`); they carry sound, so they
+    go out as videos, never gifs.
+    """
+    return _stage_file(WAKE_VIDEOS, ".mp4", stage, [_WAKE_KIND], rng)

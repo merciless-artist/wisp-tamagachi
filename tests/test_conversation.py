@@ -1490,11 +1490,11 @@ def house_pictures(server: FakeServer) -> list[str | None]:
     [
         (Stage.BABY, {"babyannoyed.gif"}),
         (Stage.CHILD, {"childannoyed.gif"}),
-        (Stage.TEEN, {"teenannoyed.gif", "teen-adultsus.gif"}),
+        (Stage.TEEN, {"teenpoke.mp4"}),
         (Stage.ADULT, {"adultannoyed.gif", "teen-adultsus.gif"}),
     ],
 )
-async def test_waking_him_shows_his_stages_annoyed_gif(
+async def test_waking_him_shows_his_wake_video_else_his_annoyed_gif(
     bot: app.WispBot,
     ai: AsyncMock,
     message: MessageFactory,

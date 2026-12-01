@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-12-01 (Poked awake in his lamp, with sound)
+
+- **Wake-up videos:** a poke that wakes Wisp from a nap now posts Myra's
+  video of him asleep in his kerosene lamp bed, jolted awake with a boom and
+  creepy music (`wake_video` in `cogs/assets.py`). They are mp4s in
+  `ASSETS/wakeups`, named like the mood gifs (`teenpoke.mp4`,
+  `teen-adultpoke.mp4`, numbered variants), and go out as videos so the
+  sound plays. Teen has one so far; a stage without one still shows its
+  annoyed gif, then the nap picture.
+- **One picker for stage art:** the mood gifs and the wake videos share
+  `_stage_file`, which reads Myra's stage-named files.
+
 ## 2026-12-01 (He speaks Spanish and French, "huh?" only when he's confused)
 
 - **Spanish and French:** asked in Spanish, Wisp said he didn't speak it,
