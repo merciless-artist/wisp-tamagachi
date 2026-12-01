@@ -13,7 +13,7 @@ from cogs.headers import (
     repost_headed_in_thread,
     send_framed,
 )
-from cogs.help_pings import HelpPingsButton, give_on_board
+from cogs.help_pings import HelpPingsButton, board_toggle
 from cogs.players import say_privately
 from cogs.rooms import RoomError, open_room
 from cogs.snacks import vault_buttons
@@ -167,10 +167,9 @@ async def wisp_board(interaction: discord.Interaction["WispBot"]) -> None:
     """Show the Vault card to the member who asked, and join them in on first use.
 
     The first run also gives them `STARTER_COINS` and tells them so. Every
-    run also gives the member the helper role (see `give_on_board`) and makes
-    sure they have their room. A room that cannot be made is reported
-    and tried again next time; the board still shows. With a helper role set,
-    the board's buttons end with the help pings button.
+    run makes sure they have their room. A room that cannot be made is
+    reported and tried again next time; the board still shows. The board's
+    buttons end with the help pings button when `board_toggle` shows one.
     """
     bot = interaction.client
     guild_id = require_guild(interaction)
@@ -185,7 +184,7 @@ async def wisp_board(interaction: discord.Interaction["WispBot"]) -> None:
         )
     buttons = vault_buttons()
     if interaction.guild is not None and isinstance(interaction.user, discord.Member):
-        holds = await give_on_board(bot, interaction.guild, interaction.user)
+        holds = await board_toggle(bot, interaction.guild, interaction.user)
         if holds is not None:
             buttons[-1].append(HelpPingsButton(holds))
     if interaction.guild is not None:

@@ -207,6 +207,23 @@ class ActivityRepo:
         )
         return [int(row["user_id"]) for row in rows]
 
+    async def track_feeder_ids(self, guild_id: int) -> set[int]:
+        """The members who ever fed Wisp a track in the server, any life."""
+        rows = await self._db.fetchall(
+            f"SELECT DISTINCT user_id FROM {self._db.t('feeds')} WHERE guild_id = %s",
+            (guild_id,),
+        )
+        return {int(row["user_id"]) for row in rows}
+
+    async def has_fed_a_track(self, guild_id: int, user_id: int) -> bool:
+        """Whether the member ever fed Wisp a track in the server, any life."""
+        row = await self._db.fetchone(
+            f"SELECT 1 AS fed FROM {self._db.t('feeds')} "
+            "WHERE guild_id = %s AND user_id = %s LIMIT 1",
+            (guild_id, user_id),
+        )
+        return row is not None
+
     async def caretakers(self, guild_id: int, life_id: int, since: datetime) -> int:
         """Number of different members who cared for one life since `since`.
 

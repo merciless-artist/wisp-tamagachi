@@ -1,8 +1,8 @@
 """Feeding: tracks shared in the track drop feed Wisp and are forwarded to Mealtime.
 
 Staff set how many meal points each kind of track is worth with !wisp food. A
-track that feeds him gets his reaction on the post; one that does not gets a
-note in his House saying why.
+track that feeds him gets his reaction on the post and gives its member the
+helper role; one that does not gets a note in his House saying why.
 """
 
 import random
@@ -16,6 +16,7 @@ from discord.ext import commands
 
 from cogs.announce import post_events, post_in_house, say_in_mealtime, show_in_thread
 from cogs.channels import in_channel
+from cogs.help_pings import give_on_feed
 from cogs.players import (
     BLOCKER_REASONS,
     Blocker,
@@ -121,6 +122,7 @@ class Feeding(commands.Cog):
             await self._refuse(guild, author, str(refusal))
             return
         await self._react(guild, message)
+        await give_on_feed(self.bot, guild, author)
         name = player.name or author.display_name
         await self._forward(guild, author, track, name, feeling)
         await post_events(self.bot, guild.id, events)

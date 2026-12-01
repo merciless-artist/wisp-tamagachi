@@ -1,5 +1,26 @@
 # Changelog
 
+## 2026-12-01 (Caretaker goes to feeders, drawings retry a dropped connection)
+
+- **Caretaker is earned by feeding:** the helper role is given the first
+  time a member drops a track that actually feeds Wisp (`give_on_feed` in
+  `cogs/help_pings.py`, called from `cogs/feeding.py`), not when they open
+  `/wisp board`. A track that doesn't feed him gives nothing, and a member
+  who opted out of help pings is left alone. A failure to give the role is
+  logged and never spoils the feed.
+- **The board toggle is for feeders:** `/wisp board` shows the help pings
+  button only to members who hold the role or have fed him a track
+  (`board_toggle`); opening the board gives no role.
+- **The backfill follows the same rule:** `!wisp helperrole` gives the role
+  only to members who fed Wisp a track (`give_to_feeders`), skipping anyone
+  who opted out. `track_feeder_ids` and `has_fed_a_track` in
+  `db/activity.py` answer who has.
+- **Drawings try a dropped connection once more:** when the image worker
+  can't be reached at all (`ClientConnectorError`, as in Jon's drawing on
+  2026-11-30), `ImageMaker.draw` waits IMAGE_RECONNECT_DELAY (5 seconds)
+  and asks once more before reporting it. A refusal or a timeout is not
+  retried.
+
 ## 2026-11-30 (His faces bring Myra's Teen and Adult gifs, GG after games)
 
 - **New mood gifs:** Myra's Teen and Adult gifs, halved, in

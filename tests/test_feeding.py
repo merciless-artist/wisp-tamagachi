@@ -325,6 +325,95 @@ async def test_a_fed_track_counts_as_beta_testing(
     assert (await bot.beta.last_active(GUILD_ID))[FIRST_USER] >= before
 
 
+HELPER_ROLE = 60
+
+
+def set_up_helper_role(server: FakeServer) -> MagicMock:
+    """The guild's helper role, found by id; returns it."""
+    role = MagicMock(spec=discord.Role)
+    role.id = HELPER_ROLE
+    server.guild.get_role.side_effect = {HELPER_ROLE: role}.get
+    return role
+
+
+async def test_a_fed_track_gives_the_helper_role(
+    cog: Feeding,
+    bot: app.WispBot,
+    server: FakeServer,
+    message: MessageFactory,
+    ready: Life,
+) -> None:
+    await bot.settings.update(GUILD_ID, helper_role_id=HELPER_ROLE)
+    role = set_up_helper_role(server)
+    author = make_member()
+    author.add_roles = AsyncMock()
+
+    await cog.on_message(message(VIIBR_URL, author=author))
+
+    author.add_roles.assert_awaited_once_with(role, reason="Fed Wisp a track")
+
+
+async def test_a_track_that_does_not_feed_gives_no_helper_role(
+    cog: Feeding,
+    bot: app.WispBot,
+    server: FakeServer,
+    message: MessageFactory,
+    ready: Life,
+) -> None:
+    await bot.settings.update(GUILD_ID, helper_role_id=HELPER_ROLE)
+    set_up_helper_role(server)
+    author = make_member(role_id=OTHER_ROLE)
+    author.add_roles = AsyncMock()
+
+    await cog.on_message(message(VIIBR_URL, author=author))
+
+    await assert_nothing_fed(bot)
+    assert_refused(server)
+    author.add_roles.assert_not_awaited()
+
+
+async def test_a_fed_track_gives_no_helper_role_to_who_turned_it_off(
+    cog: Feeding,
+    bot: app.WispBot,
+    server: FakeServer,
+    message: MessageFactory,
+    ready: Life,
+) -> None:
+    await bot.settings.update(GUILD_ID, helper_role_id=HELPER_ROLE)
+    await bot.players.set_help_pings_off(GUILD_ID, FIRST_USER, True)
+    set_up_helper_role(server)
+    author = make_member()
+    author.add_roles = AsyncMock()
+
+    await cog.on_message(message(VIIBR_URL, author=author))
+
+    server.mealtime.send.assert_awaited_once()
+    author.add_roles.assert_not_awaited()
+
+
+async def test_a_helper_role_that_cannot_be_given_never_spoils_the_feed(
+    cog: Feeding,
+    bot: app.WispBot,
+    server: FakeServer,
+    message: MessageFactory,
+    ready: Life,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    await bot.settings.update(GUILD_ID, helper_role_id=HELPER_ROLE)
+    set_up_helper_role(server)
+    author = make_member()
+    author.add_roles = AsyncMock(
+        side_effect=discord.Forbidden(MagicMock(status=403), "Missing Permissions")
+    )
+
+    await cog.on_message(message(VIIBR_URL, author=author))
+
+    assert (await current_life(bot)).health == 70.0
+    server.mealtime.send.assert_awaited_once()
+    server.house.send.assert_not_awaited()
+    assert f"Could not give {FIRST_USER} the helper role" in caplog.text
+
+
 async def test_a_fed_track_fills_health_and_restarts_its_stretch(
     cog: Feeding,
     bot: app.WispBot,
