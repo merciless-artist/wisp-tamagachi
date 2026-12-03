@@ -1,7 +1,7 @@
 """Every tunable number in Wisp's game, in one place."""
 
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import date, timedelta
 from enum import StrEnum, auto
 from typing import Final
 
@@ -881,12 +881,21 @@ BETA_SWEEP_EVERY = timedelta(hours=1)
 # The Music Fest race
 # ---
 
-# Wisp starts a race twice a UTC day, at a random minute inside each window
-# (UTC hours, end not included), only at RACE_STAGES and only with at least
-# RACE_SONG_CREDITS Suno credits for the winner's song: one Suno request makes
-# two songs. Asleep at the chosen minute, he starts once his nap ends if that
-# is still inside the window.
+# One race an evening, taking turns: a European evening, then an American one
+# the next day. The windows are UTC hours, end not included: 18-21 is the
+# European evening of its UTC day and 0-3 the American evening of the UTC day
+# before. So every RACE_EVERY_DAYS UTC days, counting from RACE_FIRST_DAY, run
+# both windows, and the days between run none.
+# Wisp starts at a random minute inside a window, only at RACE_STAGES and only
+# with at least RACE_SONG_CREDITS Suno credits for the winner's song: one Suno
+# request makes two songs. Asleep at the chosen minute, he starts once his nap
+# ends if that is still inside the window.
 RACE_WINDOWS: tuple[tuple[int, int], ...] = ((18, 21), (0, 3))
+RACE_EVERY_DAYS = 2
+RACE_FIRST_DAY = date(2026, 12, 3)
+# A real race staff start with `!wisp race` is that evening's race: a
+# scheduled race due within RACE_STAFF_COVERS after it is skipped.
+RACE_STAFF_COVERS = timedelta(hours=12)
 RACE_STAGES: frozenset[Stage] = frozenset(
     {Stage.TEEN, Stage.ADULT, Stage.ROCKSTAR, Stage.OLD_FOGEY}
 )

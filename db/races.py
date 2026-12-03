@@ -200,6 +200,19 @@ class RaceRepo:
         )
         return None if row is None else _from_row(row)
 
+    async def last_staff_start(self, guild_id: int) -> datetime | None:
+        """When the server's latest real staff race started, if one ever did.
+
+        Test races don't count, nor races skipped or called off.
+        """
+        row = await self._db.fetchone(
+            f"SELECT MAX(start_at) AS start_at FROM {self._db.t('races')} "
+            "WHERE guild_id = %s AND day IS NULL AND NOT is_test "
+            "AND phase NOT IN (%s, %s)",
+            (guild_id, RacePhase.SKIPPED.value, RacePhase.CANCELED.value),
+        )
+        return None if row is None else from_db_time(row["start_at"])
+
     async def songs_making(self) -> list[RaceRow]:
         """Every finished race whose winner's song is still being made."""
         rows = await self._db.fetchall(

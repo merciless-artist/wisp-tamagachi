@@ -1,9 +1,10 @@
 """Tests for the race storage and the race cog's parts that need no Discord."""
 
 import random
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from types import SimpleNamespace
 from typing import Any, cast
+from unittest.mock import AsyncMock
 
 import discord
 import pytest
@@ -17,8 +18,10 @@ from cogs.race import (
     apply_press,
     board_embed,
     invite_text,
+    is_race_day,
     pick_start,
     plan_today,
+    race_blocker,
     song_description,
     window_bounds,
 )
@@ -26,7 +29,13 @@ from db.database import Database
 from db.races import RacePhase, RaceRepo, Song
 from wisp import race as game
 from wisp.race import LANES, Deal, Move, Race
-from wisp.rules import RACE_JOIN_TIME, RACE_MAX_PLAYERS, RACE_WINDOWS
+from wisp.rules import (
+    RACE_FIRST_DAY,
+    RACE_JOIN_TIME,
+    RACE_MAX_PLAYERS,
+    RACE_STAFF_COVERS,
+    RACE_WINDOWS,
+)
 
 GUILD = 100
 OTHER_GUILD = 200
@@ -121,6 +130,23 @@ async def test_unfinished_lists_oldest_first(db: Database) -> None:
     assert [row.id for row in await races.unfinished()] == [sooner, later]
 
 
+async def test_last_staff_start_counts_only_real_staff_races_that_ran(
+    db: Database,
+) -> None:
+    races = RaceRepo(db)
+    assert await races.last_staff_start(GUILD) is None
+    await races.plan(GUILD, DAY, 0, NOW + timedelta(hours=3))
+    await races.start_now(GUILD, NOW + timedelta(hours=4), is_test=True)
+    await races.start_now(OTHER_GUILD, NOW + timedelta(hours=5), is_test=False)
+    for phase in (RacePhase.SKIPPED, RacePhase.CANCELED):
+        gone = await races.start_now(GUILD, NOW + timedelta(hours=6), is_test=False)
+        await races.update(gone, phase=phase)
+    assert await races.last_staff_start(GUILD) is None
+    await races.start_now(GUILD, NOW, is_test=False)
+    await races.start_now(GUILD, NOW + timedelta(hours=1), is_test=False)
+    assert await races.last_staff_start(GUILD) == NOW + timedelta(hours=1)
+
+
 async def test_songs_making_lists_finished_races_still_making_one(
     db: Database,
 ) -> None:
@@ -168,10 +194,33 @@ def test_no_start_once_the_window_is_too_late() -> None:
     assert pick_start(DAY, 0, closes + timedelta(hours=1), random.Random(1)) is None
 
 
+def test_race_evenings_take_turns_europe_then_america() -> None:
+    days = [RACE_FIRST_DAY + timedelta(days=offset) for offset in range(8)]
+    assert [is_race_day(day) for day in days] == [True, False] * 4
+    opens = sorted(
+        window_bounds(day, slot)[0]
+        for day in days
+        if is_race_day(day)
+        for slot in range(len(RACE_WINDOWS))
+    )
+    gaps = {later - sooner for sooner, later in zip(opens, opens[1:])}
+    assert gaps == {timedelta(hours=18), timedelta(hours=30)}
+
+
+async def test_a_day_between_race_days_plans_nothing(db: Database) -> None:
+    races = RaceRepo(db)
+    bot = cast(Any, SimpleNamespace(races=races))
+    off_day = RACE_FIRST_DAY + timedelta(days=1)
+    await plan_today(
+        bot, GUILD, datetime.combine(off_day, time(), UTC), random.Random(1)
+    )
+    assert await db.fetchall(f"SELECT id FROM {db.t('races')}", ()) == []
+
+
 async def test_plan_today_plans_each_window_once(db: Database) -> None:
     races = RaceRepo(db)
     bot = cast(Any, SimpleNamespace(races=races))
-    afternoon = datetime(2026, 12, 2, 12, 0, tzinfo=UTC)
+    afternoon = datetime.combine(RACE_FIRST_DAY, time(12), UTC)
     await plan_today(bot, GUILD, afternoon, random.Random(5))
     await plan_today(bot, GUILD, afternoon, random.Random(6))
     unfinished = await races.unfinished()
@@ -183,6 +232,33 @@ async def test_plan_today_plans_each_window_once(db: Database) -> None:
         (0, RacePhase.PLANNED.value),
         (1, RacePhase.SKIPPED.value),
     ]
+
+
+def _blocker_bot(races: RaceRepo) -> Any:
+    """Enough of a bot for race_blocker to reach its life check, finding none."""
+    lives = SimpleNamespace(current=AsyncMock(return_value=None))
+    return SimpleNamespace(test_runs={}, races=races, lives=lives)
+
+
+@pytest.mark.parametrize(
+    ("after", "scheduled", "expected"),
+    [
+        (RACE_STAFF_COVERS / 2, True, "staff started this evening's race already"),
+        (RACE_STAFF_COVERS, True, "Wisp isn't alive"),
+        (RACE_STAFF_COVERS / 2, False, "Wisp isn't alive"),
+    ],
+    ids=["scheduled soon after", "scheduled once covered", "another staff race"],
+)
+async def test_a_staff_race_stands_in_for_that_evenings_scheduled_race(
+    db: Database, after: timedelta, scheduled: bool, expected: str
+) -> None:
+    races = RaceRepo(db)
+    await races.start_now(GUILD, NOW, is_test=False)
+    guild = cast(discord.Guild, SimpleNamespace(id=GUILD))
+    reason = await race_blocker(
+        _blocker_bot(races), guild, NOW + after, until=None, scheduled=scheduled
+    )
+    assert reason == expected
 
 
 # ---

@@ -23,8 +23,11 @@ when he can actually pay the prize.
 
 ## When a race happens
 
-- Twice a UTC day, at a random minute inside each window: 18:00-21:00 UTC
-  (Europe evening) and 00:00-03:00 UTC (Americas evening).
+- One race an evening, taking turns (changed 2026-12-03, Myra): a Europe
+  evening (18:00-21:00 UTC), then an Americas evening the next day
+  (00:00-03:00 UTC, the UTC day after), at a random minute inside the
+  window. Every other UTC day from 2026-12-03 runs both windows; the days
+  between run none.
 - Only when Wisp can make the prize: alive, at **Teen, Adult, Rockstar or Old
   Fogey**, not frozen, Suno signed in with at least `RACE_SONG_CREDITS` left.
   The House and the Caretaker (helper) role must be set. A race that cannot
@@ -32,7 +35,9 @@ when he can actually pay the prize.
   own thing.
 - Asleep at start time (Claude's call): the start waits for his nap to end if
   that is still inside the window, else the race is skipped.
-- Staff: `!wisp race` starts one now with every check but the clock;
+- Staff: `!wisp race` starts one now with every check but the clock, and it
+  is that evening's race: a scheduled race due within 12 hours after it is
+  skipped (Claude's call on the 12 hours);
   `!wisp racetest` starts a test race with no checks, one player enough, and
   no song.
 

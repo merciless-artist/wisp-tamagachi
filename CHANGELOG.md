@@ -1,5 +1,19 @@
 # Changelog
 
+## 2026-12-03 (One race an evening, Europe and America taking turns)
+
+- **Schedule:** the Music Fest race runs once an evening instead of twice a
+  UTC day, taking turns: a Europe evening (18:00-21:00 UTC), then an
+  America evening the next day (00:00-03:00 UTC, the UTC day after). Every
+  other UTC day from 2026-12-03 runs both windows and the days between run
+  none, so races are 18 or 30 hours apart instead of 6 or 18
+  (`RACE_EVERY_DAYS`, `RACE_FIRST_DAY`, `cogs/race.py` `is_race_day`).
+- **`!wisp race`:** a real race staff start is that evening's race. A
+  scheduled race due within 12 hours after it is skipped, noted "staff
+  started this evening's race already" (`RACE_STAFF_COVERS`,
+  `RaceRepo.last_staff_start`). Test races, and staff races skipped or
+  called off, don't count. `!wisp racetest` is unchanged.
+
 ## 2026-12-03 (Setup names a channel Wisp can't see)
 
 - **Found:** the Poke Wisp button stopped working because the saved House

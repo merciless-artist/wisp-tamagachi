@@ -1,6 +1,7 @@
 """Wisp's Music Fest race: members race to give him a ride to the Fest.
 
-Twice a UTC day an invite goes up in the House and pings the Caretakers;
+One evening a day, Europe's then America's in turn, an invite goes up in the
+House and pings the Caretakers;
 whoever presses Join races in the Races thread, on one embed redrawn every
 turn. The first to the Fest wins a song Wisp makes on his Suno account.
 
@@ -38,6 +39,8 @@ from wisp.rules import (
     RACE_DEAL_QUIET,
     RACE_DEAL_RAT,
     RACE_DEAL_RATTED,
+    RACE_EVERY_DAYS,
+    RACE_FIRST_DAY,
     RACE_FLIP_SPIN,
     RACE_FORWARD,
     RACE_GAMBLE_ODDS,
@@ -46,6 +49,7 @@ from wisp.rules import (
     RACE_MAX_PLAYERS,
     RACE_MIN_PLAYERS,
     RACE_SONG_CREDITS,
+    RACE_STAFF_COVERS,
     RACE_STAGES,
     RACE_TEST_MIN_PLAYERS,
     RACE_TICK,
@@ -220,14 +224,22 @@ def pick_start(
     )
 
 
+def is_race_day(day: date) -> bool:
+    """Whether the UTC `day` runs the race windows; the days between run none."""
+    return (day - RACE_FIRST_DAY).days % RACE_EVERY_DAYS == 0
+
+
 async def plan_today(
     bot: "WispBot", guild_id: int, now: datetime, rng: random.Random
 ) -> None:
     """Plan the server's races for today's windows; planning twice changes nothing.
 
-    A window already over when this runs is noted as skipped.
+    A day between race days plans nothing. A window already over when this
+    runs is noted as skipped.
     """
     day = now.astimezone(UTC).date()
+    if not is_race_day(day):
+        return
     for slot in range(len(RACE_WINDOWS)):
         start = pick_start(day, slot, now, rng)
         if start is None:
@@ -254,11 +266,16 @@ async def race_blocker(
     """Why a real race can't start now, or None when it can.
 
     Asleep, he gets a later start, when he wakes, if that is before `until`.
-    A scheduled race also waits out a staff test life. The House is checked
-    by the caller.
+    A scheduled race also waits out a staff test life, and gives way to a
+    real staff race started within RACE_STAFF_COVERS before it. The House is
+    checked by the caller.
     """
     if scheduled and guild.id in bot.test_runs:
         return "a staff test life was running"
+    if scheduled:
+        staff_start = await bot.races.last_staff_start(guild.id)
+        if staff_start is not None and now - staff_start < RACE_STAFF_COVERS:
+            return "staff started this evening's race already"
     life = await bot.lives.current(guild.id)
     if life is None or life.phase is not Phase.ALIVE:
         return "Wisp isn't alive"
@@ -1320,7 +1337,10 @@ class RaceLoop(commands.Cog):
 
 @commands.command(name="race")
 async def race_now(ctx: StaffContext) -> None:
-    """Start a race now, outside the schedule, with every other check."""
+    """Start a race now, outside the schedule, with every other check.
+
+    It is that evening's race: a scheduled one due soon after is skipped.
+    """
     bot = ctx.bot
     guild = guild_of(ctx)
     now = discord.utils.utcnow()
