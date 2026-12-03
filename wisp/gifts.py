@@ -11,6 +11,7 @@ from wisp.rules import (
     GIFT_COLLECTIONS,
     GIFT_LIKE_CHANCE,
     GIFT_LIKE_RISE,
+    GIFTS_KEPT_PER_DAY,
     TV_SHOWS,
     Gift,
     GiftCollection,
@@ -37,15 +38,20 @@ class GiftState:
     """The gifts of one life on one UTC day.
 
     `kept` holds the keys of the gifts he kept this life, `given_today` the keys
-    of the collections someone gave from today, `kept_today` whether he
-    kept one today, and `stage` the stage he is at, which a growing gift's
+    of the collections someone gave from today, `kept_today` how many gifts
+    he kept today, and `stage` the stage he is at, which a growing gift's
     look follows.
     """
 
     kept: frozenset[str]
     given_today: frozenset[str]
-    kept_today: bool
+    kept_today: int
     stage: Stage
+
+    @property
+    def is_full(self) -> bool:
+        """Whether he kept all GIFTS_KEPT_PER_DAY gifts today."""
+        return self.kept_today >= GIFTS_KEPT_PER_DAY
 
     def emoji_name(self, gift: Gift) -> str:
         """Name of the app emoji that shows `gift` now."""
@@ -82,17 +88,18 @@ def collection_of(gift: Gift) -> GiftCollection:
 
 
 def like_chance(state: GiftState) -> float:
-    """His chance of keeping the next gift on a day he has kept none yet.
+    """His chance of keeping the next gift on a day he is not full yet.
 
-    Every gift given today was passed on, one per collection, and each one
-    makes him `GIFT_LIKE_RISE` more open to the next.
+    Every gift given today, one per collection, was kept or passed on; each
+    one passed on makes him `GIFT_LIKE_RISE` more open to the next.
     """
-    return min(1.0, GIFT_LIKE_CHANCE + GIFT_LIKE_RISE * len(state.given_today))
+    passed_today = len(state.given_today) - state.kept_today
+    return min(1.0, GIFT_LIKE_CHANCE + GIFT_LIKE_RISE * passed_today)
 
 
 def decide(state: GiftState, rng: random.Random) -> Outcome:
-    """Whether he keeps a gift: full after one kept today, else a roll of `rng`."""
-    if state.kept_today:
+    """Whether he keeps a gift: full once he kept enough today, else a roll."""
+    if state.is_full:
         return Outcome.FULL
     return Outcome.KEPT if rng.random() < like_chance(state) else Outcome.PASSED
 

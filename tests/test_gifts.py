@@ -532,6 +532,7 @@ def test_gift_numbers_are_the_starting_values() -> None:
     assert rules.GIFT_COST == 15
     assert rules.GIFT_LIKE_CHANCE == pytest.approx(1 / 2)
     assert rules.GIFT_LIKE_RISE == pytest.approx(1 / 4)
+    assert rules.GIFTS_KEPT_PER_DAY == 2
     assert rules.BOND_PER_KEPT_GIFT == 5
     assert rules.COLLECTION_BOND_BONUS == 25
 
@@ -573,7 +574,7 @@ def test_a_plural_gift_is_named_with_no_article(key: str, expected: str) -> None
 
 
 def test_the_roll_keeps_under_the_like_chance() -> None:
-    state = GiftState(frozenset(), frozenset(), kept_today=False, stage=Stage.BABY)
+    state = GiftState(frozenset(), frozenset(), kept_today=0, stage=Stage.BABY)
 
     assert decide(state, FixedRandom(rules.GIFT_LIKE_CHANCE - 0.01)) is Outcome.KEPT
     assert decide(state, FixedRandom(rules.GIFT_LIKE_CHANCE)) is Outcome.PASSED
@@ -587,31 +588,48 @@ def test_each_gift_he_passes_on_makes_him_more_open(
     passed_today: tuple[str, ...], chance: float
 ) -> None:
     state = GiftState(
-        frozenset(), frozenset(passed_today), kept_today=False, stage=Stage.BABY
+        frozenset(), frozenset(passed_today), kept_today=0, stage=Stage.BABY
     )
 
     assert like_chance(state) == pytest.approx(chance)
     assert decide(state, FixedRandom(chance - 0.01)) is Outcome.KEPT
 
 
-def test_the_third_gift_of_a_day_is_always_kept() -> None:
+def test_after_two_passed_gifts_the_next_is_always_kept() -> None:
     state = GiftState(
-        frozenset(), frozenset({"aliens", "books"}), kept_today=False, stage=Stage.BABY
+        frozenset(), frozenset({"aliens", "books"}), kept_today=0, stage=Stage.BABY
     )
 
     assert decide(state, FixedRandom(PASS)) is Outcome.KEPT
     assert like_chance(
-        GiftState(
-            frozenset(), frozenset({"aliens", "books", "tech"}), False, Stage.BABY
-        )
+        GiftState(frozenset(), frozenset({"aliens", "books", "tech"}), 0, Stage.BABY)
     ) == pytest.approx(1.0)
 
 
-def test_after_a_kept_gift_he_is_full_without_rolling() -> None:
+def test_only_passed_gifts_make_him_more_open() -> None:
+    state = GiftState(
+        frozenset(), frozenset({"aliens", "books"}), kept_today=1, stage=Stage.BABY
+    )
+
+    assert like_chance(state) == pytest.approx(
+        rules.GIFT_LIKE_CHANCE + rules.GIFT_LIKE_RISE
+    )
+
+
+def test_after_one_kept_gift_he_still_rolls_for_another() -> None:
     rng = FixedRandom(KEEP)
+    state = GiftState(frozenset(), frozenset({"aliens"}), 1, Stage.BABY)
+
+    assert decide(state, rng) is Outcome.KEPT
+    assert rng.rolls == 1
+
+
+def test_after_his_kept_gifts_for_the_day_he_is_full_without_rolling() -> None:
+    rng = FixedRandom(KEEP)
+    kept_today = rules.GIFTS_KEPT_PER_DAY
 
     outcome = decide(
-        GiftState(frozenset(), frozenset(), kept_today=True, stage=Stage.BABY), rng
+        GiftState(frozenset(), frozenset(), kept_today, stage=Stage.BABY), rng
     )
 
     assert outcome is Outcome.FULL
@@ -621,7 +639,7 @@ def test_after_a_kept_gift_he_is_full_without_rolling() -> None:
 def test_the_state_knows_stock_open_collections_and_completion() -> None:
     aliens = collection("aliens")
     kept = frozenset(gift.key for gift in aliens.gifts[:3])
-    state = GiftState(kept, frozenset({"books"}), kept_today=False, stage=Stage.BABY)
+    state = GiftState(kept, frozenset({"books"}), kept_today=0, stage=Stage.BABY)
 
     assert not state.in_stock(aliens.gifts[0])
     assert state.can_give(aliens.gifts[3])
@@ -794,8 +812,10 @@ async def test_every_gift_bought_adds_eight_wellbeing_and_ends_its_stretch(
     await give(bot, "book_red", OTHER_USER_ID)
     await give(bot, "tama_mimitchi", OTHER_USER_ID)
 
-    kept_today = roll == KEEP
-    assert await kept_keys(bot) == (["alien_blue"] if kept_today else ["book_red"])
+    expected_kept = (
+        ["alien_blue", "book_red"] if roll == KEEP else ["book_red", "tama_mimitchi"]
+    )
+    assert await kept_keys(bot) == expected_kept
     expected = rules.WELLBEING_START + 3 * rules.WELLBEING_PER_GIFT
     assert (await current_life(bot)).wellbeing == expected
 
@@ -843,30 +863,31 @@ async def test_a_collection_is_given_from_once_a_day(
     assert server.house.send.await_count == 1
 
 
-async def test_after_one_kept_gift_he_is_full_for_the_day(
+async def test_after_two_kept_gifts_he_is_full_for_the_day(
     bot: app.WispBot, server: FakeServer, cog: Gifts
 ) -> None:
     await lay(bot)
     say(bot)
     await give(bot, "alien_blue")
+    await give(bot, "book_red")
 
-    interaction = await give(bot, "book_red", OTHER_USER_ID)
+    interaction = await give(bot, "tama_mimitchi", OTHER_USER_ID)
 
     assert await balance(bot, OTHER_USER_ID) == 100 - rules.GIFT_COST
     assert await bond(bot, OTHER_USER_ID) == 0
-    assert await kept_keys(bot) == ["alien_blue"]
+    assert await kept_keys(bot) == ["alien_blue", "book_red"]
     call = server.house.send.await_args
-    head = posted(OTHER_USER_ID, "a Red Book", earlier_gifts=1)
+    head = posted(OTHER_USER_ID, "a Mimitchi", earlier_gifts=2)
     assert call.args[0] == f"{head}\n[gift_full]\n♪ It's back in the ViiBR Vault."
     assert call.kwargs["allowed_mentions"].to_dict() == {
         "parse": [],
         "users": [OTHER_USER_ID],
     }
     assert edited(interaction).startswith(
-        f"{gave('a Red Book', 1)}\n♪ Wisp already kept a gift today. "
-        "Your Red Book is back in the Vault."
+        f"{gave('a Mimitchi', 2)}\n♪ Wisp already kept his gifts for today. "
+        "Your Mimitchi is back in the Vault."
     )
-    assert cast(FixedRandom, cog.rng).rolls == 1
+    assert cast(FixedRandom, cog.rng).rolls == 2
 
 
 async def test_he_keeps_another_gift_the_next_day(bot: app.WispBot, cog: Gifts) -> None:
@@ -1051,6 +1072,7 @@ async def test_a_kept_gift_has_wisp_draw_the_giver_a_picture(
     interaction = await give(bot, "alien_blue")
 
     drawing.assert_awaited_once()
+    assert drawing.await_args is not None
     args = drawing.await_args.args
     assert args[:4] == (bot, GUILD_ID, interaction.user, DrawReason.GIFT)
 
@@ -1296,7 +1318,7 @@ async def test_the_vault_shows_stock_and_the_days_buys(bot: app.WispBot) -> None
     assert "alien_green" in options
 
 
-async def test_the_vault_warns_when_he_already_kept_a_gift_today(
+async def test_the_vault_warns_once_he_kept_his_gifts_for_the_day(
     bot: app.WispBot,
 ) -> None:
     life = await lay(bot)
@@ -1304,17 +1326,20 @@ async def test_the_vault_warns_when_he_already_kept_a_gift_today(
     now = discord.utils.utcnow()
     await bot.gifts.record(GUILD_ID, life.id, USER_ID, "alien_blue", True, now)
 
+    one_kept, _ = await open_vault(bot)
+    await bot.gifts.record(GUILD_ID, life.id, USER_ID, "book_red", True, now)
     text, _ = await open_vault(bot)
 
+    assert "Wisp already picked his" not in one_kept
     lines = text.splitlines()
     heading = lines.index(GIFTS_HEADING)
     kept_today = FRAME.note(
-        "Wisp already picked his treasure today. "
+        "Wisp already picked his treasures today. "
         "Anything you give him goes back to the Vault."
     )
     warned = [GAMBLE, kept_today]
     assert lines[heading + 1 : heading + 1 + len(warned)] == warned
-    assert "book_red" in await offered(bot)
+    assert "tama_mimitchi" in await offered(bot)
 
 
 async def test_no_warning_before_he_keeps_a_gift_today(bot: app.WispBot) -> None:
@@ -1579,9 +1604,10 @@ async def test_the_vault_fits_with_long_emojis_and_everything_in_stock(
 ) -> None:
     life = await lay(bot)
     assert life.id is not None
-    await bot.gifts.record(
-        GUILD_ID, life.id, USER_ID, "book_red", True, discord.utils.utcnow()
-    )
+    for key in ("book_red", "tama_mimitchi"):
+        await bot.gifts.record(
+            GUILD_ID, life.id, USER_ID, key, True, discord.utils.utcnow()
+        )
     frame = long_emojis(bot, monkeypatch)
     interaction = make_interaction(bot, USER_ID)
     command: Any = snacks.wisp_vault
@@ -1593,14 +1619,14 @@ async def test_the_vault_fits_with_long_emojis_and_everything_in_stock(
         assert text_length(layout_text(part)) <= LAYOUT_TEXT_LIMIT
     assert_is_a_menu(text, frame, "ViiBR Vault")
     assert f"{frame.heading('Gifts', 4)} ・ {LONG_EMOJI} 15 WC each" in text
-    picked = GIFT_BY_KEY["book_red"].collection
+    picked = {GIFT_BY_KEY[key].collection for key in ("book_red", "tama_mimitchi")}
     for group in GIFT_COLLECTIONS:
-        if group.key == picked:
+        if group.key in picked:
             assert frame.item(f"{group.name}: back tomorrow") in text
         else:
             assert frame.item(f"{group.name}: {LONG_EMOJI}") in text
     gifts_part = layout_text(vault_parts(interaction.followup.send)[2])
-    shown_gifts = sum(len(g.gifts) for g in GIFT_COLLECTIONS if g.key != picked)
+    shown_gifts = sum(len(g.gifts) for g in GIFT_COLLECTIONS if g.key not in picked)
     assert gifts_part.count(LONG_EMOJI) == shown_gifts + 1
     assert "Wisp already picked his" in text
     assert frame.item(f"Alien Dolls: {LONG_EMOJI} ・ {LONG_EMOJI}") in text

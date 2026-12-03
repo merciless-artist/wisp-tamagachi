@@ -1,5 +1,19 @@
 # Changelog
 
+## 2026-12-03 (Wisp keeps two gifts a day)
+
+- **Gifts:** he keeps up to two gifts a UTC day instead of one
+  (`GIFTS_KEPT_PER_DAY`). After two, the Vault shows "Wisp already picked
+  his treasures today..." and any more go back ("Wisp already kept his gifts
+  for today"). Only gifts he passed on raise his chance of keeping the next
+  (`like_chance`), so a kept one no longer counts as a pass.
+- **Lines:** his GIFT_FULL lines say treasures and presents, plural.
+- **FAQ:** "He keeps at most two gifts a day"; only `04_lunchbox_3.png` is
+  re-rendered. The other pictures are still older than `DOCS/wisp_faq.html`
+  (Rhyme Duel languages, Craving and Rooms were never rendered), so they
+  were left alone; re-rendering them makes Games 4 pictures, and
+  `cogs/faq.py` `FAQ_SECTIONS` would need that.
+
 ## 2026-12-03 (A race invite a restart cut off is posted after all)
 
 - **Found:** `!wisp race` at 18:42 UTC answered "The race invite is going

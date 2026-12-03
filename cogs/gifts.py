@@ -56,7 +56,7 @@ if TYPE_CHECKING:
 _BACK_IN_VAULT: Final = "♪ It's back in the ViiBR Vault."
 _GAMBLE: Final = "ᵗʰᵉˢᵉ ᵃʳᵉ ᵃ ᵍᵃᵐᵇˡᵉ... ʰᵉ ᵐⁱᵍʰᵗ ⁿᵒᵗ ʷᵃⁿᵗ ⁱᵗ ᵗʰᵃᵗ ᵈᵃʸ"
 _KEPT_TODAY: Final = (
-    "Wisp already picked his treasure today. "
+    "Wisp already picked his treasures today. "
     "Anything you give him goes back to the Vault."
 )
 _HATCH_FIRST: Final = "He takes gifts once he has hatched"
@@ -115,7 +115,7 @@ async def _state(
             for attempt in today
             if attempt.gift in GIFT_BY_KEY
         ),
-        any(attempt.kept for attempt in today),
+        sum(attempt.kept for attempt in today),
         life.stage,
     )
 
@@ -166,7 +166,7 @@ def gift_section(
     """The Vault's Gifts lines in `frame`, under its heading of `place`: each
     collection's stock, or why it is shut.
 
-    Once he has kept a gift today, a line says so before anyone pays. The
+    Once he has kept all his gifts today, a line says so before anyone pays. The
     lines take at most `room`, counted by `text_length`: a collection shows
     each gift while there is room, else how many are left.
     """
@@ -174,7 +174,7 @@ def gift_section(
     head = [f"{frame.heading('Gifts', place)} ・ {price}", frame.note(_GAMBLE)]
     if state is None:
         return [*head, frame.item(_HATCH_FIRST)]
-    if state.kept_today:
+    if state.is_full:
         head.append(frame.note(_KEPT_TODAY))
 
     def lines(rich: bool) -> list[str]:
@@ -273,11 +273,12 @@ async def give_gift(
 ) -> GiftGiven:
     """Spend the member's points on a gift and let Wisp decide on it.
 
-    Call this under the guild lock. He passes when he already kept a gift
-    today; otherwise `rng` decides. A kept gift gives bond outside the daily
-    cap, a bond moment's growth, and the collection bonus when it finishes its
-    collection. Every attempt counts as an interaction, fills his Wellbeing and
-    ends its stretch, since its points are spent whatever he does with the gift.
+    Call this under the guild lock. He passes when he already kept all
+    GIFTS_KEPT_PER_DAY gifts today; otherwise `rng` decides. A kept gift
+    gives bond outside the daily cap, a bond moment's growth, and the
+    collection bonus when it finishes its collection. Every attempt counts
+    as an interaction, fills his Wellbeing and ends its stretch, since its
+    points are spent whatever he does with the gift.
 
     Raises:
         Refusal: The member is banned, cannot feed Wisp or is short of points,
@@ -337,7 +338,7 @@ def gift_note(given: GiftGiven) -> str:
     )
     if given.outcome is Outcome.FULL:
         return (
-            f"{gave}\n♪ Wisp already kept a gift today. "
+            f"{gave}\n♪ Wisp already kept his gifts for today. "
             f"Your {title} is back in the Vault."
         )
     if given.outcome is Outcome.PASSED:

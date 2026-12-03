@@ -323,26 +323,26 @@ _GIFT_PASSED_LONELY = (
 )
 
 _GIFT_FULL_HAPPY = (
-    "I already picked my treasure for today, {name}. my lunchbox is saving room",
-    "oh it's lovely. but I already got my present today. I gotta save room",
+    "I already picked my treasures for today, {name}. my lunchbox is saving room",
+    "oh it's lovely. but I already got my presents today. I gotta save room",
     "my lunchbox is full for today. come back tomorrow and try me again?",
     "aww. I already said yes to something today. saving room, {name}",
-    "today's treasure is already tucked away. the {gift} deserves its own day",
+    "today's treasures are already tucked away. the {gift} deserves its own day",
     "I'm all treasured out for today. ask me again tomorrow, {name}",
 )
 
 _GIFT_FULL_HANGRY = (
-    "I already got my present today. what I need now is a song, {name}",
+    "I already got my presents today. what I need now is a song, {name}",
     "lunchbox is full. stomach's empty. that's the wrong way round",
     "saving room. not for gifts. for FOOD. which nobody's bringing",
-    "already kept my treasure today. now I'm a hungry guy with a full lunchbox",
+    "already kept my treasures today. now I'm a hungry guy with a full lunchbox",
     "no room for the {gift} today. plenty of room for a track though. hint hint",
-    "got my gift for today. still waiting on dinner. funny how that works",
+    "got my gifts for today. still waiting on dinner. funny how that works",
 )
 
 _GIFT_FULL_LONELY = (
     "lunchbox is full. what's empty is this damn room, {name}",
-    "I already got my present today. what I didn't get is anybody to talk to",
+    "I already got my presents today. what I didn't get is anybody to talk to",
     "no room for the {gift}. plenty of room for some company though. hint",
     "full lunchbox, zero friends around. somebody explain that to me, {name}",
     "I'm saving room, {name}. for a hello. which nobody in this House can manage",

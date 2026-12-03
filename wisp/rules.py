@@ -500,8 +500,10 @@ GIFT_COST = 15
 # Wisp coins for opening /wisp board the first time.
 STARTER_COINS = 30
 GIFT_LIKE_CHANCE = 1 / 2
-# Added for each gift he passed on today, so the third gift of a day is kept.
+# Added for each gift he passed on today, so after two passed he keeps the next.
 GIFT_LIKE_RISE = 1 / 4
+# He keeps at most this many gifts a UTC day; any more go back to the Vault.
+GIFTS_KEPT_PER_DAY = 2
 # Outside the daily casual bond cap.
 BOND_PER_KEPT_GIFT = 5
 COLLECTION_BOND_BONUS = 25
