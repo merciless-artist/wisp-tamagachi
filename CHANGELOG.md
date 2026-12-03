@@ -1,5 +1,20 @@
 # Changelog
 
+## 2026-12-03 (Read a Suno answer that has a note after it)
+
+- **Found:** race 22's winner got "Error in making the race winner's song:
+  ProviderError: audio-create: {...status: submitted}This ma...". Suno
+  had made the song (two clips) but sent its answer as the JSON and then a
+  sentence; Wisp glued the two into one text that is not JSON and called
+  the song failed.
+- **Fix:** a Suno tool answer is the first text that starts with a JSON
+  object, whatever follows it (`ai/suno.py` `_first_object`), for every
+  tool: audio-create, audio-wait and account-usage. Tests in
+  `tests/test_suno.py`.
+- **Race 22:** its song is set back to making once this is live, so the
+  winner gets it; the same request key hands back the song Suno already
+  made, with no second charge.
+
 ## 2026-12-03 (Wisp keeps two gifts a day)
 
 - **Gifts:** he keeps up to two gifts a UTC day instead of one

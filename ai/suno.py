@@ -113,32 +113,47 @@ async def open_mcp(session: aiohttp.ClientSession, token: str) -> str | None:
     return mcp_session
 
 
+def _first_object(texts: list[str]) -> dict[str, Any] | None:
+    """The first text that starts with a JSON object, as that object.
+
+    Suno can send the object and a sentence about it in one text or two,
+    such as the song's ids and then "This may take...".
+    """
+    decoder = json.JSONDecoder()
+    for text in texts:
+        try:
+            data, _ = decoder.raw_decode(text.lstrip())
+        except json.JSONDecodeError:
+            continue
+        if isinstance(data, dict):
+            return data
+    return None
+
+
 def _tool_answer(answer: dict[str, Any] | None, tool: str) -> dict[str, Any]:
     """What a Suno tool sent back, as JSON.
 
     Raises:
-        ProviderError: The call failed, or its answer is not a JSON object.
+        ProviderError: The call failed, or its answer has no JSON object.
     """
     if answer is None:
         raise ProviderError(f"{tool}: no answer")
     if "error" in answer:
         raise ProviderError(f"{tool}: {str(answer['error'])[:ERROR_BODY_CHARS]}")
     result = answer.get("result") or {}
-    text = "".join(
+    texts = [
         part.get("text", "")
         for part in result.get("content", [])
         if part.get("type") == "text"
-    )
+    ]
+    text = "".join(texts)
     if result.get("isError"):
         raise ProviderError(f"{tool}: {text[:ERROR_BODY_CHARS]}")
     structured = result.get("structuredContent")
     if isinstance(structured, dict):
         return structured
-    try:
-        data = json.loads(text)
-    except json.JSONDecodeError as error:
-        raise ProviderError(f"{tool}: {text[:ERROR_BODY_CHARS]}") from error
-    if not isinstance(data, dict):
+    data = _first_object(texts)
+    if data is None:
         raise ProviderError(f"{tool}: {text[:ERROR_BODY_CHARS]}")
     return data
 
