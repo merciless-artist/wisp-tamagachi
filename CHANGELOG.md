@@ -1,5 +1,40 @@
 # Changelog
 
+## 2026-12-02 (Wisp's Music Fest race)
+
+- **The race:** twice a UTC day, in a random moment of 18:00-21:00 and
+  00:00-03:00, an invite goes up in the House main channel, pings the
+  Caretaker role and counts down 2 minutes with a **Join** button. Each
+  joiner gets a color (up to 8). Fewer than 3 calls it off: nobody gave
+  Wisp a ride, so he missed the Fest (his stage's cry gif). Otherwise the
+  racers are tagged in the **Music Fest Races** thread off the House, made
+  once and reused (`race_thread_id`), and race on one board redrawn every
+  turn. The design is `DOCS/specs/2026-12-02-music-fest-race-design.md`.
+- **When it runs:** Teen through Old Fogey, alive, not frozen, with the
+  House and Caretaker role set and at least RACE_SONG_CREDITS Suno credits.
+  Asleep at the start, it waits for his nap to end if that is still in the
+  window. A race that can't run is skipped, with its reason saved.
+- **Turns:** Forward, Gamble or Wait; a Bonus on about 1 turn in 3;
+  Sabotage once someone is close to the finish; a hidden landmine and two
+  rat tiles with the snitch deal. Turns 1-6 last a minute, then 30 seconds,
+  20 at most, and end early once everyone has chosen. A tie is settled by
+  Wisp's coin flip (Myra's coin art).
+- **The prize:** the winner is posted with Myra's Fest arrival gif, then
+  Wisp makes them a song on his own Suno account and posts its link. The
+  request carries the race as its key, so a retry after a restart never
+  pays twice. A failure is posted as a plain-text error.
+- **The one embed:** the race board is the only embed Wisp uses (Myra's OK,
+  2026-12-02), with the landmine, rat and sabotage gifs Claude drew.
+- **Staff:** `!wisp race` starts a race now with every check but the clock;
+  `!wisp racetest` starts a test race with no checks, no ping, one racer
+  enough and no song.
+- **Built as:** `wisp/race.py` (the rules, tested on their own),
+  `db/races.py` and the `races` table (each race's whole state, so a restart
+  picks it up mid-turn and every button keeps working), `ai/suno.py`
+  (Wisp's Suno client, which `tools/suno_login.py` now shares) and
+  `cogs/race.py` (the schedule, invite, thread, turns and prize, on its own
+  3-second loop).
+
 ## 2026-12-01 (Every stage naps on camera in his lamp)
 
 - **Sleeping gifs for every stage:** Myra's gifs of Wisp asleep in his lamp

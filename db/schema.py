@@ -41,6 +41,7 @@ _DEFINITIONS: dict[str, str] = {
         waiting_room_channel_id BIGINT NULL,
         beta_button_message_id BIGINT NULL,
         feedback_channel_id BIGINT NULL,
+        race_thread_id BIGINT NULL,
         PRIMARY KEY (guild_id)
     """,
     "qualifying_roles": """
@@ -323,6 +324,29 @@ _DEFINITIONS: dict[str, str] = {
         updated_at DATETIME NOT NULL,
         PRIMARY KEY (id)
     """,
+    "races": """
+        id BIGINT NOT NULL AUTO_INCREMENT,
+        guild_id BIGINT NOT NULL,
+        day DATE NULL,
+        slot TINYINT NULL,
+        phase VARCHAR(10) NOT NULL,
+        is_test BOOL NOT NULL DEFAULT 0,
+        start_at DATETIME NOT NULL,
+        deadline DATETIME NULL,
+        invite_message_id BIGINT NULL,
+        joined TEXT NOT NULL,
+        thread_id BIGINT NULL,
+        board_message_id BIGINT NULL,
+        state MEDIUMTEXT NULL,
+        winner_id BIGINT NULL,
+        song VARCHAR(10) NULL,
+        song_url VARCHAR(300) NULL,
+        note VARCHAR(200) NULL,
+        ended_at DATETIME NULL,
+        PRIMARY KEY (id),
+        UNIQUE KEY uq_guild_slot (guild_id, day, slot),
+        INDEX idx_phase (phase)
+    """,
 }
 
 # Columns added after their table first went live, by table and column name.
@@ -357,6 +381,7 @@ _ADDED_COLUMNS: dict[str, dict[str, str]] = {
         "waiting_room_channel_id": "BIGINT NULL",
         "beta_button_message_id": "BIGINT NULL",
         "feedback_channel_id": "BIGINT NULL",
+        "race_thread_id": "BIGINT NULL",
     },
     "badges": {"removed_at": "DATETIME NULL"},
     "favorites": {"artist": "VARCHAR(100) NULL", "title": "VARCHAR(200) NULL"},

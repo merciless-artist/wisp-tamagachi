@@ -15,6 +15,7 @@ import config
 from ai.chain import chain_from_config
 from ai.embedding import embedder_from_config
 from ai.images import images_from_config
+from ai.suno import SongMaker
 from ai.vision import vision_from_config
 from cogs.channels import in_channel, may_post_in, where_of
 from cogs.groups import wisp, wispadmin
@@ -44,9 +45,11 @@ from db.magazines import MagazineRepo
 from db.moody import MoodyRepo
 from db.notes import NoteRepo
 from db.players import PlayerRepo
+from db.races import RaceRepo
 from db.schema import create_tables
 from db.settings import SettingsRepo
 from db.story import LifeStoryRepo
+from db.suno import SunoRepo
 from wisp.lines import LinePicker
 from wisp.memories import MemoryStoreError
 from wisp.text import MESSAGE_LIMIT, USER_ERROR, clip
@@ -68,6 +71,7 @@ EXTENSIONS: tuple[str, ...] = (
     "cogs.shop",
     "cogs.wisp_lunchbox",
     "cogs.craving",
+    "cogs.race",
     "cogs.rhyme_duel",
     "cogs.interaction",
     "cogs.feeding",
@@ -213,6 +217,8 @@ class WispBot(commands.Bot):
         self.cravings = CravingRepo(self.db)
         self.moody = MoodyRepo(self.db)
         self.beta = BetaRepo(self.db)
+        self.races = RaceRepo(self.db)
+        self.songs = SongMaker(SunoRepo(self.db))
         self.ai = chain_from_config()
         self.vision = vision_from_config()
         self.embedder = embedder_from_config()
@@ -355,22 +361,25 @@ class WispBot(commands.Bot):
                 await self.ai.close()
             finally:
                 try:
-                    await self.vision.close()
+                    await self.songs.close()
                 finally:
                     try:
-                        await self.images.close()
+                        await self.vision.close()
                     finally:
                         try:
-                            await self.share_links.close()
+                            await self.images.close()
                         finally:
                             try:
-                                await self.embedder.close()
+                                await self.share_links.close()
                             finally:
                                 try:
-                                    if self.memory is not None:
-                                        await self.memory.close()
+                                    await self.embedder.close()
                                 finally:
-                                    await self.db.close()
+                                    try:
+                                        if self.memory is not None:
+                                            await self.memory.close()
+                                    finally:
+                                        await self.db.close()
 
     def app_emoji(self, name: str) -> discord.Emoji | None:
         """Return an application emoji, or None if it has not been uploaded."""

@@ -876,3 +876,65 @@ POKE_SPOILED_WEIGHT = 8
 # loop wakes every BETA_SWEEP_EVERY to see whether the day's check is due.
 BETA_IDLE = timedelta(days=14)
 BETA_SWEEP_EVERY = timedelta(hours=1)
+
+# ---
+# The Music Fest race
+# ---
+
+# Wisp starts a race twice a UTC day, at a random minute inside each window
+# (UTC hours, end not included), only at RACE_STAGES and only with at least
+# RACE_SONG_CREDITS Suno credits for the winner's song: one Suno request makes
+# two songs. Asleep at the chosen minute, he starts once his nap ends if that
+# is still inside the window.
+RACE_WINDOWS: tuple[tuple[int, int], ...] = ((18, 21), (0, 3))
+RACE_STAGES: frozenset[Stage] = frozenset(
+    {Stage.TEEN, Stage.ADULT, Stage.ROCKSTAR, Stage.OLD_FOGEY}
+)
+RACE_SONG_CREDITS = 10
+# Members have RACE_JOIN_TIME to join. Fewer than RACE_MIN_PLAYERS calls it off;
+# a staff test race needs RACE_TEST_MIN_PLAYERS. One lane per player.
+RACE_JOIN_TIME = timedelta(minutes=2)
+RACE_MIN_PLAYERS = 3
+RACE_TEST_MIN_PLAYERS = 1
+RACE_MAX_PLAYERS = 8
+# The board: spaces from START to the finish, and the hidden tiles, kept out of
+# the first RACE_SAFE_START rows and the last RACE_SAFE_END.
+RACE_LENGTH = 15
+RACE_MINES = 1
+RACE_RATS = 2
+RACE_SAFE_START = 2
+RACE_SAFE_END = 3
+# The first RACE_SLOW_TURNS turns last RACE_SLOW_TURN, the rest RACE_FAST_TURN.
+# The furthest player wins at RACE_MAX_TURNS.
+RACE_SLOW_TURNS = 6
+RACE_SLOW_TURN = timedelta(minutes=1)
+RACE_FAST_TURN = timedelta(seconds=30)
+RACE_MAX_TURNS = 20
+# What each button can do. Gamble and Wait are coin tosses at these odds.
+RACE_FORWARD = 1
+RACE_GAMBLE_ODDS = 0.5
+RACE_LEADER_GAMBLE = 2
+RACE_WAIT_ODDS = 0.5
+RACE_WAIT_PRIZE = 3
+RACE_BONUS = 1
+RACE_BONUS_CHANCE = 1 / 3
+# Sabotage shows up once anyone is RACE_SABOTAGE_NEAR spaces from the finish
+# or closer; nobody is sabotaged more than RACE_SABOTAGE_LIMIT times a race.
+RACE_SABOTAGE_NEAR = 3
+RACE_SABOTAGE_LIMIT = 2
+# The snitch deal: both quiet, each moves RACE_DEAL_QUIET; one rats, the rat
+# moves RACE_DEAL_RAT and the other goes back RACE_DEAL_RATTED. Both rat, both
+# lose their next turn.
+RACE_DEAL_QUIET = 1
+RACE_DEAL_RAT = 3
+RACE_DEAL_RATTED = 2
+# The coin flip gif spins this long before it lands. The race loop looks at
+# every race this often.
+RACE_FLIP_SPIN = timedelta(seconds=3)
+RACE_TICK = timedelta(seconds=3)
+# A race that fails this many ticks in a row is called off; each failure is
+# reported.
+RACE_MAX_FAILURES = 5
+# Wisp's Suno song for the winner: the request and each wait for it.
+SUNO_TIMEOUT = timedelta(seconds=90)
+SUNO_WAITS = 8

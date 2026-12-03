@@ -35,6 +35,8 @@ class Settings:
     closed. `waiting_room_channel_id` is where the Join beta testing post is,
     `beta_button_message_id` that post, and `feedback_channel_id` the bug
     reports and feedback channel, where posting counts as testing.
+    `race_thread_id` is the Races thread off the House, where the Music Fest
+    races run; Wisp makes it the first time a race needs it.
     """
 
     tracks_channel_id: int | None = None
@@ -65,6 +67,7 @@ class Settings:
     waiting_room_channel_id: int | None = None
     beta_button_message_id: int | None = None
     feedback_channel_id: int | None = None
+    race_thread_id: int | None = None
 
 
 _COLUMNS = tuple(field.name for field in fields(Settings))

@@ -1,0 +1,1370 @@
+"""Wisp's Music Fest race: members race to give him a ride to the Fest.
+
+Twice a UTC day an invite goes up in the House and pings the Caretakers;
+whoever presses Join races in the Races thread, on one embed redrawn every
+turn. The first to the Fest wins a song Wisp makes on his Suno account.
+
+Every race is a row in `races` holding its whole state, so a restart picks
+it up where it was and every button keeps working. The game itself is in
+`wisp.race`.
+"""
+
+import asyncio
+import random
+import re
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import UTC, date, datetime, time, timedelta
+from enum import StrEnum, auto
+from pathlib import Path
+from typing import TYPE_CHECKING, Final
+
+import discord
+import pymysql
+from discord.ext import commands, tasks
+
+from ai.chain import ProviderError
+from cogs.assets import ASSETS_DIR, MoodGif, mood_image
+from cogs.players import EXPECTED_FAILURES, bot_of, is_frozen, press, say_privately
+from cogs.staff import StaffContext, guild_of, reply
+from cogs.studio import helper_role
+from db.races import RacePhase, RaceRow, Song
+from wisp import race as game
+from wisp.chores import is_napping, nap_ends_at
+from wisp.life import Life, Phase
+from wisp.race import LANES, Choice, EventKind, Move, Race, Refusal
+from wisp.rules import (
+    RACE_BONUS,
+    RACE_DEAL_QUIET,
+    RACE_DEAL_RAT,
+    RACE_DEAL_RATTED,
+    RACE_FLIP_SPIN,
+    RACE_FORWARD,
+    RACE_GAMBLE_ODDS,
+    RACE_JOIN_TIME,
+    RACE_MAX_FAILURES,
+    RACE_MAX_PLAYERS,
+    RACE_MIN_PLAYERS,
+    RACE_SONG_CREDITS,
+    RACE_STAGES,
+    RACE_TEST_MIN_PLAYERS,
+    RACE_TICK,
+    RACE_WAIT_ODDS,
+    RACE_WAIT_PRIZE,
+    RACE_WINDOWS,
+)
+from wisp.text import countdown
+
+if TYPE_CHECKING:
+    from app import WispBot
+
+_NO_PING: Final = discord.AllowedMentions.none()
+_COLOR: Final = 0xFF6A55
+_RACE_ART: Final = ASSETS_DIR / "race"
+_COIN_ART: Final = ASSETS_DIR / "coinflip"
+_FEST_GIF: Final = _RACE_ART / "fest.gif"
+_EVENT_GIFS: Final = (
+    (EventKind.MINE, _RACE_ART / "landmine.gif"),
+    (EventKind.SABOTAGED, _RACE_ART / "sabotage.gif"),
+    (EventKind.RAT, _RACE_ART / "rat.gif"),
+)
+_CHEERS: Final = ("wisp_excited", "wisp_happy", "wisp_lol", "wisp_wink")
+_THREAD_NAME: Final = "Music Fest Races"
+_THREAD_ARCHIVE_MINUTES: Final = 10080
+"""A week: the longest Discord lets a thread sit before it archives itself."""
+
+_CONTEXT: Final = "the Music Fest race"
+_JOIN_CONTEXT: Final = "the race's Join button"
+_BUTTON_CONTEXT: Final = "the race buttons"
+_SONG_CONTEXT: Final = "making the race winner's song"
+_CREDITS_CONTEXT: Final = "checking Wisp's Suno credits"
+_JOIN_TEMPLATE: Final = re.compile(r"wisp:race:join:(?P<race>[0-9]+)")
+
+_JOIN_CLOSED: Final = "♪ Joining this race is closed."
+_FULL: Final = "♪ The race is full. Catch the next one!"
+_TURN_OVER: Final = "♪ That turn is over. Use the newest board."
+_REFUSALS: Final = {
+    Refusal.NOT_RACING: "♪ You're not in this race.",
+    Refusal.OUT: "♪ You're out of the race. You can still sabotage when it's up.",
+    Refusal.LOST_TURN: "♪ You're sitting this turn out.",
+    Refusal.WAITING: (
+        f"♪ You're waiting this turn. Your {RACE_WAIT_ODDS:.0%} shot at "
+        f"+{RACE_WAIT_PRIZE} lands when it ends."
+    ),
+    Refusal.ALREADY: "♪ You already chose.",
+    Refusal.NOT_OFFERED: "♪ That isn't up this turn.",
+    Refusal.TAKEN: "♪ Too slow, somebody beat you to it.",
+    Refusal.NOT_YOURS: "♪ That isn't yours to press.",
+    Refusal.BAD_PICK: "♪ You can't pick them.",
+}
+_LEGEND: Final = (
+    f"Forward +{RACE_FORWARD} ・ Gamble: {RACE_GAMBLE_ODDS:.0%} to jump past the "
+    f"next racer, or lose a turn ・ Wait: {RACE_WAIT_ODDS:.0%} for "
+    f"+{RACE_WAIT_PRIZE} next turn"
+)
+_DEAL_RULES: Final = (
+    f"・Both stay quiet: +{RACE_DEAL_QUIET} each\n"
+    f"・You rat and they stay quiet: +{RACE_DEAL_RAT} for you, "
+    f"they go back {RACE_DEAL_RATTED}\n"
+    "・Both rat: you both lose a turn\n"
+    "・No answer by the end of the turn counts as staying quiet"
+)
+
+# ---
+# Where races happen
+# ---
+
+_locks: dict[int, asyncio.Lock] = {}
+
+
+def _lock(race_id: int) -> asyncio.Lock:
+    """The lock that lets one change at a time reach a race."""
+    return _locks.setdefault(race_id, asyncio.Lock())
+
+
+async def _house(bot: "WispBot", guild: discord.Guild) -> discord.TextChannel | None:
+    """The House, where invites go, when it is a text channel threads can start in."""
+    house = await bot.house_channel(guild)
+    return house if isinstance(house, discord.TextChannel) else None
+
+
+async def _thread_of(
+    guild: discord.Guild, thread_id: int | None
+) -> discord.Thread | None:
+    """The thread with this id, or None when it is gone."""
+    if thread_id is None:
+        return None
+    found = guild.get_thread(thread_id)
+    if found is not None:
+        return found
+    try:
+        fetched = await guild.fetch_channel(thread_id)
+    except discord.NotFound:
+        return None
+    return fetched if isinstance(fetched, discord.Thread) else None
+
+
+async def races_thread(
+    bot: "WispBot", guild: discord.Guild, house: discord.TextChannel
+) -> discord.Thread:
+    """The lasting Races thread off the House, opened again or made the first time."""
+    thread = await _thread_of(guild, (await bot.settings.get(guild.id)).race_thread_id)
+    if thread is not None:
+        return await thread.edit(archived=False) if thread.archived else thread
+    thread = await house.create_thread(
+        name=_THREAD_NAME,
+        type=discord.ChannelType.public_thread,
+        auto_archive_duration=_THREAD_ARCHIVE_MINUTES,
+    )
+    await bot.settings.update(guild.id, race_thread_id=thread.id)
+    return thread
+
+
+async def _edit_invite(
+    house: discord.TextChannel | None, row: RaceRow, text: str, *, keep_join: bool
+) -> None:
+    """Rewrite the invite in the House; without `keep_join` its button goes.
+
+    A deleted invite is left alone.
+    """
+    if house is None or row.invite_message_id is None:
+        return
+    view = _join_view(row.id) if keep_join else None
+    try:
+        await house.get_partial_message(row.invite_message_id).edit(
+            content=text, view=view, allowed_mentions=_NO_PING
+        )
+    except discord.NotFound:
+        return
+
+
+def _cheer(bot: "WispBot", rng: random.Random) -> str:
+    """One of Wisp's excited app emojis, or "" when none is uploaded."""
+    uploaded = [emoji for name in _CHEERS if (emoji := bot.emoji(name))]
+    return rng.choice(uploaded) if uploaded else ""
+
+
+def _picture(path: Path) -> discord.File:
+    return discord.File(path, filename=path.name)
+
+
+# ---
+# The schedule
+# ---
+
+
+def window_bounds(day: date, slot: int) -> tuple[datetime, datetime]:
+    """When the race window `slot` opens and closes on the UTC `day`."""
+    opens, closes = RACE_WINDOWS[slot]
+    return (
+        datetime.combine(day, time(opens), UTC),
+        datetime.combine(day, time(closes), UTC),
+    )
+
+
+def latest_start(day: date, slot: int) -> datetime:
+    """The last moment the window's invite can go up and still close in it."""
+    return window_bounds(day, slot)[1] - RACE_JOIN_TIME
+
+
+def pick_start(
+    day: date, slot: int, now: datetime, rng: random.Random
+) -> datetime | None:
+    """A random start in the window and not before `now`; None once it is too late."""
+    earliest = max(window_bounds(day, slot)[0], now)
+    latest = latest_start(day, slot)
+    if earliest >= latest:
+        return None
+    return earliest + timedelta(
+        seconds=rng.uniform(0, (latest - earliest).total_seconds())
+    )
+
+
+async def plan_today(
+    bot: "WispBot", guild_id: int, now: datetime, rng: random.Random
+) -> None:
+    """Plan the server's races for today's windows; planning twice changes nothing.
+
+    A window already over when this runs is noted as skipped.
+    """
+    day = now.astimezone(UTC).date()
+    for slot in range(len(RACE_WINDOWS)):
+        start = pick_start(day, slot, now, rng)
+        if start is None:
+            await bot.races.plan(
+                guild_id,
+                day,
+                slot,
+                window_bounds(day, slot)[0],
+                RacePhase.SKIPPED,
+                "its window was over when it was planned",
+            )
+        else:
+            await bot.races.plan(guild_id, day, slot, start)
+
+
+async def race_blocker(
+    bot: "WispBot",
+    guild: discord.Guild,
+    now: datetime,
+    *,
+    until: datetime | None,
+    scheduled: bool,
+) -> str | datetime | None:
+    """Why a real race can't start now, or None when it can.
+
+    Asleep, he gets a later start, when he wakes, if that is before `until`.
+    A scheduled race also waits out a staff test life. The House is checked
+    by the caller.
+    """
+    if scheduled and guild.id in bot.test_runs:
+        return "a staff test life was running"
+    life = await bot.lives.current(guild.id)
+    if life is None or life.phase is not Phase.ALIVE:
+        return "Wisp isn't alive"
+    if life.stage not in RACE_STAGES:
+        return "Wisp is too young to race (Teen and up)"
+    if await is_frozen(bot, guild.id):
+        return "Wisp is frozen"
+    if is_napping(life):
+        wakes = nap_ends_at(life, now)
+        return wakes if until is not None and wakes < until else "Wisp is asleep"
+    if helper_role(guild, await bot.settings.get(guild.id)) is None:
+        return "no Caretaker role is set"
+    if await bot.races.live_in(guild.id) is not None:
+        return "another race was on"
+    try:
+        credits = await bot.songs.credits_left()
+    except ProviderError as error:
+        await bot.report_error(guild, _CREDITS_CONTEXT, error)
+        return "Wisp's Suno account could not be checked"
+    if credits < RACE_SONG_CREDITS:
+        return f"Wisp has {credits} Suno credits, under {RACE_SONG_CREDITS}"
+    return None
+
+
+# ---
+# The invite
+# ---
+
+
+def invite_text(
+    cheer: str,
+    role: discord.Role | None,
+    joined: tuple[int, ...],
+    status: str,
+    *,
+    is_test: bool,
+) -> str:
+    """The invite: the ping, what it is, `status` and who has joined so far."""
+    title = "♪ **WiSP's MUSIC FEST RACE**" + (" (test)" if is_test else "")
+    racers = " ".join(
+        f"{lane.circle} <@{user_id}>" for lane, user_id in zip(LANES, joined)
+    )
+    lines = [
+        " ".join(part for part in (role.mention if role else "", title, cheer) if part),
+        status,
+        f"・Racers ({len(joined)}/{RACE_MAX_PLAYERS}): {racers or 'nobody yet'}",
+    ]
+    return "\n".join(lines)
+
+
+def _joining_status(deadline: datetime) -> str:
+    return (
+        f"Wisp needs a ride to the Music Fest! The race starts {countdown(deadline)}.\n"
+        "Press **Join** to race. First one there wins a song made by Wisp."
+    )
+
+
+async def _invite_role(
+    bot: "WispBot", guild: discord.Guild, row: RaceRow
+) -> discord.Role | None:
+    """The Caretaker role a real race pings; a test race pings nobody."""
+    if row.is_test:
+        return None
+    return helper_role(guild, await bot.settings.get(guild.id))
+
+
+def _join_view(race_id: int) -> discord.ui.View:
+    view = discord.ui.View(timeout=None)
+    view.add_item(JoinButton(race_id))
+    return view
+
+
+async def _open(
+    bot: "WispBot", guild: discord.Guild, row: RaceRow, now: datetime
+) -> None:
+    """Put the invite up in the House, or skip or put off the race and say why."""
+    house = await _house(bot, guild)
+    reason: str | datetime | None
+    if house is None:
+        reason = "the House is not set, or is not a text channel"
+    elif row.is_test:
+        reason = None
+    else:
+        until = (
+            None
+            if row.day is None or row.slot is None
+            else latest_start(row.day, row.slot)
+        )
+        reason = await race_blocker(
+            bot, guild, now, until=until, scheduled=row.day is not None
+        )
+    if isinstance(reason, datetime):
+        await bot.races.update(row.id, start_at=reason)
+        return
+    if reason is not None or house is None:
+        await bot.races.update(
+            row.id, phase=RacePhase.SKIPPED, note=reason, ended_at=now
+        )
+        return
+    deadline = now + RACE_JOIN_TIME
+    await bot.races.update(row.id, phase=RacePhase.JOINING, deadline=deadline)
+    role = await _invite_role(bot, guild, row)
+    message = await house.send(
+        invite_text(
+            bot.emoji("wisp_excited"),
+            role,
+            (),
+            _joining_status(deadline),
+            is_test=row.is_test,
+        ),
+        view=_join_view(row.id),
+        allowed_mentions=(
+            _NO_PING if role is None else discord.AllowedMentions(roles=[role])
+        ),
+    )
+    await bot.races.update(row.id, invite_message_id=message.id)
+
+
+async def _join(interaction: discord.Interaction, race_id: int) -> None:
+    """Put the member in the race with the next color, or say why not."""
+    bot = bot_of(interaction)
+    await interaction.response.defer(ephemeral=True, thinking=True)
+    user_id = interaction.user.id
+    now = discord.utils.utcnow()
+    joined: RaceRow | None = None
+    async with _lock(race_id):
+        row = await bot.races.get(race_id)
+        if (
+            row is None
+            or row.phase is not RacePhase.JOINING
+            or row.deadline is None
+            or now >= row.deadline
+        ):
+            answer = _JOIN_CLOSED
+        elif user_id in row.joined:
+            circle = LANES[row.joined.index(user_id)].circle
+            answer = f"♪ You're already in. Your color is {circle}."
+        elif len(row.joined) >= RACE_MAX_PLAYERS:
+            answer = _FULL
+        else:
+            racers = (*row.joined, user_id)
+            await bot.races.update(race_id, joined=racers)
+            joined = await bot.races.get(race_id)
+            answer = (
+                f"♪ You're in! Your color is {LANES[len(racers) - 1].circle}. "
+                f"The race starts {countdown(row.deadline)}."
+            )
+    if joined is not None and joined.deadline is not None and interaction.guild:
+        role = await _invite_role(bot, interaction.guild, joined)
+        text = invite_text(
+            bot.emoji("wisp_excited"),
+            role,
+            joined.joined,
+            _joining_status(joined.deadline),
+            is_test=joined.is_test,
+        )
+        if interaction.message is not None:
+            await interaction.message.edit(content=text, allowed_mentions=_NO_PING)
+    await say_privately(interaction, answer)
+
+
+class JoinButton(
+    discord.ui.DynamicItem[discord.ui.Button["discord.ui.View"]],
+    template=_JOIN_TEMPLATE,
+):
+    """The invite's Join button; the race's id is in its custom id."""
+
+    def __init__(self, race_id: int) -> None:
+        super().__init__(
+            discord.ui.Button(
+                label="Join",
+                style=discord.ButtonStyle.success,
+                custom_id=f"wisp:race:join:{race_id}",
+            )
+        )
+        self.race_id = race_id
+
+    @classmethod
+    async def from_custom_id(
+        cls,
+        interaction: discord.Interaction,
+        item: discord.ui.Item[discord.ui.View],
+        match: re.Match[str],
+        /,
+    ) -> "JoinButton":
+        """Rebuild the button after a restart."""
+        return cls(int(match["race"]))
+
+    async def callback(self, interaction: discord.Interaction) -> None:
+        """Join whoever pressed it."""
+        await press(
+            interaction, _JOIN_CONTEXT, lambda pressed: _join(pressed, self.race_id)
+        )
+
+
+async def _close_joining(
+    bot: "WispBot",
+    guild: discord.Guild,
+    row: RaceRow,
+    now: datetime,
+    rng: random.Random,
+) -> None:
+    """End joining: call the race off when too few joined, else start it."""
+    house = await _house(bot, guild)
+    role = await _invite_role(bot, guild, row)
+    cheer = bot.emoji("wisp_excited")
+    least = RACE_TEST_MIN_PLAYERS if row.is_test else RACE_MIN_PLAYERS
+    if len(row.joined) < least or house is None:
+        await bot.races.update(
+            row.id,
+            phase=RacePhase.CANCELED,
+            note=f"{len(row.joined)} joined" if house else "the House is gone",
+            ended_at=now,
+        )
+        status = "Not enough racers joined. No race this time."
+        await _edit_invite(
+            house,
+            row,
+            invite_text(cheer, role, row.joined, status, is_test=row.is_test),
+            keep_join=False,
+        )
+        if house is not None:
+            await _post_missed(bot, guild, house, len(row.joined), least, rng)
+        return
+    race = game.new_race(list(row.joined), rng)
+    game.start_turn(race, rng)
+    thread = await races_thread(bot, guild, house)
+    deadline = now + game.turn_length(race.turn)
+    await bot.races.update(
+        row.id,
+        phase=RacePhase.RACING,
+        state=game.to_json(race),
+        thread_id=thread.id,
+        deadline=deadline,
+    )
+    status = f"The race is on in {thread.mention}!"
+    await _edit_invite(
+        house,
+        row,
+        invite_text(cheer, role, row.joined, status, is_test=row.is_test),
+        keep_join=False,
+    )
+    tags = " ".join(game.tag(race, user_id) for user_id in row.joined)
+    await thread.send(
+        f"♪ {tags} you're racing! Pick your move on the board. {_cheer(bot, rng)}",
+        allowed_mentions=discord.AllowedMentions(
+            users=[discord.Object(user_id) for user_id in row.joined]
+        ),
+    )
+    started = await bot.races.get(row.id)
+    if started is not None:
+        await _show_board(bot, guild, thread, started, race, deadline, rng)
+
+
+async def _post_missed(
+    bot: "WispBot",
+    guild: discord.Guild,
+    house: discord.TextChannel,
+    joined: int,
+    least: int,
+    rng: random.Random,
+) -> None:
+    """Say in the House that the race is off and Wisp missed the Fest, crying."""
+    life = await bot.lives.current(guild.id)
+    gif = None if life is None else mood_image(life.stage, MoodGif.CRY, rng)
+    text = (
+        f"♪ Only {joined} of the {least} racers needed joined. Nobody gave Wisp "
+        "a ride, so he missed the Music Fest."
+    )
+    if gif is None:
+        await house.send(text, allowed_mentions=_NO_PING)
+    else:
+        await house.send(text, file=_picture(gif), allowed_mentions=_NO_PING)
+
+
+# ---
+# The board
+# ---
+
+
+class Action(StrEnum):
+    """What a race button does. The first three are the moves."""
+
+    FORWARD = auto()
+    GAMBLE = auto()
+    WAIT = auto()
+    BONUS = auto()
+    SABOTAGE = auto()
+    AIM = auto()
+    DEAL = auto()
+    PARTNER = auto()
+    QUIET = auto()
+    RAT = auto()
+
+
+_MOVES: Final = {
+    Action.FORWARD: (Move.FORWARD, "Forward", discord.ButtonStyle.primary),
+    Action.GAMBLE: (Move.GAMBLE, "Gamble", discord.ButtonStyle.danger),
+    Action.WAIT: (Move.WAIT, "Wait", discord.ButtonStyle.secondary),
+}
+_MOVE_ANSWERS: Final = {
+    Move.FORWARD: f"♪ Locked in: Forward, +{RACE_FORWARD}.",
+    Move.GAMBLE: "♪ Locked in: Gamble. Fingers crossed.",
+    Move.WAIT: (
+        f"♪ Locked in: Wait. Your {RACE_WAIT_ODDS:.0%} shot at +{RACE_WAIT_PRIZE} "
+        "comes next turn."
+    ),
+}
+_TURN_TEMPLATE: Final = re.compile(
+    r"wisp:race:(?P<race>[0-9]+):(?P<turn>[0-9]+):"
+    rf"(?P<action>{'|'.join(Action)})(?::(?P<target>[0-9]+))?"
+)
+
+
+def _turn_view(race_id: int, race: Race) -> discord.ui.View:
+    """The board's buttons for this turn: the moves, then whatever is up."""
+    view = discord.ui.View(timeout=None)
+    for action, (_, label, style) in _MOVES.items():
+        view.add_item(RaceButton(race_id, race.turn, action, label=label, style=style))
+    if race.bonus_offered:
+        taken = race.bonus_by
+        view.add_item(
+            RaceButton(
+                race_id,
+                race.turn,
+                Action.BONUS,
+                label=f"Bonus +{RACE_BONUS}" if taken is None else "Bonus taken",
+                emoji=None if taken is None else game.lane_of(race, taken).circle,
+                style=discord.ButtonStyle.success,
+                disabled=taken is not None,
+                row=1,
+            )
+        )
+    if game.sabotage_open(race):
+        view.add_item(
+            RaceButton(
+                race_id,
+                race.turn,
+                Action.SABOTAGE,
+                label="Sabotage",
+                style=discord.ButtonStyle.danger,
+                row=1,
+            )
+        )
+    if race.deal is not None:
+        view.add_item(
+            RaceButton(
+                race_id,
+                race.turn,
+                Action.DEAL,
+                label="Snitch deal",
+                style=discord.ButtonStyle.secondary,
+                row=1,
+            )
+        )
+    return view
+
+
+def _board_picture(
+    race: Race, life: Life | None, rng: random.Random
+) -> discord.File | None:
+    """The gif for what just happened, else Wisp happy at his stage."""
+    kinds = {event.kind for event in race.events}
+    for kind, path in _EVENT_GIFS:
+        if kind in kinds:
+            return _picture(path)
+    happy = None if life is None else mood_image(life.stage, MoodGif.HAPPY, rng)
+    return None if happy is None else _picture(happy)
+
+
+def _turn_lines(race: Race, deadline: datetime) -> list[str]:
+    """What is going on in the turn being played."""
+    lines = [f"**Turn {race.turn}** ends {countdown(deadline)}"]
+    playing = game.in_play(race)
+    sitting = [game.tag(race, racer.user_id) for racer in playing if racer.lost_turns]
+    waiting = [game.tag(race, racer.user_id) for racer in playing if racer.waiting]
+    if sitting:
+        lines.append(f"・Sitting out: {' '.join(sitting)}")
+    if waiting:
+        lines.append(f"・Waiting on their shot: {' '.join(waiting)}")
+    if race.bonus_offered:
+        lines.append(f"・Bonus is up: the first to press it gets +{RACE_BONUS}")
+    if race.sabotage_offered:
+        lines.append("・Sabotage is up: somebody is close to the Fest...")
+    deal = race.deal
+    if deal is not None:
+        lander = game.tag(race, deal.lander)
+        lines.append(
+            f"・Snitch deal: {lander} picks a partner"
+            if deal.partner is None
+            else f"・Snitch deal: {lander} and {game.tag(race, deal.partner)} decide"
+        )
+    return lines
+
+
+def board_embed(
+    race: Race, deadline: datetime | None, cheer: str, picture: str | None
+) -> discord.Embed:
+    """The race message: the board, the last turn's news and this turn.
+
+    With no `deadline` the race is over and only the board and news show.
+    """
+    parts = [f"{cheer}\n{game.board(race)}" if cheer else game.board(race)]
+    if race.events:
+        news = "\n".join(f"・{game.describe(race, event)}" for event in race.events)
+        parts.append(f"**Last turn**\n{news}")
+    if deadline is not None:
+        parts.append("\n".join(_turn_lines(race, deadline)))
+    embed = discord.Embed(
+        title="WiSP's Music Fest race",
+        description="\n\n".join(parts),
+        color=_COLOR,
+    )
+    if deadline is not None:
+        embed.set_footer(text=_LEGEND)
+    if picture is not None:
+        embed.set_image(url=f"attachment://{picture}")
+    return embed
+
+
+async def _show_board(
+    bot: "WispBot",
+    guild: discord.Guild,
+    thread: discord.Thread,
+    row: RaceRow,
+    race: Race,
+    deadline: datetime | None,
+    rng: random.Random,
+) -> None:
+    """Redraw the race message for a new turn, or post it when there is none.
+
+    With no `deadline` the race is over and the buttons go.
+    """
+    life = await bot.lives.current(guild.id)
+    picture = _board_picture(race, life, rng)
+    embed = board_embed(
+        race,
+        deadline,
+        _cheer(bot, rng),
+        None if picture is None else picture.filename,
+    )
+    files = [] if picture is None else [picture]
+    view = None if deadline is None else _turn_view(row.id, race)
+    if row.board_message_id is not None:
+        try:
+            await thread.get_partial_message(row.board_message_id).edit(
+                embed=embed, attachments=files, view=view
+            )
+            return
+        except discord.NotFound:
+            pass
+    message = (
+        await thread.send(embed=embed, files=files)
+        if view is None
+        else await thread.send(embed=embed, files=files, view=view)
+    )
+    await bot.races.update(row.id, board_message_id=message.id)
+
+
+async def _refresh_buttons(guild: discord.Guild, row: RaceRow, race: Race) -> None:
+    """Redraw only the board's buttons, as when the Bonus is taken mid-turn."""
+    thread = await _thread_of(guild, row.thread_id)
+    if thread is None or row.board_message_id is None:
+        return
+    try:
+        await thread.get_partial_message(row.board_message_id).edit(
+            view=_turn_view(row.id, race)
+        )
+    except discord.NotFound:
+        return
+
+
+# ---
+# Pressing the race buttons
+# ---
+
+
+@dataclass
+class _Outcome:
+    """What a press did: the private answer, any picker, and what to update."""
+
+    answer: str
+    changed: bool = False
+    view: discord.ui.View | None = None
+    redraw: bool = False
+    ping: int | None = None
+
+
+def _picker(
+    race_id: int,
+    race: Race,
+    action: Action,
+    user_ids: list[int],
+    name_of: Callable[[int], str],
+) -> discord.ui.View:
+    """Private buttons to pick a player, each in their color."""
+    view = discord.ui.View(timeout=None)
+    for user_id in user_ids:
+        view.add_item(
+            RaceButton(
+                race_id,
+                race.turn,
+                action,
+                user_id,
+                label=name_of(user_id)[:80],
+                emoji=game.lane_of(race, user_id).circle,
+            )
+        )
+    return view
+
+
+def _deal_view(race_id: int, race: Race) -> discord.ui.View:
+    """The private Stay quiet and Rat buttons of a snitch deal."""
+    view = discord.ui.View(timeout=None)
+    view.add_item(
+        RaceButton(
+            race_id,
+            race.turn,
+            Action.QUIET,
+            label="Stay quiet",
+            style=discord.ButtonStyle.success,
+        )
+    )
+    view.add_item(
+        RaceButton(
+            race_id,
+            race.turn,
+            Action.RAT,
+            label="Rat",
+            style=discord.ButtonStyle.danger,
+        )
+    )
+    return view
+
+
+def _deal_question(race: Race, other: int) -> str:
+    return (
+        f"♪ Snitch deal with {game.lane_of(race, other).circle} <@{other}>. "
+        f"Pick in secret before the turn ends:\n{_DEAL_RULES}"
+    )
+
+
+def _open_deal(
+    race_id: int, race: Race, user_id: int, name_of: Callable[[int], str]
+) -> _Outcome:
+    """The Snitch deal button: the finder picks a partner, then both answer."""
+    deal = race.deal
+    if deal is None:
+        return _Outcome(_REFUSALS[Refusal.NOT_OFFERED])
+    if user_id == deal.lander and deal.partner is None:
+        partners = [racer.user_id for racer in game.deal_partners(race)]
+        if not partners:
+            return _Outcome("♪ There's nobody left to make the deal with.")
+        return _Outcome(
+            "♪ You found the rat tile! Pick who makes the deal with you.",
+            view=_picker(race_id, race, Action.PARTNER, partners, name_of),
+        )
+    if deal.partner is None or user_id not in (deal.lander, deal.partner):
+        return _Outcome(_REFUSALS[Refusal.NOT_YOURS])
+    if user_id in deal.choices:
+        return _Outcome(_REFUSALS[Refusal.ALREADY])
+    other = deal.partner if user_id == deal.lander else deal.lander
+    return _Outcome(_deal_question(race, other), view=_deal_view(race_id, race))
+
+
+def apply_press(
+    race_id: int,
+    race: Race,
+    user_id: int,
+    action: Action,
+    target: int | None,
+    name_of: Callable[[int], str],
+) -> _Outcome:
+    """Do what the button `action` asks for `user_id`, changing `race`."""
+    refusal: Refusal | None
+    if action in _MOVES:
+        move = _MOVES[action][0]
+        refusal = game.choose(race, user_id, move)
+        outcome = _Outcome(_MOVE_ANSWERS[move], changed=True)
+    elif action is Action.BONUS:
+        refusal = game.take_bonus(race, user_id)
+        outcome = _Outcome(
+            f"♪ You grabbed the bonus! +{RACE_BONUS} on top of your move.",
+            changed=True,
+            redraw=True,
+        )
+    elif action is Action.SABOTAGE:
+        refusal = game.claim_sabotage(race, user_id)
+        targets = [racer.user_id for racer in game.sabotage_targets(race, user_id)]
+        outcome = _Outcome(
+            "♪ Who do you sabotage? Nobody will know it was you.",
+            changed=True,
+            redraw=True,
+            view=_picker(race_id, race, Action.AIM, targets, name_of),
+        )
+        if refusal is None and not targets:
+            outcome.answer, outcome.view = "♪ There's nobody you can sabotage.", None
+    elif action is Action.AIM and target is not None:
+        refusal = game.aim_sabotage(race, user_id, target)
+        outcome = _Outcome(
+            "♪ Done. Their moves this turn won't happen, and nobody knows it was you.",
+            changed=True,
+        )
+    elif action is Action.DEAL:
+        return _open_deal(race_id, race, user_id, name_of)
+    elif action is Action.PARTNER and target is not None:
+        refusal = game.pick_partner(race, user_id, target)
+        outcome = _Outcome(
+            _deal_question(race, target),
+            changed=True,
+            view=_deal_view(race_id, race),
+            ping=target,
+        )
+    elif action in (Action.QUIET, Action.RAT):
+        refusal = game.answer_deal(race, user_id, Choice(action.value))
+        said = "Stay quiet" if action is Action.QUIET else "Rat"
+        outcome = _Outcome(f"♪ Locked in: {said}.", changed=True)
+    else:
+        refusal = Refusal.BAD_PICK
+        outcome = _Outcome("")
+    return outcome if refusal is None else _Outcome(_REFUSALS[refusal])
+
+
+async def _act(
+    interaction: discord.Interaction,
+    race_id: int,
+    turn: int,
+    action: Action,
+    target: int | None,
+) -> None:
+    """Handle a race button press and answer it privately."""
+    bot = bot_of(interaction)
+    await interaction.response.defer(ephemeral=True, thinking=True)
+    guild = interaction.guild
+    user_id = interaction.user.id
+
+    def name_of(member_id: int) -> str:
+        member = None if guild is None else guild.get_member(member_id)
+        return member.display_name if member is not None else "Racer"
+
+    async with _lock(race_id):
+        row = await bot.races.get(race_id)
+        race = None if row is None or row.state is None else game.from_json(row.state)
+        if row is None or race is None or row.phase is not RacePhase.RACING:
+            outcome = _Outcome(_TURN_OVER)
+        elif race.turn != turn:
+            outcome = _Outcome(_TURN_OVER)
+        else:
+            outcome = apply_press(race_id, race, user_id, action, target, name_of)
+            if outcome.changed:
+                await bot.races.update(race_id, state=game.to_json(race))
+    if row is not None and race is not None and guild is not None:
+        if outcome.redraw:
+            await _refresh_buttons(guild, row, race)
+        if outcome.ping is not None:
+            thread = await _thread_of(guild, row.thread_id)
+            if thread is not None:
+                await thread.send(
+                    f"♪ <@{outcome.ping}>, {game.tag(race, user_id)} pulled you into "
+                    "a snitch deal! Press **Snitch deal** on the board before the "
+                    "turn ends.",
+                    allowed_mentions=discord.AllowedMentions(
+                        users=[discord.Object(outcome.ping)]
+                    ),
+                )
+    await say_privately(interaction, outcome.answer, view=outcome.view)
+
+
+class RaceButton(
+    discord.ui.DynamicItem[discord.ui.Button["discord.ui.View"]],
+    template=_TURN_TEMPLATE,
+):
+    """A race button: on the board, or in a private picker.
+
+    Its custom id holds the race, the turn it belongs to, what it does and
+    any player it picks, so it keeps working after the bot restarts and a
+    press from an old turn is turned away.
+    """
+
+    def __init__(
+        self,
+        race_id: int,
+        turn: int,
+        action: Action,
+        target: int | None = None,
+        *,
+        label: str | None = None,
+        style: discord.ButtonStyle = discord.ButtonStyle.secondary,
+        emoji: str | None = None,
+        disabled: bool = False,
+        row: int | None = None,
+    ) -> None:
+        custom_id = f"wisp:race:{race_id}:{turn}:{action.value}"
+        if target is not None:
+            custom_id += f":{target}"
+        super().__init__(
+            discord.ui.Button(
+                label=label,
+                style=style,
+                emoji=emoji,
+                disabled=disabled,
+                row=row,
+                custom_id=custom_id,
+            )
+        )
+        self.race_id = race_id
+        self.turn = turn
+        self.action = action
+        self.target = target
+
+    @classmethod
+    async def from_custom_id(
+        cls,
+        interaction: discord.Interaction,
+        item: discord.ui.Item[discord.ui.View],
+        match: re.Match[str],
+        /,
+    ) -> "RaceButton":
+        """Rebuild the button a press reached."""
+        target = match["target"]
+        return cls(
+            int(match["race"]),
+            int(match["turn"]),
+            Action(match["action"]),
+            None if target is None else int(target),
+        )
+
+    async def callback(self, interaction: discord.Interaction) -> None:
+        """Do what the button does for whoever pressed it."""
+
+        async def acted(pressed: discord.Interaction) -> None:
+            await _act(pressed, self.race_id, self.turn, self.action, self.target)
+
+        await press(
+            interaction, _BUTTON_CONTEXT, acted, (*EXPECTED_FAILURES, ValueError)
+        )
+
+
+# ---
+# Playing the turns
+# ---
+
+
+async def _lose_thread(bot: "WispBot", row: RaceRow, now: datetime) -> None:
+    """Call off a race whose Races thread was deleted under it."""
+    await bot.races.update(
+        row.id,
+        phase=RacePhase.CANCELED,
+        note="the Races thread is gone",
+        ended_at=now,
+    )
+
+
+async def _play(
+    bot: "WispBot",
+    guild: discord.Guild,
+    row: RaceRow,
+    now: datetime,
+    rng: random.Random,
+) -> None:
+    """Play the turn once its time is up or everyone has chosen, then show it.
+
+    The next turn starts, or the race goes to its finish.
+    """
+    if row.state is None:
+        return
+    due = row.deadline is None or now >= row.deadline
+    if not due and not game.everyone_chose(game.from_json(row.state)):
+        return
+    async with _lock(row.id):
+        fresh = await bot.races.get(row.id)
+        if fresh is None or fresh.phase is not RacePhase.RACING or fresh.state is None:
+            return
+        race = game.from_json(fresh.state)
+        game.play_turn(race, rng)
+        over = bool(game.contenders(race)) or not game.in_play(race)
+        deadline: datetime | None = None
+        if over:
+            await bot.races.update(
+                row.id,
+                phase=RacePhase.FINISHING,
+                state=game.to_json(race),
+                deadline=None,
+            )
+        else:
+            game.start_turn(race, rng)
+            deadline = now + game.turn_length(race.turn)
+            await bot.races.update(row.id, state=game.to_json(race), deadline=deadline)
+        played = await bot.races.get(row.id)
+    if played is None:
+        return
+    thread = await _thread_of(guild, played.thread_id)
+    if thread is None:
+        await _lose_thread(bot, row, now)
+        return
+    await _show_board(bot, guild, thread, played, race, deadline, rng)
+    if over:
+        await _finish(bot, guild, played, now, rng)
+
+
+async def _post_flips(
+    thread: discord.Thread, race: Race, flips: list[game.Flip]
+) -> None:
+    """Show each tiebreak flip: Wisp's coin spins, then lands on a side."""
+    tied = sorted({flip.heads for flip in flips} | {flip.tails for flip in flips})
+    await thread.send(
+        "♪ It's a tie between "
+        + ", ".join(game.tag(race, user_id) for user_id in tied)
+        + "! Wisp flips his coin.",
+        allowed_mentions=_NO_PING,
+    )
+    for flip in flips:
+        heads, tails = game.tag(race, flip.heads), game.tag(race, flip.tails)
+        intro = f"♪ {heads} is heads, {tails} is tails..."
+        message = await thread.send(
+            intro, file=_picture(_COIN_ART / "coinflip.gif"), allowed_mentions=_NO_PING
+        )
+        await asyncio.sleep(RACE_FLIP_SPIN.total_seconds())
+        side = "heads" if flip.winner == flip.heads else "tails"
+        landed = f"♪ It's {side}! {game.tag(race, flip.winner)} wins the flip."
+        await message.edit(
+            content=f"{intro}\n{landed}",
+            attachments=[_picture(_COIN_ART / f"{side}.png")],
+            allowed_mentions=_NO_PING,
+        )
+
+
+async def _finish(
+    bot: "WispBot",
+    guild: discord.Guild,
+    row: RaceRow,
+    now: datetime,
+    rng: random.Random,
+) -> None:
+    """Find the winner, by coin flip on a tie, and send them to the Fest.
+
+    The winner is saved before the flips are shown, so a restart part way
+    through never picks another. A real race's song is made after this.
+    """
+    if row.state is None:
+        return
+    race = game.from_json(row.state)
+    thread = await _thread_of(guild, row.thread_id)
+    if thread is None:
+        await _lose_thread(bot, row, now)
+        return
+    winner = row.winner_id
+    if winner is None:
+        tied = game.contenders(race)
+        if not tied:
+            await bot.races.update(
+                row.id,
+                phase=RacePhase.DONE,
+                note="nobody reached the Fest",
+                ended_at=now,
+            )
+            await thread.send(
+                "♪ Nobody made it to the Music Fest this time. Wisp will catch "
+                "the next one.",
+                allowed_mentions=_NO_PING,
+            )
+            return
+        winner, flips = game.flip_off(tied, rng)
+        await bot.races.update(row.id, winner_id=winner)
+        if flips:
+            await _post_flips(thread, race, flips)
+    prize = (
+        "This was a test race, so there's no song."
+        if row.is_test
+        else "Wisp is making them a song right now."
+    )
+    await thread.send(
+        f"♪ **{game.tag(race, winner)} made it to the Music Fest!** "
+        f"{_cheer(bot, rng)}\n{prize}",
+        file=_picture(_FEST_GIF),
+        allowed_mentions=discord.AllowedMentions(users=[discord.Object(winner)]),
+    )
+    await bot.races.update(
+        row.id,
+        phase=RacePhase.DONE,
+        ended_at=now,
+        song=None if row.is_test else Song.MAKING,
+    )
+    house = await _house(bot, guild)
+    if house is not None:
+        await house.send(
+            f"♪ <@{winner}> won the Music Fest race! {thread.mention}",
+            allowed_mentions=_NO_PING,
+        )
+
+
+async def advance(
+    bot: "WispBot",
+    guild: discord.Guild,
+    row: RaceRow,
+    now: datetime,
+    rng: random.Random,
+) -> None:
+    """Move one race on to where it should be at `now`."""
+    match row.phase:
+        case RacePhase.PLANNED if now >= row.start_at:
+            await _open(bot, guild, row, now)
+        case RacePhase.JOINING if row.deadline is None or now >= row.deadline:
+            await _close_joining(bot, guild, row, now, rng)
+        case RacePhase.RACING:
+            await _play(bot, guild, row, now, rng)
+        case RacePhase.FINISHING:
+            await _finish(bot, guild, row, now, rng)
+
+
+# ---
+# The prize
+# ---
+
+
+def song_description(name: str) -> str:
+    """What Wisp asks Suno for: a victory song for the winner, by name."""
+    return (
+        f"An upbeat, joyful festival anthem celebrating {name}, who just won "
+        "Wisp's Music Fest race. Wisp is a tiny fire sprite who loves music; "
+        "this is the victory party at the festival."
+    )
+
+
+async def deliver_song(bot: "WispBot", row: RaceRow) -> None:
+    """Make the winner's song and post its link in the Races thread.
+
+    The request's key is the race, so asking again after a restart gets the
+    same song instead of paying for another. A failure is posted as an error
+    and the song is marked failed.
+    """
+    guild = bot.get_guild(row.guild_id)
+    if guild is None or row.winner_id is None or row.state is None:
+        return
+    winner = row.winner_id
+    member = guild.get_member(winner)
+    thread = await _thread_of(guild, row.thread_id)
+    try:
+        url = await bot.songs.make_song(
+            song_description(member.display_name if member else "the winner"),
+            key=f"wisp-race-{row.guild_id}-{row.id}",
+        )
+    except ProviderError as error:
+        await bot.races.update(row.id, song=Song.FAILED, note=str(error)[:200])
+        await bot.report_error(guild, _SONG_CONTEXT, error, where=thread)
+        return
+    await bot.races.update(row.id, song=Song.POSTED, song_url=url)
+    if thread is not None:
+        tag = game.tag(game.from_json(row.state), winner)
+        await thread.send(
+            f"♪ {tag}, here's your song from Wisp: {url}",
+            allowed_mentions=discord.AllowedMentions(users=[discord.Object(winner)]),
+        )
+
+
+# ---
+# The race loop
+# ---
+
+
+class RaceLoop(commands.Cog):
+    """Plans each day's races and moves every race along every RACE_TICK."""
+
+    def __init__(self, bot: "WispBot") -> None:
+        self.bot = bot
+        self.rng = random.Random()
+        self._planned: dict[int, date] = {}
+        self._failures: dict[int, int] = {}
+        self._songs: dict[int, asyncio.Task[None]] = {}
+
+    async def cog_load(self) -> None:
+        """Start the loop."""
+        self.race_loop.start()
+
+    async def cog_unload(self) -> None:
+        """Stop the loop and any song still being made."""
+        self.race_loop.cancel()
+        for task in self._songs.values():
+            task.cancel()
+
+    @tasks.loop(seconds=RACE_TICK.total_seconds())
+    async def race_loop(self) -> None:
+        await self.run_tick(discord.utils.utcnow())
+
+    @race_loop.before_loop
+    async def _before_race_loop(self) -> None:
+        await self.bot.wait_until_ready()
+
+    @race_loop.error
+    async def _on_race_loop_error(self, error: BaseException) -> None:
+        await self.bot.report_error_everywhere("race loop", error)
+        await asyncio.sleep(RACE_TICK.total_seconds())
+        self.race_loop.restart()
+
+    async def run_tick(self, now: datetime) -> None:
+        """Plan today's races, move each race on and start any song to make.
+
+        A race that fails is reported in its server and tried again next
+        tick; after RACE_MAX_FAILURES failures in a row it is called off.
+        """
+        today = now.astimezone(UTC).date()
+        for guild_id in await self.bot.settings.guilds():
+            if self._planned.get(guild_id) != today:
+                await plan_today(self.bot, guild_id, now, self.rng)
+                self._planned[guild_id] = today
+        for row in await self.bot.races.unfinished():
+            guild = self.bot.get_guild(row.guild_id)
+            if guild is not None:
+                await self._advance(guild, row, now)
+        for row in await self.bot.races.songs_making():
+            if row.id not in self._songs:
+                task = asyncio.create_task(self._make_song(row))
+                self._songs[row.id] = task
+
+    async def _advance(self, guild: discord.Guild, row: RaceRow, now: datetime) -> None:
+        try:
+            await advance(self.bot, guild, row, now, self.rng)
+        except (pymysql.err.Error, discord.HTTPException, ValueError) as error:
+            failures = self._failures.get(row.id, 0) + 1
+            self._failures[row.id] = failures
+            await self.bot.report_error(guild, _CONTEXT, error)
+            if failures >= RACE_MAX_FAILURES:
+                await self._call_off(row, failures, now)
+            return
+        self._failures.pop(row.id, None)
+
+    async def _call_off(self, row: RaceRow, failures: int, now: datetime) -> None:
+        """Stop a race that keeps failing; a failure here is reported too."""
+        try:
+            await self.bot.races.update(
+                row.id,
+                phase=RacePhase.CANCELED,
+                note=f"called off after {failures} failures",
+                ended_at=now,
+            )
+        except pymysql.err.Error as error:
+            await self.bot.report_error(
+                self.bot.get_guild(row.guild_id), _CONTEXT, error
+            )
+            return
+        self._failures.pop(row.id, None)
+
+    async def _make_song(self, row: RaceRow) -> None:
+        """Deliver one winner's song; a failure is reported in its server."""
+        try:
+            await deliver_song(self.bot, row)
+        except (pymysql.err.Error, discord.HTTPException, ValueError) as error:
+            await self.bot.report_error(
+                self.bot.get_guild(row.guild_id), _SONG_CONTEXT, error
+            )
+        finally:
+            self._songs.pop(row.id, None)
+
+
+# ---
+# Staff commands
+# ---
+
+
+@commands.command(name="race")
+async def race_now(ctx: StaffContext) -> None:
+    """Start a race now, outside the schedule, with every other check."""
+    bot = ctx.bot
+    guild = guild_of(ctx)
+    now = discord.utils.utcnow()
+    if await _house(bot, guild) is None:
+        await reply(
+            ctx, "♪ No race: Wisp's House is not set, or is not a text channel."
+        )
+        return
+    reason = await race_blocker(bot, guild, now, until=None, scheduled=False)
+    if reason is not None:
+        await reply(ctx, f"♪ No race: {reason}.")
+        return
+    await bot.races.start_now(guild.id, now, is_test=False)
+    await reply(ctx, "♪ The race invite is going up in the House.")
+
+
+@commands.command(name="racetest")
+async def race_test(ctx: StaffContext) -> None:
+    """Start a test race now: no checks, no ping, one racer is enough, no song."""
+    bot = ctx.bot
+    guild = guild_of(ctx)
+    now = discord.utils.utcnow()
+    if await _house(bot, guild) is None:
+        await reply(
+            ctx, "♪ No race: Wisp's House is not set, or is not a text channel."
+        )
+        return
+    if await bot.races.live_in(guild.id) is not None:
+        await reply(ctx, "♪ No race: another race is on.")
+        return
+    await bot.races.start_now(guild.id, now, is_test=True)
+    await reply(
+        ctx,
+        "♪ A test race is going up in the House: no ping, one racer is enough, "
+        "and no song.",
+    )
+
+
+async def setup(bot: "WispBot") -> None:
+    """Load the race loop, its staff commands and its buttons.
+
+    The buttons are registered so they work after a restart.
+    """
+    await bot.add_cog(RaceLoop(bot))
+    bot.add_command(race_now)
+    bot.add_command(race_test)
+    bot.add_dynamic_items(JoinButton, RaceButton)

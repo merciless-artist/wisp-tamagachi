@@ -961,6 +961,25 @@ async def test_close_closes_the_database_even_if_the_ai_session_fails(
     close_db.assert_awaited_once()
 
 
+async def test_close_closes_the_suno_session_even_if_the_ai_session_fails(
+    bot: app.WispBot, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    close_songs = AsyncMock()
+
+    async def failing_close_ai() -> None:
+        raise RuntimeError("ai close failed")
+
+    monkeypatch.setattr(bot.ai, "close", failing_close_ai)
+    monkeypatch.setattr(bot.songs, "close", close_songs)
+    monkeypatch.setattr(bot.db, "close", AsyncMock())
+    monkeypatch.setattr(commands.Bot, "close", AsyncMock())
+
+    with pytest.raises(RuntimeError, match="ai close failed"):
+        await bot.close()
+
+    close_songs.assert_awaited_once()
+
+
 async def test_close_before_connecting_is_safe() -> None:
     await app.WispBot().close()
 

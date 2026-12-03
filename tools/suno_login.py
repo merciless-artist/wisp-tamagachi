@@ -29,13 +29,12 @@ from aiohttp import web
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import config  # noqa: E402
+from ai.chain import ProviderError  # noqa: E402
+from ai.suno import OAUTH, RESOURCE, open_mcp, rpc  # noqa: E402
 from db.database import Database  # noqa: E402
 from db.schema import create_tables  # noqa: E402
 from db.suno import SunoGrant, SunoRepo  # noqa: E402
 
-RESOURCE: Final = "https://api.suno.com"
-MCP_URL: Final = f"{RESOURCE}/mcp"
-OAUTH: Final = "https://studio-api-prod.suno.com/api/v2/external/oauth"
 SCOPES: Final = (
     "api:v0 credits:spend library:read library:write download profile:read "
     "offline_access"
@@ -149,66 +148,10 @@ async def exchange(
 # ---
 
 
-async def _rpc(
-    session: aiohttp.ClientSession,
-    token: str,
-    message: dict[str, Any],
-    mcp_session: str | None,
-) -> tuple[dict[str, Any] | None, str | None]:
-    """Send one MCP message; return its answer (None for a notification) and
-    the MCP session id Suno uses."""
-    headers = {
-        "Authorization": f"Bearer {token}",
-        "Accept": "application/json, text/event-stream",
-    }
-    if mcp_session is not None:
-        headers["Mcp-Session-Id"] = mcp_session
-    async with session.post(MCP_URL, json=message, headers=headers) as response:
-        body = await response.text()
-        if response.status >= 400:
-            raise SunoSignInError(
-                f"checking the sign-in: HTTP {response.status}: {body[:300]}"
-            )
-        mcp_session = response.headers.get("Mcp-Session-Id", mcp_session)
-        if "id" not in message:
-            return None, mcp_session
-        if response.content_type == "text/event-stream":
-            events = [
-                line[5:].strip()
-                for line in body.splitlines()
-                if line.startswith("data:") and line[5:].strip().startswith("{")
-            ]
-            if not events:
-                raise SunoSignInError(f"checking the sign-in: no answer: {body[:300]}")
-            body = events[-1]
-    answer: dict[str, Any] = json.loads(body)
-    return answer, mcp_session
-
-
 async def tool_names(session: aiohttp.ClientSession, token: str) -> list[str]:
     """The names of the tools Suno's MCP offers Wisp; this spends no credits."""
-    _, mcp_session = await _rpc(
-        session,
-        token,
-        {
-            "jsonrpc": "2.0",
-            "id": 1,
-            "method": "initialize",
-            "params": {
-                "protocolVersion": "2025-06-18",
-                "capabilities": {},
-                "clientInfo": {"name": "Wisp", "version": "1.0"},
-            },
-        },
-        None,
-    )
-    await _rpc(
-        session,
-        token,
-        {"jsonrpc": "2.0", "method": "notifications/initialized"},
-        mcp_session,
-    )
-    listed, _ = await _rpc(
+    mcp_session = await open_mcp(session, token)
+    listed, _ = await rpc(
         session,
         token,
         {"jsonrpc": "2.0", "id": 2, "method": "tools/list"},
@@ -266,6 +209,7 @@ if __name__ == "__main__":
         asyncio.run(main())
     except (
         SunoSignInError,
+        ProviderError,
         aiohttp.ClientError,
         TimeoutError,
         json.JSONDecodeError,

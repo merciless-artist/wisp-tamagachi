@@ -246,6 +246,11 @@ def timestamp(moment: datetime) -> str:
     return f"<t:{int(moment.timestamp())}:t>"
 
 
+def countdown(moment: datetime) -> str:
+    """`moment` as a Discord timestamp counting down to it, such as "in 2 minutes"."""
+    return f"<t:{int(moment.timestamp())}:R>"
+
+
 def daily_reset(now: datetime) -> str:
     """When the daily limits reset after `now`: next UTC midnight, as a timestamp."""
     midnight = now.astimezone(UTC).replace(hour=0, minute=0, second=0, microsecond=0)
