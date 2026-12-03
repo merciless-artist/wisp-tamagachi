@@ -4,7 +4,7 @@ import random
 from datetime import UTC, date, datetime, time, timedelta
 from types import SimpleNamespace
 from typing import Any, cast
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, MagicMock
 
 import discord
 import pytest
@@ -15,6 +15,7 @@ from cogs.race import (
 )
 from cogs.race import _turn_view as turn_view
 from cogs.race import (
+    advance,
     apply_press,
     board_embed,
     invite_text,
@@ -264,6 +265,64 @@ async def test_a_staff_race_stands_in_for_that_evenings_scheduled_race(
 # ---
 # The invite
 # ---
+
+
+INVITE_ID = 555
+
+
+def _house() -> MagicMock:
+    house = MagicMock(spec=discord.TextChannel)
+    house.send = AsyncMock(return_value=SimpleNamespace(id=INVITE_ID))
+    return house
+
+
+def _invite_bot(races: RaceRepo, house: MagicMock | None) -> Any:
+    """Enough of a bot to post a test race's invite in `house`."""
+    return SimpleNamespace(
+        races=races,
+        house_channel=AsyncMock(return_value=house),
+        emoji=lambda _name: "",
+    )
+
+
+async def _cut_off_race(races: RaceRepo) -> int:
+    """A test race a restart cut off: joining, past its deadline, no invite."""
+    race_id = await races.start_now(GUILD, NOW - timedelta(minutes=5), is_test=True)
+    await races.update(
+        race_id, phase=RacePhase.JOINING, deadline=NOW - timedelta(minutes=3)
+    )
+    return race_id
+
+
+async def test_an_invite_a_restart_cut_off_is_posted_with_the_whole_join_time(
+    db: Database,
+) -> None:
+    races = RaceRepo(db)
+    race_id = await _cut_off_race(races)
+    house = _house()
+    guild = cast(discord.Guild, SimpleNamespace(id=GUILD))
+    row = await races.get(race_id)
+    assert row is not None
+    await advance(_invite_bot(races, house), guild, row, NOW, random.Random(1))
+    house.send.assert_awaited_once()
+    after = await races.get(race_id)
+    assert after is not None
+    assert after.phase is RacePhase.JOINING
+    assert after.invite_message_id == INVITE_ID
+    assert after.deadline == NOW + RACE_JOIN_TIME
+
+
+async def test_a_cut_off_invite_with_no_house_skips_the_race(db: Database) -> None:
+    races = RaceRepo(db)
+    race_id = await _cut_off_race(races)
+    guild = cast(discord.Guild, SimpleNamespace(id=GUILD))
+    row = await races.get(race_id)
+    assert row is not None
+    await advance(_invite_bot(races, None), guild, row, NOW, random.Random(1))
+    after = await races.get(race_id)
+    assert after is not None
+    assert after.phase is RacePhase.SKIPPED
+    assert after.note == "the House is not set, or is not a text channel"
 
 
 def test_the_invite_pings_the_role_and_lists_racers_in_color() -> None:

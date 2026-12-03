@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-12-03 (A race invite a restart cut off is posted after all)
+
+- **Found:** `!wisp race` at 18:42 UTC answered "The race invite is going
+  up in the House" but no invite went up. The deploy of the schedule change
+  restarted Wisp just after the race went to joining and before its invite
+  was posted; with no invite nobody could join, and it was called off at
+  its deadline ("0 joined", race 9).
+- **Fix:** a joining race with no saved invite now gets its invite posted
+  on the next tick, with the whole RACE_JOIN_TIME again
+  (`cogs/race.py` `_post_lost_invite`). With no House it is skipped.
+
 ## 2026-12-03 (One race an evening, Europe and America taking turns)
 
 - **Schedule:** the Music Fest race runs once an evening instead of twice a

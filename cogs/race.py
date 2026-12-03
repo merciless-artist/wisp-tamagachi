@@ -375,6 +375,38 @@ async def _open(
             row.id, phase=RacePhase.SKIPPED, note=reason, ended_at=now
         )
         return
+    await _post_invite(bot, guild, house, row, now)
+
+
+async def _post_lost_invite(
+    bot: "WispBot", guild: discord.Guild, row: RaceRow, now: datetime
+) -> None:
+    """Post the invite a restart cut off, with the whole join time again.
+
+    A restart between a race going to JOINING and its invite being saved
+    leaves no invite for anyone to join from; the race already passed its
+    checks then.
+    """
+    house = await _house(bot, guild)
+    if house is None:
+        await bot.races.update(
+            row.id,
+            phase=RacePhase.SKIPPED,
+            note="the House is not set, or is not a text channel",
+            ended_at=now,
+        )
+        return
+    await _post_invite(bot, guild, house, row, now)
+
+
+async def _post_invite(
+    bot: "WispBot",
+    guild: discord.Guild,
+    house: discord.TextChannel,
+    row: RaceRow,
+    now: datetime,
+) -> None:
+    """Open joining for RACE_JOIN_TIME and put the invite up in the House."""
     deadline = now + RACE_JOIN_TIME
     await bot.races.update(row.id, phase=RacePhase.JOINING, deadline=deadline)
     role = await _invite_role(bot, guild, row)
@@ -1178,6 +1210,8 @@ async def advance(
     match row.phase:
         case RacePhase.PLANNED if now >= row.start_at:
             await _open(bot, guild, row, now)
+        case RacePhase.JOINING if row.invite_message_id is None:
+            await _post_lost_invite(bot, guild, row, now)
         case RacePhase.JOINING if row.deadline is None or now >= row.deadline:
             await _close_joining(bot, guild, row, now, rng)
         case RacePhase.RACING:
