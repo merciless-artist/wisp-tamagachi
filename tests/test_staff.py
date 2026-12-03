@@ -671,9 +671,9 @@ async def test_setup_takes_a_forum_as_the_track_drop(
         f"<#{HOUSE_ID}> <#{HERE_ID}> <#{TRACKS_ID}>",
         f"<#{STUDIO_ID}> <#{STUDIO_ID}> <#{TRACKS_ID}>",
         f"<#{HOUSE_ID}> <#{STUDIO_ID}>",
-        f"<#{HOUSE_ID}> <#{STUDIO_ID}> <#920000000000000099>",
+        f"<#{HOUSE_ID}> <#{STUDIO_ID}> nowhere",
     ],
-    ids=["a text studio", "a forum house", "no track drop", "an unknown channel"],
+    ids=["a text studio", "a forum house", "no track drop", "no channel at all"],
 )
 async def test_setup_with_the_wrong_channels_gets_the_usage_line(
     bot: app.WispBot,
@@ -687,6 +687,38 @@ async def test_setup_with_the_wrong_channels_gets_the_usage_line(
     assert sent(server.here) == [
         "♪ Usage: !wisp setup #house #studio #tracks [#general]"
     ]
+    assert no_studio_work == []
+    assert (await bot.settings.get(GUILD_ID)).studio_forum_id is None
+
+
+UNSEEN_ID = 920000000000000099
+
+
+@pytest.mark.parametrize(
+    "arguments",
+    [
+        f"<#{UNSEEN_ID}> <#{STUDIO_ID}> <#{TRACKS_ID}>",
+        f"{UNSEEN_ID} <#{STUDIO_ID}> <#{TRACKS_ID}>",
+        f"<#{HOUSE_ID}> <#{STUDIO_ID}> <#{UNSEEN_ID}>",
+    ],
+    ids=["an unseen house", "an unseen house by id", "an unseen track drop"],
+)
+async def test_setup_naming_a_channel_wisp_cannot_see_says_so(
+    bot: app.WispBot,
+    server: FakeServer,
+    boss: MagicMock,
+    no_studio_work: list[str],
+    arguments: str,
+) -> None:
+    bot.report_error = AsyncMock()  # type: ignore[method-assign]
+
+    await say(bot, server.message(f"!wisp setup {arguments}", boss))
+
+    assert sent(server.here) == [
+        f"♪ Wisp can't see <#{UNSEEN_ID}>. If it's the right channel, give "
+        "Wisp View Channel there, then try again."
+    ]
+    bot.report_error.assert_not_awaited()
     assert no_studio_work == []
     assert (await bot.settings.get(GUILD_ID)).studio_forum_id is None
 

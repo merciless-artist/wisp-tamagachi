@@ -514,6 +514,28 @@ async def test_tree_error_reports_when_interaction_was_already_answered(
     )
 
 
+async def test_a_slash_command_naming_a_channel_wisp_cannot_see_says_so(
+    bot: app.WispBot,
+) -> None:
+    guild = make_guild(None)
+    interaction = make_interaction(False, guild)
+    bot.report_error = AsyncMock()  # type: ignore[method-assign]
+    channel = MagicMock(spec=app_commands.AppCommandChannel)
+    channel.mention = "<#123456789012345678>"
+    error = app_commands.TransformerError(
+        channel, discord.AppCommandOptionType.channel, MagicMock()
+    )
+
+    await bot.tree.on_error(interaction, error)
+
+    interaction.response.send_message.assert_awaited_once_with(
+        "♪ Wisp can't see <#123456789012345678>. If it's the right channel, "
+        "give Wisp View Channel there, then try again.",
+        ephemeral=True,
+    )
+    bot.report_error.assert_not_awaited()
+
+
 @pytest.mark.parametrize(
     "error",
     [

@@ -1,5 +1,19 @@
 # Changelog
 
+## 2026-12-03 (Setup names a channel Wisp can't see)
+
+- **Found:** the Poke Wisp button stopped working because the saved House
+  was an old channel (1563693152882262026) Wisp can no longer see; the live
+  House is 1574350935499604109. Redoing setup with the old channel only
+  got the usage line back, which hid why.
+- **`!wisp setup` (and any staff command):** a channel argument Wisp can't
+  see, or one that was deleted, now gets "Wisp can't see #channel. If it's
+  the right channel, give Wisp View Channel there, then try again." instead
+  of the usage line. A channel of the wrong kind, or words that name no
+  channel, still get the usage line (`cogs/staff.py` `unseen_channel`).
+- **`/wispadmin setup`:** the same line, privately, instead of "That didn't
+  work" and a public error post.
+
 ## 2026-12-02 (Wisp's Music Fest race)
 
 - **The race:** twice a UTC day, in a random moment of 18:00-21:00 and

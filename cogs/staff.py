@@ -7,6 +7,7 @@ also have /wispadmin slash forms, which refuse non-staff privately.
 """
 
 import logging
+import re
 from typing import TYPE_CHECKING, Any, Final, TypeAlias
 
 import discord
@@ -23,6 +24,7 @@ log = logging.getLogger("wisp")
 PREFIX: Final = "!wisp "
 STAFF_ONLY: Final = "That command is for staff."
 _NO_PING: Final = discord.AllowedMentions.none()
+_CHANNEL_ARGUMENT: Final = re.compile(r"<#([0-9]{15,20})>|([0-9]{15,20})")
 _NOT_EVERYONE: Final = (
     "♪ Everyone has that role, so it can't make anyone staff. Pick another role."
 )
@@ -145,6 +147,39 @@ async def reply(
 def usage_line(command: commands.Command[Any, ..., Any]) -> str:
     """How to type a staff command, for when its arguments are wrong."""
     return f"♪ Usage: {PREFIX}{command.qualified_name} {command.usage or ''}".rstrip()
+
+
+def cannot_see_line(channel: str) -> str:
+    """Tell staff Wisp can't see the channel they named, given as a mention."""
+    return (
+        f"♪ Wisp can't see {channel}. If it's the right channel, give Wisp "
+        "View Channel there, then try again."
+    )
+
+
+def unseen_channel(
+    guild: discord.Guild | None, error: commands.CommandError
+) -> str | None:
+    """The channel a staff command named that Wisp can't see, as a mention.
+
+    discord.py fails a channel argument both when Wisp can't see the channel
+    (or it was deleted) and when it is the wrong kind. A named channel missing
+    from the server as Wisp sees it is the first; one he can see, or words
+    that name no channel, are wrong arguments, so None.
+    """
+    if guild is None:
+        return None
+    errors = error.errors if isinstance(error, commands.BadUnionArgument) else [error]
+    for each in errors:
+        if not isinstance(each, commands.ChannelNotFound):
+            continue
+        named = _CHANNEL_ARGUMENT.fullmatch(str(each.argument))
+        if named is None:
+            continue
+        channel_id = int(named[1] or named[2])
+        if guild.get_channel_or_thread(channel_id) is None:
+            return f"<#{channel_id}>"
+    return None
 
 
 def command_list(bot: "WispBot") -> str:

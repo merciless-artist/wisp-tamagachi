@@ -23,12 +23,14 @@ from cogs.lifetest_runs import LifeTestRun
 from cogs.share_links import ShareLinkResolver
 from cogs.speech import HouseTalk
 from cogs.staff import (
+    cannot_see_line,
     command_context,
     command_list,
     command_prefix,
     is_known_staff,
     reply,
     staff_check,
+    unseen_channel,
     usage_line,
 )
 from db.activity import ActivityRepo
@@ -146,10 +148,18 @@ class WispTree(app_commands.CommandTree["WispBot"]):
 
         The error is posted in the channel or thread the command was used in.
         The /wispadmin commands turn non-staff away themselves, so no failure
-        that reaches here is a refusal.
+        that reaches here is a refusal. A channel option Wisp can't see is
+        not a failure: the user is told privately which channel it was.
         """
         command = interaction.command
         context = f"/{command.qualified_name}" if command else "an interaction"
+        if isinstance(error, app_commands.TransformerError) and isinstance(
+            error.value, (app_commands.AppCommandChannel, app_commands.AppCommandThread)
+        ):
+            await self._reply(
+                interaction, cannot_see_line(error.value.mention), context
+            )
+            return
         cause = (
             error.original
             if isinstance(error, app_commands.CommandInvokeError)
@@ -311,14 +321,19 @@ class WispBot(commands.Bot):
 
         A failed staff check, and an unknown command from anyone but staff, get
         no answer at all. An unknown command from staff gets the list of
-        commands, wrong arguments get the usage line, and anything else is
-        reported where the command was used.
+        commands, a channel Wisp can't see is named, other wrong arguments get
+        the usage line, and anything else is reported where the command was
+        used.
         """
         if isinstance(exception, commands.CheckFailure):
             return
         if isinstance(exception, commands.CommandNotFound):
             if await is_known_staff(self, context.author):
                 await reply(context, command_list(self))
+            return
+        unseen = unseen_channel(context.guild, exception)
+        if unseen is not None:
+            await reply(context, cannot_see_line(unseen))
             return
         if isinstance(exception, commands.UserInputError) and context.command:
             await reply(context, usage_line(context.command))
