@@ -1,6 +1,7 @@
 """Tests for Wisp's life story: what gets saved and what he is told."""
 
 from datetime import UTC, datetime, timedelta
+from typing import Any
 
 import pytest
 
@@ -240,7 +241,7 @@ def test_a_wisp_who_was_never_sick_is_not_told_he_got_better() -> None:
     "changes",
     [{"cold_left": SICK_FOR.total_seconds()}, {"sniffles_left": 60.0}],
 )
-def test_while_he_is_sick_he_is_not_told_he_is_well(changes: dict[str, float]) -> None:
+def test_while_he_is_sick_he_is_not_told_he_is_well(changes: dict[str, Any]) -> None:
     story = told(alive(**changes))
 
     assert "not sick right now" not in story

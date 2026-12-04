@@ -601,6 +601,25 @@ def test_the_board_shows_other_languages_as_small_lines() -> None:
     assert embed.footer.text.split("\n")[1].startswith("Avanzar +1")
 
 
+def test_the_board_says_who_is_out_and_can_only_sabotage() -> None:
+    race = racing(A, B)
+    race.languages = [Language.FR]
+    race.racers[1].out = True
+    embed = board_embed(race, NOW + timedelta(minutes=1), "", None)
+    assert embed.description is not None
+    lines = embed.description.split("\n")
+    out = lines.index(f"・Out of the race, Sabotage only: {LANES[1].circle} <@{B}>")
+    assert lines[out + 1] == (
+        f"-# ・Hors course, sabotage seulement : {LANES[1].circle} <@{B}>"
+    )
+
+
+def test_the_board_names_nobody_out_when_everyone_races() -> None:
+    embed = board_embed(racing(A, B), NOW + timedelta(minutes=1), "", None)
+    assert embed.description is not None
+    assert "Out of the race" not in embed.description
+
+
 def _busy_race(events: int) -> Race:
     """Eight racers, both other languages, a deal, the Bonus and Sabotage up."""
     user_ids = [10**17 + index for index in range(RACE_MAX_PLAYERS)]

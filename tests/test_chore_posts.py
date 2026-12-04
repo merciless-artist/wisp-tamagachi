@@ -189,10 +189,13 @@ async def lay(bot: app.WispBot, stage: Stage = Stage.BABY) -> Life:
 
 
 async def open_chore(
-    bot: app.WispBot, chore: Chore, posted_id: int = FIRST_POST_ID
+    bot: app.WispBot,
+    chore: Chore,
+    posted_id: int = FIRST_POST_ID,
+    stage: Stage = Stage.BABY,
 ) -> Life:
-    """A Baby with `chore` open, shown by the House post `posted_id`."""
-    life = await lay(bot)
+    """Wisp at `stage` (a Baby) with `chore` open, shown by the post `posted_id`."""
+    life = await lay(bot, stage)
     match chore:
         case Chore.MESS:
             open_mess(life)
@@ -712,6 +715,45 @@ async def test_the_first_eligible_press_cleans_up_and_pays(
 
 
 @pytest.mark.parametrize(
+    ("stage", "gif"),
+    [
+        (Stage.BABY, "babybounce.gif"),
+        (Stage.CHILD, "childthumbsup.gif"),
+        (Stage.TEEN, "teenrocknroll.gif"),
+        (Stage.ADULT, "adulthumbsup.gif"),
+        (Stage.ROCKSTAR, "rockstarpeace.gif"),
+        (Stage.OLD_FOGEY, "oldfogeythumbsup.gif"),
+    ],
+)
+async def test_a_cleanup_swaps_the_mess_picture_for_his_happy_gif(
+    bot: app.WispBot, stage: Stage, gif: str
+) -> None:
+    life = await open_chore(bot, Chore.MESS, stage=stage)
+    assert life.id is not None
+    post = make_post(FIRST_POST_ID)
+
+    await press(bot, Chore.MESS, life.id, post)
+
+    (art,) = post.edit.await_args.kwargs["attachments"]
+    assert art.filename == gif
+
+
+async def test_a_cleanup_without_its_happy_gif_keeps_the_mess_picture(
+    bot: app.WispBot, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setattr(assets, "ASSETS_DIR", tmp_path)
+    life = await open_chore(bot, Chore.MESS)
+    assert life.id is not None
+    post = make_post(FIRST_POST_ID)
+
+    await press(bot, Chore.MESS, life.id, post)
+
+    edit = post.edit.await_args.kwargs
+    assert "attachments" not in edit
+    assert "cleaned up the mess" in edit["content"]
+
+
+@pytest.mark.parametrize(
     ("chore", "did"),
     [(Chore.TANTRUM, "scolded Wisp"), (Chore.NAP, "turned off the lights")],
 )
@@ -727,6 +769,7 @@ async def test_the_other_chores_say_what_they_did(
     assert private_replies(pressed) == []
     done = f"♪ <@{USER_ID}> {did} ・ +{CHORE_POINTS[chore]} WC"
     assert done in post.edit.await_args.kwargs["content"].split("\n")
+    assert "attachments" not in post.edit.await_args.kwargs
 
 
 async def test_the_done_line_calls_the_member_by_the_name_wisp_knows(

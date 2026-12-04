@@ -1,5 +1,36 @@
 # Changelog
 
+## 2026-12-04 (Cleanup gifs, who is out of the race, the race in the FAQ)
+
+- **Asked:** Myra asked Claude to go over Wisp alone and do the half of the
+  open items that need no decision from her.
+- **Cleanup gifs (Myra, 2026-11-28):** when someone cleans up his mess, the
+  post swaps the mess picture for his stage's happy gif: Baby `babybounce`,
+  Child `childthumbsup`, Teen `teenrocknroll`, Adult `adulthumbsup`,
+  Rockstar `rockstarpeace`, Old Fogey `oldfogeythumbsup`
+  (`CLEANED_GIFS` in `wisp/rules.py`, `cleaned_gif` in `cogs/assets.py`). A
+  missing gif leaves the picture as it was. The gift gif (`babybounce2` for
+  a Baby) is not built yet: where it goes is still Myra's call.
+- **Race (surjikal's report):** a racer the landmine knocked out still saw
+  Forward, Gamble and Wait and wondered if the game was waiting on them.
+  The board now has a line "Out of the race, Sabotage only: ..." (in the
+  race's other languages too). Discord cannot hide buttons from one person.
+- **FAQ:** a new question, "What's the Music Fest race?" (schedule, joining,
+  the moves, Bonus and Sabotage, the landmine and rat tiles, the end). The
+  Games pictures are re-rendered from `DOCS/wisp_faq.html`, which also
+  brings in the Rhyme Duel languages, Wisp's Craving and rooms; Games is 5
+  pictures now (`cogs/faq.py`). The other sections were already current.
+  Staff run `!wisp faq` to repost them.
+- **Tests:** the old mypy errors in `tests/test_life.py`, `test_story.py`,
+  `test_drawings.py`, `test_menus.py` and `test_lifetester.py` are fixed;
+  `mypy --strict .` is clean outside the local race drawing scripts. The
+  lifetester fix keeps calling the command's function with the cog (the
+  tests never add the cog to a bot, so calling the command itself lost it).
+  `tests/test_studio.py` knows the FAQ is 46 pictures now.
+- **Docs:** `DOCS/ArtToMake.md` lists what is really still missing: mood
+  gifs (happy, confused, sus, cocky, sleepy, surprised, gg) for Baby,
+  Child, Rockstar and Old Fogey, and a cry gif for Child.
+
 ## 2026-12-03 (The race in French and Spanish)
 
 - **Asked:** members who speak French or Spanish should get the race in

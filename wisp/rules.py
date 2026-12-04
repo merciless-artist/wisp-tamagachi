@@ -202,6 +202,16 @@ MESSES: Final[dict[Stage, tuple[str, str, str | None]]] = {
     ),
     Stage.OLD_FOGEY: ("dentures that need a soak", "Soak his teeth", "dentures.gif"),
 }
+# His happy gif in ASSETS/wispmoods/gifs that takes the mess picture's place
+# once someone cleans up (Myra, 2026-11-28).
+CLEANED_GIFS: Final[dict[Stage, str]] = {
+    Stage.BABY: "babybounce.gif",
+    Stage.CHILD: "childthumbsup.gif",
+    Stage.TEEN: "teenrocknroll.gif",
+    Stage.ADULT: "adulthumbsup.gif",
+    Stage.ROCKSTAR: "rockstarpeace.gif",
+    Stage.OLD_FOGEY: "oldfogeythumbsup.gif",
+}
 # The pictures in ASSETS/moments for a cold and its medicine.
 SNIFFLES_PICTURE: Final = "wispsick.gif"
 MEDICINE_PICTURE: Final = "medicine.png"

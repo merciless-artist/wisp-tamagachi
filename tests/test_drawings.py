@@ -363,6 +363,7 @@ async def test_the_ai_is_told_why_who_and_what_he_remembers(
 
     complete = bot.ai.complete
     assert isinstance(complete, AsyncMock)
+    assert complete.await_args is not None
     (prompt,) = complete.await_args.args
     assert isinstance(prompt, Prompt)
     assert "Member1" in prompt.user and "plays the cello" in prompt.user
@@ -383,6 +384,7 @@ async def test_the_member_is_called_by_the_name_wisp_knows(
 
     complete = bot.ai.complete
     assert isinstance(complete, AsyncMock)
+    assert complete.await_args is not None
     assert "Myra" in complete.await_args.args[0].user
 
 

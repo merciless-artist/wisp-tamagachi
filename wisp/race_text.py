@@ -49,6 +49,7 @@ class RaceText:
     last_turn: str
     turn_ends: str
     sitting_out: str
+    knocked_out: str
     waiting_shot: str
     bonus_up: str
     sabotage_up: str
@@ -136,6 +137,7 @@ RACE_TEXT: Final[dict[Language, RaceText]] = {
         last_turn="**Last turn**",
         turn_ends="**Turn {turn}** ends {when}",
         sitting_out="・Sitting out: {tags}",
+        knocked_out="・Out of the race, Sabotage only: {tags}",
         waiting_shot="・Waiting on their shot: {tags}",
         bonus_up="・Bonus is up: the first to press it gets +{bonus}",
         sabotage_up="・Sabotage is up: somebody is close to the Fest...",
@@ -236,6 +238,7 @@ RACE_TEXT: Final[dict[Language, RaceText]] = {
         last_turn="**Turno anterior**",
         turn_ends="**Turno {turn}**: termina {when}",
         sitting_out="・Se saltan el turno: {tags}",
+        knocked_out="・Fuera de la carrera, solo sabotaje: {tags}",
         waiting_shot="・Esperando su oportunidad: {tags}",
         bonus_up="・Hay bonus: el primero en pulsarlo gana +{bonus}",
         sabotage_up="・Hay sabotaje: alguien está cerca del Fest...",
@@ -346,6 +349,7 @@ RACE_TEXT: Final[dict[Language, RaceText]] = {
         last_turn="**Tour précédent**",
         turn_ends="**Tour {turn}** : se termine {when}",
         sitting_out="・Passent leur tour : {tags}",
+        knocked_out="・Hors course, sabotage seulement : {tags}",
         waiting_shot="・Attendent leur chance : {tags}",
         bonus_up="・Bonus dispo : le premier à appuyer gagne +{bonus}",
         sabotage_up="・Sabotage dispo : quelqu'un approche du Fest...",

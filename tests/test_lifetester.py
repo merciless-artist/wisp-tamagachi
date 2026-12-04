@@ -6,10 +6,10 @@ pressed through their real handlers.
 """
 
 import asyncio
-from collections.abc import AsyncIterator, Callable, Iterator
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from typing import Any, cast
 from unittest.mock import AsyncMock, MagicMock
 
 import discord
@@ -20,6 +20,7 @@ import app
 from ai.images import ImageMaker
 from cogs import life_loop, lifetest_runs, lifetester
 from cogs.chores import ChoreButton
+from cogs.feeding import credit_feed
 from cogs.life_loop import BeginButton, LifeLoop
 from cogs.lifetester import LifeTest
 from db.activity import ActivityRepo
@@ -314,9 +315,17 @@ def staff_context(
 async def type_testlife(
     cog: LifeTest, server: FakeServer, *words: str, member: MagicMock = RUNNER
 ) -> None:
-    """Type `!wisp testlife [word]` as `member`, read as the command reads it."""
+    """Type `!wisp testlife [word]` as `member`, read as the command reads it.
+
+    The cog is never added to a bot here, so its command has no cog to pass
+    itself: its function is called with the cog.
+    """
     word = lifetester._word(words[0]) if words else None
-    await cog.testlife.callback(cog, staff_context(cog.bot, server, member), word)
+    run = cast(
+        "Callable[[LifeTest, Any, lifetester.Word | None], Awaitable[None]]",
+        cog.testlife.callback,
+    )
+    await run(cog, staff_context(cog.bot, server, member), word)
 
 
 def make_interaction(
@@ -701,7 +710,7 @@ async def test_freezing_mid_run_ends_the_run(
     server: FakeServer,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    real_credit = lifetester.credit_feed
+    real_credit = credit_feed
 
     async def credit_then_freeze(*args: Any, **kwargs: Any) -> Any:
         events = await real_credit(*args, **kwargs)
@@ -868,7 +877,7 @@ async def test_a_stop_during_a_step_ends_the_run_after_that_step(
     server: FakeServer,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    real_credit = lifetester.credit_feed
+    real_credit = credit_feed
 
     async def credit_then_stop(*args: Any, **kwargs: Any) -> Any:
         events = await real_credit(*args, **kwargs)

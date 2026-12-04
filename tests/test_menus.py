@@ -6,7 +6,7 @@ the way discord.py dispatches it; the interactions and messages are fakes.
 
 import asyncio
 from collections.abc import Callable
-from typing import Any
+from typing import TYPE_CHECKING, Any, cast
 from unittest.mock import AsyncMock, MagicMock
 
 import discord
@@ -18,6 +18,9 @@ from discord.webhook import async_ as async_webhook
 from cogs.menus import CLOSED, RUN, ClosedMenu, menu_id
 from cogs.snacks import Menu, ShopButton, SnackSelect, VaultLayout, _VaultPiece
 from wisp.rules import SNACKS
+
+if TYPE_CHECKING:
+    from discord.types.components import ActionRow as ActionRowPayload
 
 MESSAGE_ID = 1234
 SELECT_TYPE = discord.ComponentType.string_select.value
@@ -45,16 +48,19 @@ def snack_menu(chosen: list[str]) -> Menu:
 def pressed(custom_id: str, value: str) -> MagicMock:
     """A press on the select `custom_id` of message MESSAGE_ID, choosing `value`."""
     row = RowComponent(
-        {
-            "type": 1,
-            "components": [
-                {
-                    "type": SELECT_TYPE,
-                    "custom_id": custom_id,
-                    "options": [{"label": value, "value": value}],
-                }
-            ],
-        }
+        cast(
+            "ActionRowPayload",
+            {
+                "type": 1,
+                "components": [
+                    {
+                        "type": SELECT_TYPE,
+                        "custom_id": custom_id,
+                        "options": [{"label": value, "value": value}],
+                    }
+                ],
+            },
+        )
     )
     interaction = MagicMock(spec=discord.Interaction)
     interaction.message = MagicMock(spec=discord.Message)
@@ -139,7 +145,11 @@ async def send_privately(view: BaseView, store: ViewStore) -> None:
         session=MagicMock(),
         state=state,
     )
-    await hook.send(view=view, ephemeral=True, wait=True)
+    if isinstance(view, discord.ui.LayoutView):
+        await hook.send(view=view, ephemeral=True, wait=True)
+    else:
+        assert isinstance(view, discord.ui.View)
+        await hook.send(view=view, ephemeral=True, wait=True)
 
 
 def vault_menu() -> VaultLayout:

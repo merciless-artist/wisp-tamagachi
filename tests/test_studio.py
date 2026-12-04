@@ -129,13 +129,16 @@ FAQ_PICTURES = (
     "08_talking_6.png",
     "09_games_1.png",
     "09_games_2.png",
+    "09_games_3.png",
+    "09_games_4.png",
+    "09_games_5.png",
     "10_ending_1.png",
     "10_ending_2.png",
     "10_ending_3.png",
     "11_fair_1.png",
     "11_fair_2.png",
 )
-FAQ_SECTION_SIZES = (1, 4, 4, 5, 3, 3, 4, 6, 6, 2, 3, 2)
+FAQ_SECTION_SIZES = (1, 4, 4, 5, 3, 3, 4, 6, 6, 5, 3, 2)
 OLD_FAQ_PICTURES = (
     "00_how_wisp_works.png",
     "01_the_basics.png",
@@ -1320,7 +1323,7 @@ def sends_without_pinging(kwargs: dict[str, Any]) -> bool:
 
 
 def assert_faq_built(posts: list[MagicMock]) -> list[MagicMock]:
-    """Check the posts are the 43 FAQ pictures, one each, then the rules post."""
+    """Check the posts are the 46 FAQ pictures, one each, then the rules post."""
     *sections, rules_post = posts
     assert [section.attachments for section in sections] == [
         [name] for name in FAQ_PICTURES
@@ -1566,7 +1569,7 @@ async def test_every_picture_is_one_file_in_a_message_of_its_own(
 
     *pictures_posted, rules_post = server.live_posts(server.thread_named(FAQ))
 
-    assert len(pictures_posted) == len(FAQ_PICTURES) == 43
+    assert len(pictures_posted) == len(FAQ_PICTURES) == 46
     for post in pictures_posted:
         assert "file" in post.sent_kwargs
         assert "files" not in post.sent_kwargs
@@ -1627,9 +1630,9 @@ async def test_one_per_section_posts_from_before_are_deleted_on_the_rebuild(
     )
 
 
-@pytest.mark.parametrize("count", [0, 11, 42, 44])
+@pytest.mark.parametrize("count", [0, 11, 45, 47])
 def test_the_table_of_contents_needs_one_id_per_picture(count: int) -> None:
-    with pytest.raises(ValueError, match="43 picture messages"):
+    with pytest.raises(ValueError, match="46 picture messages"):
         faq.table_of_contents(GUILD_ID, 1, tuple(range(count)))
 
 

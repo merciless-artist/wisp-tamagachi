@@ -763,10 +763,13 @@ def _turn_lines(race: Race, deadline: datetime, languages: list[Language]) -> li
     waiting = " ".join(
         game.tag(race, racer.user_id) for racer in playing if racer.waiting
     )
+    out = " ".join(game.tag(race, racer.user_id) for racer in race.racers if racer.out)
     when = countdown(deadline)
     lines: list[Callable[[RaceText], str]] = [
         lambda text: text.turn_ends.format(turn=race.turn, when=when)
     ]
+    if out:
+        lines.append(lambda text: text.knocked_out.format(tags=out))
     if sitting:
         lines.append(lambda text: text.sitting_out.format(tags=sitting))
     if waiting:

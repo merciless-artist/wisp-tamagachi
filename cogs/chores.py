@@ -15,7 +15,7 @@ from typing import TYPE_CHECKING, Final
 import discord
 
 from cogs.announce import edit_in_house, remember, say_in_house
-from cogs.assets import MoodGif, moment_image, mood_image, nap_image
+from cogs.assets import MoodGif, cleaned_gif, moment_image, mood_image, nap_image
 from cogs.groups import require_guild
 from cogs.help_pings import help_ping_role
 from cogs.players import (
@@ -293,7 +293,8 @@ async def _do_chore(
     A member who cannot earn, or who comes too late, is told why privately and
     nothing changes. The winner's post says who did it and what it earned, for
     the whole House to see, and loses its button, edited after the guild lock
-    is released.
+    is released. A cleaned mess swaps its picture for his happy gif when it
+    is on disk.
     """
     bot = bot_of(interaction)
     user = interaction.user
@@ -319,11 +320,21 @@ async def _do_chore(
     earned = f"+{CHORE_POINTS[chore]} WC"
     if chore is Chore.MESS:
         earned += f" ・ {meter_receipt('Health', health_before, life.health)}"
-    await post.edit(
-        content=f"{post.content}\n♪ <@{user.id}> {done} ・ {earned}\n{line}",
-        view=None,
-        allowed_mentions=_NO_PING,
-    )
+    content = f"{post.content}\n♪ <@{user.id}> {done} ・ {earned}\n{line}"
+    happy = cleaned_gif(life.stage) if chore is Chore.MESS else None
+    if happy is None:
+        await post.edit(content=content, view=None, allowed_mentions=_NO_PING)
+        return
+    art = discord.File(happy)
+    try:
+        await post.edit(
+            content=content,
+            view=None,
+            attachments=[art],
+            allowed_mentions=_NO_PING,
+        )
+    finally:
+        art.close()
 
 
 async def _take(

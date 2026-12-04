@@ -3,6 +3,7 @@
 import dataclasses
 import random
 from datetime import UTC, datetime, timedelta
+from typing import Any
 
 import pytest
 
@@ -1275,7 +1276,7 @@ def test_catch_sniffles_starts_a_48_hour_cold() -> None:
     ids=["monster-pox", "a-cold-already"],
 )
 def test_no_cold_while_he_has_monster_pox_or_one_already(
-    fields: dict[str, object],
+    fields: dict[str, Any],
 ) -> None:
     life = alive(**fields)
     before = life.sniffles_left
