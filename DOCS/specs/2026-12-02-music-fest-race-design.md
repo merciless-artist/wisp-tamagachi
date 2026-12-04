@@ -109,6 +109,34 @@ lanes, never in the first 2 rows or the last 3, never sharing a square
   A retry after a restart reuses the same Suno request, so it is never paid
   twice.
 
+## Languages (approved 2026-12-03)
+
+Members who play Rhyme Duel in Español or Français race in their language
+too, next to English. Myra asked for it; the signal is each member's Rhyme
+Duel language, which she picked over asking again in the race.
+
+- A race's languages are English plus the Rhyme Duel language of every
+  racer who picked Español or Français. They are fixed when joining closes
+  and saved with the race, so a restart keeps them.
+- The Join button always reads **Join ・ Unirse ・ Rejoindre**: nobody's
+  language is known before they join. The rest of the House invite, the
+  missed-the-Fest post and the winner shout-out stay English.
+- Board buttons are one line (Discord buttons have no second line): English,
+  then the race's other languages, such as **Forward ・ Avancer**. A word
+  that is the same in two languages shows once.
+- In the Races thread every line Wisp writes is English with the race's
+  other languages as smaller lines (`-#`) under it: the start ping, the
+  board's news and turn lines, the snitch deal ping, the tie flips, the
+  winner and the song. The board's footer legend gets a line per language.
+  If the board would go over Discord's embed limit, it falls back to
+  English alone for that redraw.
+- Private answers to a press (Join, moves, Bonus, Sabotage, the deal and
+  its Stay quiet and Rat buttons) are in the presser's own language only.
+- FINISH, START and the board's title stay as they are. Errors stay
+  English. French puts a space before `!`, `?` and `:`, as Rhyme Duel does.
+- Claude's calls: the words live in `wisp/race_text.py` as one `RaceText`
+  per language, like `wisp/duel_text.py`; members are addressed with tu.
+
 ## How it is built (Claude's calls)
 
 - `wisp/race.py`: the rules, the board and the turn resolution, with no

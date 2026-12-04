@@ -1,5 +1,39 @@
 # Changelog
 
+## 2026-12-03 (The race in French and Spanish)
+
+- **Asked:** members who speak French or Spanish should get the race in
+  their language, using the Rhyme Duel language they picked.
+- **Which languages:** when joining closes, the race takes English plus the
+  Rhyme Duel language of every racer who picked Español or Français
+  (`cogs/race.py` `race_languages`). It is saved in the race's state
+  (`Race.languages`), so a restart keeps it; a race saved before this is
+  English only.
+- **Buttons:** Join always reads "Join ・ Unirse ・ Rejoindre". The board's
+  buttons show English, then the race's other languages on the same line,
+  such as "Forward ・ Avancer"; a word the same in two languages shows once.
+- **Races thread:** every line Wisp writes there (the start ping, the
+  board's news and turn lines, the snitch deal ping, the tie flips, the
+  winner, the song) is English with the other languages as smaller `-#`
+  lines under it; the footer legend has a line per language. A board too
+  long for Discord's embed limit falls back to English for that redraw.
+- **Private answers** to Join and the race buttons, and the private Stay
+  quiet and Rat buttons, are in the presser's own language only.
+- **Stays English:** the House invite text, the missed-the-Fest post, the
+  winner shout-out, FINISH and START, errors.
+- **Code:** all race words are in `wisp/race_text.py` (`RaceText` per
+  language, like `wisp/duel_text.py`); `wisp.race.describe` takes one.
+  Tests in `tests/test_race_text.py`, `tests/test_race.py` and
+  `tests/test_race_cog.py`. Spec: the race design's "Languages" section;
+  plan: `DOCS/plans/2026-12-03-race-languages.md`.
+- **FAQ:** the Rhyme Duel bullet says the pick also sets the race's
+  language (HTML only; the pictures are already behind it).
+- **To check in Discord:** that `-#` small lines render inside the board
+  embed. If they show as plain "-# " text, that is a one-line change.
+- **Test fix found on the way:** `tests/test_shop.py`'s bot had no
+  `beta` repo, so buying a gift from the Vault failed once gifts began
+  counting as beta testing. It has one now. Full suite: 6,139 pass.
+
 ## 2026-12-03 (Read a Suno answer that has a note after it)
 
 - **Found:** race 22's winner got "Error in making the race winner's song:

@@ -4,6 +4,8 @@ One evening a day, Europe's then America's in turn, an invite goes up in the
 House and pings the Caretakers;
 whoever presses Join races in the Races thread, on one embed redrawn every
 turn. The first to the Fest wins a song Wisp makes on his Suno account.
+Racers who play Rhyme Duel in Español or Français see the race in their
+language too (`wisp.race_text`).
 
 Every race is a row in `races` holding its whole state, so a restart picks
 it up where it was and every button keeps working. The game itself is in
@@ -32,8 +34,17 @@ from cogs.studio import helper_role
 from db.races import RacePhase, RaceRow, Song
 from wisp import race as game
 from wisp.chores import is_napping, nap_ends_at
+from wisp.language import Language
 from wisp.life import Life, Phase
 from wisp.race import LANES, Choice, EventKind, Move, Race, Refusal
+from wisp.race_text import (
+    JOIN_LABEL,
+    RaceText,
+    every_language,
+    in_languages,
+    label,
+    text_for,
+)
 from wisp.rules import (
     RACE_BONUS,
     RACE_DEAL_QUIET,
@@ -57,7 +68,7 @@ from wisp.rules import (
     RACE_WAIT_PRIZE,
     RACE_WINDOWS,
 )
-from wisp.text import countdown
+from wisp.text import countdown, text_length
 
 if TYPE_CHECKING:
     from app import WispBot
@@ -84,35 +95,68 @@ _SONG_CONTEXT: Final = "making the race winner's song"
 _CREDITS_CONTEXT: Final = "checking Wisp's Suno credits"
 _JOIN_TEMPLATE: Final = re.compile(r"wisp:race:join:(?P<race>[0-9]+)")
 
-_JOIN_CLOSED: Final = "♪ Joining this race is closed."
-_FULL: Final = "♪ The race is full. Catch the next one!"
-_TURN_OVER: Final = "♪ That turn is over. Use the newest board."
-_REFUSALS: Final = {
-    Refusal.NOT_RACING: "♪ You're not in this race.",
-    Refusal.OUT: "♪ You're out of the race. You can still sabotage when it's up.",
-    Refusal.LOST_TURN: "♪ You're sitting this turn out.",
-    Refusal.WAITING: (
-        f"♪ You're waiting this turn. Your {RACE_WAIT_ODDS:.0%} shot at "
-        f"+{RACE_WAIT_PRIZE} lands when it ends."
-    ),
-    Refusal.ALREADY: "♪ You already chose.",
-    Refusal.NOT_OFFERED: "♪ That isn't up this turn.",
-    Refusal.TAKEN: "♪ Too slow, somebody beat you to it.",
-    Refusal.NOT_YOURS: "♪ That isn't yours to press.",
-    Refusal.BAD_PICK: "♪ You can't pick them.",
-}
-_LEGEND: Final = (
-    f"Forward +{RACE_FORWARD} ・ Gamble: {RACE_GAMBLE_ODDS:.0%} to jump past the "
-    f"next racer, or lose a turn ・ Wait: {RACE_WAIT_ODDS:.0%} for "
-    f"+{RACE_WAIT_PRIZE} next turn"
-)
-_DEAL_RULES: Final = (
-    f"・Both stay quiet: +{RACE_DEAL_QUIET} each\n"
-    f"・You rat and they stay quiet: +{RACE_DEAL_RAT} for you, "
-    f"they go back {RACE_DEAL_RATTED}\n"
-    "・Both rat: you both lose a turn\n"
-    "・No answer by the end of the turn counts as staying quiet"
-)
+_EMBED_TEXT_LIMIT: Final = 4096
+"""The most text Discord takes in an embed's description."""
+
+
+def _refusal(text: RaceText, refusal: Refusal) -> str:
+    """Why a press did nothing, in the presser's language."""
+    answers = {
+        Refusal.NOT_RACING: text.not_racing,
+        Refusal.OUT: text.out,
+        Refusal.LOST_TURN: text.sitting_refusal,
+        Refusal.WAITING: text.waiting_refusal,
+        Refusal.ALREADY: text.already_chose,
+        Refusal.NOT_OFFERED: text.not_offered,
+        Refusal.TAKEN: text.taken,
+        Refusal.NOT_YOURS: text.not_yours,
+        Refusal.BAD_PICK: text.bad_pick,
+    }
+    return answers[refusal].format(odds=f"{RACE_WAIT_ODDS:.0%}", prize=RACE_WAIT_PRIZE)
+
+
+def _legend(text: RaceText) -> str:
+    return text.legend.format(
+        forward=RACE_FORWARD,
+        gamble=f"{RACE_GAMBLE_ODDS:.0%}",
+        wait=f"{RACE_WAIT_ODDS:.0%}",
+        prize=RACE_WAIT_PRIZE,
+    )
+
+
+def _deal_rules(text: RaceText) -> str:
+    return text.deal_rules.format(
+        quiet=RACE_DEAL_QUIET, rat=RACE_DEAL_RAT, back=RACE_DEAL_RATTED
+    )
+
+
+def _cheered(text: str, cheer: str) -> str:
+    """`text` with Wisp's cheer at the end of its first, English, line."""
+    first, newline, rest = text.partition("\n")
+    return f"{first} {cheer}{newline}{rest}" if cheer else text
+
+
+async def _presser_text(bot: "WispBot", guild_id: int | None, user_id: int) -> RaceText:
+    """The race's words in the language the member plays Rhyme Duel in."""
+    if guild_id is None:
+        return text_for(None)
+    return text_for((await bot.players.get(guild_id, user_id)).rhyme_language)
+
+
+async def race_languages(
+    bot: "WispBot", guild_id: int, user_ids: tuple[int, ...]
+) -> list[Language]:
+    """The racers' Rhyme Duel languages besides English, once each, in order."""
+    picked = {
+        (await bot.players.get(guild_id, user_id)).rhyme_language
+        for user_id in user_ids
+    }
+    return [
+        language
+        for language in Language
+        if language is not Language.EN and language in picked
+    ]
+
 
 # ---
 # Where races happen
@@ -431,6 +475,7 @@ async def _join(interaction: discord.Interaction, race_id: int) -> None:
     bot = bot_of(interaction)
     await interaction.response.defer(ephemeral=True, thinking=True)
     user_id = interaction.user.id
+    text = await _presser_text(bot, interaction.guild_id, user_id)
     now = discord.utils.utcnow()
     joined: RaceRow | None = None
     async with _lock(race_id):
@@ -441,23 +486,22 @@ async def _join(interaction: discord.Interaction, race_id: int) -> None:
             or row.deadline is None
             or now >= row.deadline
         ):
-            answer = _JOIN_CLOSED
+            answer = text.join_closed
         elif user_id in row.joined:
             circle = LANES[row.joined.index(user_id)].circle
-            answer = f"♪ You're already in. Your color is {circle}."
+            answer = text.already_in.format(circle=circle)
         elif len(row.joined) >= RACE_MAX_PLAYERS:
-            answer = _FULL
+            answer = text.race_full
         else:
             racers = (*row.joined, user_id)
             await bot.races.update(race_id, joined=racers)
             joined = await bot.races.get(race_id)
-            answer = (
-                f"♪ You're in! Your color is {LANES[len(racers) - 1].circle}. "
-                f"The race starts {countdown(row.deadline)}."
+            answer = text.joined.format(
+                circle=LANES[len(racers) - 1].circle, when=countdown(row.deadline)
             )
     if joined is not None and joined.deadline is not None and interaction.guild:
         role = await _invite_role(bot, interaction.guild, joined)
-        text = invite_text(
+        invite = invite_text(
             bot.emoji("wisp_excited"),
             role,
             joined.joined,
@@ -465,7 +509,7 @@ async def _join(interaction: discord.Interaction, race_id: int) -> None:
             is_test=joined.is_test,
         )
         if interaction.message is not None:
-            await interaction.message.edit(content=text, allowed_mentions=_NO_PING)
+            await interaction.message.edit(content=invite, allowed_mentions=_NO_PING)
     await say_privately(interaction, answer)
 
 
@@ -478,7 +522,7 @@ class JoinButton(
     def __init__(self, race_id: int) -> None:
         super().__init__(
             discord.ui.Button(
-                label="Join",
+                label=JOIN_LABEL,
                 style=discord.ButtonStyle.success,
                 custom_id=f"wisp:race:join:{race_id}",
             )
@@ -533,6 +577,7 @@ async def _close_joining(
             await _post_missed(bot, guild, house, len(row.joined), least, rng)
         return
     race = game.new_race(list(row.joined), rng)
+    race.languages = await race_languages(bot, guild.id, row.joined)
     game.start_turn(race, rng)
     thread = await races_thread(bot, guild, house)
     deadline = now + game.turn_length(race.turn)
@@ -551,8 +596,9 @@ async def _close_joining(
         keep_join=False,
     )
     tags = " ".join(game.tag(race, user_id) for user_id in row.joined)
+    racing = in_languages(race.languages, lambda text: text.racing.format(tags=tags))
     await thread.send(
-        f"♪ {tags} you're racing! Pick your move on the board. {_cheer(bot, rng)}",
+        _cheered(racing, _cheer(bot, rng)),
         allowed_mentions=discord.AllowedMentions(
             users=[discord.Object(user_id) for user_id in row.joined]
         ),
@@ -603,19 +649,31 @@ class Action(StrEnum):
     RAT = auto()
 
 
-_MOVES: Final = {
-    Action.FORWARD: (Move.FORWARD, "Forward", discord.ButtonStyle.primary),
-    Action.GAMBLE: (Move.GAMBLE, "Gamble", discord.ButtonStyle.danger),
-    Action.WAIT: (Move.WAIT, "Wait", discord.ButtonStyle.secondary),
-}
-_MOVE_ANSWERS: Final = {
-    Move.FORWARD: f"♪ Locked in: Forward, +{RACE_FORWARD}.",
-    Move.GAMBLE: "♪ Locked in: Gamble. Fingers crossed.",
-    Move.WAIT: (
-        f"♪ Locked in: Wait. Your {RACE_WAIT_ODDS:.0%} shot at +{RACE_WAIT_PRIZE} "
-        "comes next turn."
+_MOVES: Final[
+    dict[Action, tuple[Move, Callable[[RaceText], str], discord.ButtonStyle]]
+] = {
+    Action.FORWARD: (
+        Move.FORWARD,
+        lambda text: text.forward,
+        discord.ButtonStyle.primary,
     ),
+    Action.GAMBLE: (Move.GAMBLE, lambda text: text.gamble, discord.ButtonStyle.danger),
+    Action.WAIT: (Move.WAIT, lambda text: text.wait, discord.ButtonStyle.secondary),
 }
+
+
+def _locked_in(text: RaceText, move: Move) -> str:
+    """The private answer to a move button."""
+    answers = {
+        Move.FORWARD: text.locked_forward,
+        Move.GAMBLE: text.locked_gamble,
+        Move.WAIT: text.locked_wait,
+    }
+    return answers[move].format(
+        forward=RACE_FORWARD, odds=f"{RACE_WAIT_ODDS:.0%}", prize=RACE_WAIT_PRIZE
+    )
+
+
 _TURN_TEMPLATE: Final = re.compile(
     r"wisp:race:(?P<race>[0-9]+):(?P<turn>[0-9]+):"
     rf"(?P<action>{'|'.join(Action)})(?::(?P<target>[0-9]+))?"
@@ -623,10 +681,16 @@ _TURN_TEMPLATE: Final = re.compile(
 
 
 def _turn_view(race_id: int, race: Race) -> discord.ui.View:
-    """The board's buttons for this turn: the moves, then whatever is up."""
+    """The board's buttons for this turn, in the race's languages: the moves,
+    then whatever is up."""
+    languages = race.languages
     view = discord.ui.View(timeout=None)
-    for action, (_, label, style) in _MOVES.items():
-        view.add_item(RaceButton(race_id, race.turn, action, label=label, style=style))
+    for action, (_, word, style) in _MOVES.items():
+        view.add_item(
+            RaceButton(
+                race_id, race.turn, action, label=label(languages, word), style=style
+            )
+        )
     if race.bonus_offered:
         taken = race.bonus_by
         view.add_item(
@@ -634,7 +698,14 @@ def _turn_view(race_id: int, race: Race) -> discord.ui.View:
                 race_id,
                 race.turn,
                 Action.BONUS,
-                label=f"Bonus +{RACE_BONUS}" if taken is None else "Bonus taken",
+                label=(
+                    label(
+                        languages,
+                        lambda text: text.bonus_button.format(bonus=RACE_BONUS),
+                    )
+                    if taken is None
+                    else label(languages, lambda text: text.bonus_taken)
+                ),
                 emoji=None if taken is None else game.lane_of(race, taken).circle,
                 style=discord.ButtonStyle.success,
                 disabled=taken is not None,
@@ -647,7 +718,7 @@ def _turn_view(race_id: int, race: Race) -> discord.ui.View:
                 race_id,
                 race.turn,
                 Action.SABOTAGE,
-                label="Sabotage",
+                label=label(languages, lambda text: text.sabotage),
                 style=discord.ButtonStyle.danger,
                 row=1,
             )
@@ -658,7 +729,7 @@ def _turn_view(race_id: int, race: Race) -> discord.ui.View:
                 race_id,
                 race.turn,
                 Action.DEAL,
-                label="Snitch deal",
+                label=label(languages, lambda text: text.snitch_deal),
                 style=discord.ButtonStyle.secondary,
                 row=1,
             )
@@ -678,29 +749,62 @@ def _board_picture(
     return None if happy is None else _picture(happy)
 
 
-def _turn_lines(race: Race, deadline: datetime) -> list[str]:
-    """What is going on in the turn being played."""
-    lines = [f"**Turn {race.turn}** ends {countdown(deadline)}"]
+def _news_line(race: Race, event: game.Event, languages: list[Language]) -> str:
+    """One line of the last turn's news, in `languages`."""
+    return in_languages(languages, lambda text: f"・{game.describe(race, event, text)}")
+
+
+def _turn_lines(race: Race, deadline: datetime, languages: list[Language]) -> list[str]:
+    """What is going on in the turn being played, in `languages`."""
     playing = game.in_play(race)
-    sitting = [game.tag(race, racer.user_id) for racer in playing if racer.lost_turns]
-    waiting = [game.tag(race, racer.user_id) for racer in playing if racer.waiting]
+    sitting = " ".join(
+        game.tag(race, racer.user_id) for racer in playing if racer.lost_turns
+    )
+    waiting = " ".join(
+        game.tag(race, racer.user_id) for racer in playing if racer.waiting
+    )
+    when = countdown(deadline)
+    lines: list[Callable[[RaceText], str]] = [
+        lambda text: text.turn_ends.format(turn=race.turn, when=when)
+    ]
     if sitting:
-        lines.append(f"・Sitting out: {' '.join(sitting)}")
+        lines.append(lambda text: text.sitting_out.format(tags=sitting))
     if waiting:
-        lines.append(f"・Waiting on their shot: {' '.join(waiting)}")
+        lines.append(lambda text: text.waiting_shot.format(tags=waiting))
     if race.bonus_offered:
-        lines.append(f"・Bonus is up: the first to press it gets +{RACE_BONUS}")
+        lines.append(lambda text: text.bonus_up.format(bonus=RACE_BONUS))
     if race.sabotage_offered:
-        lines.append("・Sabotage is up: somebody is close to the Fest...")
+        lines.append(lambda text: text.sabotage_up)
     deal = race.deal
     if deal is not None:
         lander = game.tag(race, deal.lander)
-        lines.append(
-            f"・Snitch deal: {lander} picks a partner"
-            if deal.partner is None
-            else f"・Snitch deal: {lander} and {game.tag(race, deal.partner)} decide"
-        )
-    return lines
+        if deal.partner is None:
+            lines.append(lambda text: text.deal_picking.format(lander=lander))
+        else:
+            partner = game.tag(race, deal.partner)
+            lines.append(
+                lambda text: text.deal_deciding.format(lander=lander, partner=partner)
+            )
+    return [in_languages(languages, line) for line in lines]
+
+
+def _board_text(
+    race: Race,
+    deadline: datetime | None,
+    cheer: str,
+    news_languages: list[Language],
+    turn_languages: list[Language],
+) -> str:
+    """The board embed's description: the board, the news in `news_languages`
+    and the turn in `turn_languages`."""
+    parts = [f"{cheer}\n{game.board(race)}" if cheer else game.board(race)]
+    if race.events:
+        news = [_news_line(race, event, news_languages) for event in race.events]
+        heading = in_languages(news_languages, lambda text: text.last_turn)
+        parts.append("\n".join([heading, *news]))
+    if deadline is not None:
+        parts.append("\n".join(_turn_lines(race, deadline, turn_languages)))
+    return "\n\n".join(parts)
 
 
 def board_embed(
@@ -709,20 +813,23 @@ def board_embed(
     """The race message: the board, the last turn's news and this turn.
 
     With no `deadline` the race is over and only the board and news show.
+    When the race's languages make it too long for Discord, the news goes
+    English first, since the turn is what racers act on; then all of it.
     """
-    parts = [f"{cheer}\n{game.board(race)}" if cheer else game.board(race)]
-    if race.events:
-        news = "\n".join(f"・{game.describe(race, event)}" for event in race.events)
-        parts.append(f"**Last turn**\n{news}")
-    if deadline is not None:
-        parts.append("\n".join(_turn_lines(race, deadline)))
+    languages = race.languages
+    for news_languages, turn_languages in (
+        (languages, languages),
+        ([], languages),
+        ([], []),
+    ):
+        description = _board_text(race, deadline, cheer, news_languages, turn_languages)
+        if text_length(description) <= _EMBED_TEXT_LIMIT:
+            break
     embed = discord.Embed(
-        title="WiSP's Music Fest race",
-        description="\n\n".join(parts),
-        color=_COLOR,
+        title="WiSP's Music Fest race", description=description, color=_COLOR
     )
     if deadline is not None:
-        embed.set_footer(text=_LEGEND)
+        embed.set_footer(text="\n".join(every_language(turn_languages, _legend)))
     if picture is not None:
         embed.set_image(url=f"attachment://{picture}")
     return embed
@@ -819,7 +926,7 @@ def _picker(
     return view
 
 
-def _deal_view(race_id: int, race: Race) -> discord.ui.View:
+def _deal_view(race_id: int, race: Race, text: RaceText) -> discord.ui.View:
     """The private Stay quiet and Rat buttons of a snitch deal."""
     view = discord.ui.View(timeout=None)
     view.add_item(
@@ -827,7 +934,7 @@ def _deal_view(race_id: int, race: Race) -> discord.ui.View:
             race_id,
             race.turn,
             Action.QUIET,
-            label="Stay quiet",
+            label=text.stay_quiet,
             style=discord.ButtonStyle.success,
         )
     )
@@ -836,41 +943,45 @@ def _deal_view(race_id: int, race: Race) -> discord.ui.View:
             race_id,
             race.turn,
             Action.RAT,
-            label="Rat",
+            label=text.rat_button,
             style=discord.ButtonStyle.danger,
         )
     )
     return view
 
 
-def _deal_question(race: Race, other: int) -> str:
-    return (
-        f"♪ Snitch deal with {game.lane_of(race, other).circle} <@{other}>. "
-        f"Pick in secret before the turn ends:\n{_DEAL_RULES}"
-    )
+def _deal_question(race: Race, other: int, text: RaceText) -> str:
+    question = text.deal_question.format(other=game.tag(race, other))
+    return f"{question}\n{_deal_rules(text)}"
 
 
 def _open_deal(
-    race_id: int, race: Race, user_id: int, name_of: Callable[[int], str]
+    race_id: int,
+    race: Race,
+    user_id: int,
+    name_of: Callable[[int], str],
+    text: RaceText,
 ) -> _Outcome:
     """The Snitch deal button: the finder picks a partner, then both answer."""
     deal = race.deal
     if deal is None:
-        return _Outcome(_REFUSALS[Refusal.NOT_OFFERED])
+        return _Outcome(_refusal(text, Refusal.NOT_OFFERED))
     if user_id == deal.lander and deal.partner is None:
         partners = [racer.user_id for racer in game.deal_partners(race)]
         if not partners:
-            return _Outcome("♪ There's nobody left to make the deal with.")
+            return _Outcome(text.deal_nobody)
         return _Outcome(
-            "♪ You found the rat tile! Pick who makes the deal with you.",
+            text.deal_found,
             view=_picker(race_id, race, Action.PARTNER, partners, name_of),
         )
     if deal.partner is None or user_id not in (deal.lander, deal.partner):
-        return _Outcome(_REFUSALS[Refusal.NOT_YOURS])
+        return _Outcome(_refusal(text, Refusal.NOT_YOURS))
     if user_id in deal.choices:
-        return _Outcome(_REFUSALS[Refusal.ALREADY])
+        return _Outcome(_refusal(text, Refusal.ALREADY))
     other = deal.partner if user_id == deal.lander else deal.lander
-    return _Outcome(_deal_question(race, other), view=_deal_view(race_id, race))
+    return _Outcome(
+        _deal_question(race, other, text), view=_deal_view(race_id, race, text)
+    )
 
 
 def apply_press(
@@ -880,55 +991,52 @@ def apply_press(
     action: Action,
     target: int | None,
     name_of: Callable[[int], str],
+    text: RaceText,
 ) -> _Outcome:
-    """Do what the button `action` asks for `user_id`, changing `race`."""
+    """Do what the button `action` asks for `user_id`, changing `race`, and
+    answer in `text`, the presser's language."""
     refusal: Refusal | None
     if action in _MOVES:
         move = _MOVES[action][0]
         refusal = game.choose(race, user_id, move)
-        outcome = _Outcome(_MOVE_ANSWERS[move], changed=True)
+        outcome = _Outcome(_locked_in(text, move), changed=True)
     elif action is Action.BONUS:
         refusal = game.take_bonus(race, user_id)
         outcome = _Outcome(
-            f"♪ You grabbed the bonus! +{RACE_BONUS} on top of your move.",
-            changed=True,
-            redraw=True,
+            text.bonus_grabbed.format(bonus=RACE_BONUS), changed=True, redraw=True
         )
     elif action is Action.SABOTAGE:
         refusal = game.claim_sabotage(race, user_id)
         targets = [racer.user_id for racer in game.sabotage_targets(race, user_id)]
         outcome = _Outcome(
-            "♪ Who do you sabotage? Nobody will know it was you.",
+            text.sabotage_who,
             changed=True,
             redraw=True,
             view=_picker(race_id, race, Action.AIM, targets, name_of),
         )
         if refusal is None and not targets:
-            outcome.answer, outcome.view = "♪ There's nobody you can sabotage.", None
+            outcome.answer, outcome.view = text.sabotage_nobody, None
     elif action is Action.AIM and target is not None:
         refusal = game.aim_sabotage(race, user_id, target)
-        outcome = _Outcome(
-            "♪ Done. Their moves this turn won't happen, and nobody knows it was you.",
-            changed=True,
-        )
+        outcome = _Outcome(text.sabotage_done, changed=True)
     elif action is Action.DEAL:
-        return _open_deal(race_id, race, user_id, name_of)
+        return _open_deal(race_id, race, user_id, name_of, text)
     elif action is Action.PARTNER and target is not None:
         refusal = game.pick_partner(race, user_id, target)
         outcome = _Outcome(
-            _deal_question(race, target),
+            _deal_question(race, target, text),
             changed=True,
-            view=_deal_view(race_id, race),
+            view=_deal_view(race_id, race, text),
             ping=target,
         )
     elif action in (Action.QUIET, Action.RAT):
         refusal = game.answer_deal(race, user_id, Choice(action.value))
-        said = "Stay quiet" if action is Action.QUIET else "Rat"
-        outcome = _Outcome(f"♪ Locked in: {said}.", changed=True)
+        said = text.stay_quiet if action is Action.QUIET else text.rat_button
+        outcome = _Outcome(text.locked_choice.format(said=said), changed=True)
     else:
         refusal = Refusal.BAD_PICK
         outcome = _Outcome("")
-    return outcome if refusal is None else _Outcome(_REFUSALS[refusal])
+    return outcome if refusal is None else _Outcome(_refusal(text, refusal))
 
 
 async def _act(
@@ -943,6 +1051,7 @@ async def _act(
     await interaction.response.defer(ephemeral=True, thinking=True)
     guild = interaction.guild
     user_id = interaction.user.id
+    text = await _presser_text(bot, interaction.guild_id, user_id)
 
     def name_of(member_id: int) -> str:
         member = None if guild is None else guild.get_member(member_id)
@@ -952,11 +1061,11 @@ async def _act(
         row = await bot.races.get(race_id)
         race = None if row is None or row.state is None else game.from_json(row.state)
         if row is None or race is None or row.phase is not RacePhase.RACING:
-            outcome = _Outcome(_TURN_OVER)
+            outcome = _Outcome(text.turn_over)
         elif race.turn != turn:
-            outcome = _Outcome(_TURN_OVER)
+            outcome = _Outcome(text.turn_over)
         else:
-            outcome = apply_press(race_id, race, user_id, action, target, name_of)
+            outcome = apply_press(race_id, race, user_id, action, target, name_of, text)
             if outcome.changed:
                 await bot.races.update(race_id, state=game.to_json(race))
     if row is not None and race is not None and guild is not None:
@@ -965,10 +1074,14 @@ async def _act(
         if outcome.ping is not None:
             thread = await _thread_of(guild, row.thread_id)
             if thread is not None:
+                partner, who = f"<@{outcome.ping}>", game.tag(race, user_id)
                 await thread.send(
-                    f"♪ <@{outcome.ping}>, {game.tag(race, user_id)} pulled you into "
-                    "a snitch deal! Press **Snitch deal** on the board before the "
-                    "turn ends.",
+                    in_languages(
+                        race.languages,
+                        lambda each: each.deal_ping.format(
+                            partner=partner, who=who, button=each.snitch_deal
+                        ),
+                    ),
                     allowed_mentions=discord.AllowedMentions(
                         users=[discord.Object(outcome.ping)]
                     ),
@@ -1112,22 +1225,31 @@ async def _post_flips(
     thread: discord.Thread, race: Race, flips: list[game.Flip]
 ) -> None:
     """Show each tiebreak flip: Wisp's coin spins, then lands on a side."""
+    languages = race.languages
     tied = sorted({flip.heads for flip in flips} | {flip.tails for flip in flips})
+    tags = ", ".join(game.tag(race, user_id) for user_id in tied)
     await thread.send(
-        "♪ It's a tie between "
-        + ", ".join(game.tag(race, user_id) for user_id in tied)
-        + "! Wisp flips his coin.",
+        in_languages(languages, lambda text: text.tie.format(tags=tags)),
         allowed_mentions=_NO_PING,
     )
     for flip in flips:
         heads, tails = game.tag(race, flip.heads), game.tag(race, flip.tails)
-        intro = f"♪ {heads} is heads, {tails} is tails..."
+        winner = game.tag(race, flip.winner)
+        won_heads = flip.winner == flip.heads
+        intro = in_languages(
+            languages, lambda text: text.flip_intro.format(heads=heads, tails=tails)
+        )
         message = await thread.send(
             intro, file=_picture(_COIN_ART / "coinflip.gif"), allowed_mentions=_NO_PING
         )
         await asyncio.sleep(RACE_FLIP_SPIN.total_seconds())
-        side = "heads" if flip.winner == flip.heads else "tails"
-        landed = f"♪ It's {side}! {game.tag(race, flip.winner)} wins the flip."
+        landed = in_languages(
+            languages,
+            lambda text: text.flip_landed.format(
+                side=text.heads if won_heads else text.tails, winner=winner
+            ),
+        )
+        side = "heads" if won_heads else "tails"
         await message.edit(
             content=f"{intro}\n{landed}",
             attachments=[_picture(_COIN_ART / f"{side}.png")],
@@ -1165,8 +1287,7 @@ async def _finish(
                 ended_at=now,
             )
             await thread.send(
-                "♪ Nobody made it to the Music Fest this time. Wisp will catch "
-                "the next one.",
+                in_languages(race.languages, lambda text: text.nobody),
                 allowed_mentions=_NO_PING,
             )
             return
@@ -1174,14 +1295,15 @@ async def _finish(
         await bot.races.update(row.id, winner_id=winner)
         if flips:
             await _post_flips(thread, race, flips)
-    prize = (
-        "This was a test race, so there's no song."
-        if row.is_test
-        else "Wisp is making them a song right now."
+    who = game.tag(race, winner)
+    arrived = in_languages(
+        race.languages,
+        lambda text: text.winner.format(who=who)
+        + "\n"
+        + (text.prize_test if row.is_test else text.prize_song),
     )
     await thread.send(
-        f"♪ **{game.tag(race, winner)} made it to the Music Fest!** "
-        f"{_cheer(bot, rng)}\n{prize}",
+        _cheered(arrived, _cheer(bot, rng)),
         file=_picture(_FEST_GIF),
         allowed_mentions=discord.AllowedMentions(users=[discord.Object(winner)]),
     )
@@ -1258,9 +1380,12 @@ async def deliver_song(bot: "WispBot", row: RaceRow) -> None:
         return
     await bot.races.update(row.id, song=Song.POSTED, song_url=url)
     if thread is not None:
-        tag = game.tag(game.from_json(row.state), winner)
+        race = game.from_json(row.state)
+        who = game.tag(race, winner)
         await thread.send(
-            f"♪ {tag}, here's your song from Wisp: {url}",
+            in_languages(
+                race.languages, lambda text: text.song.format(who=who, url=url)
+            ),
             allowed_mentions=discord.AllowedMentions(users=[discord.Object(winner)]),
         )
 

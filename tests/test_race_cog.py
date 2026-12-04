@@ -23,20 +23,26 @@ from cogs.race import (
     pick_start,
     plan_today,
     race_blocker,
+    race_languages,
     song_description,
     window_bounds,
 )
 from db.database import Database
+from db.players import PlayerRepo
 from db.races import RacePhase, RaceRepo, Song
 from wisp import race as game
-from wisp.race import LANES, Deal, Move, Race
+from wisp.language import Language
+from wisp.race import LANES, Deal, Event, EventKind, Move, Race
+from wisp.race_text import RACE_TEXT
 from wisp.rules import (
+    RACE_BONUS,
     RACE_FIRST_DAY,
     RACE_JOIN_TIME,
     RACE_MAX_PLAYERS,
     RACE_STAFF_COVERS,
     RACE_WINDOWS,
 )
+from wisp.text import text_length
 
 GUILD = 100
 OTHER_GUILD = 200
@@ -44,6 +50,9 @@ DAY = date(2026, 12, 2)
 NOW = datetime(2026, 12, 2, 12, 0, tzinfo=UTC)
 A, B, C = 11, 22, 33
 RACE_ID = 7
+EN = RACE_TEXT[Language.EN]
+FR = RACE_TEXT[Language.FR]
+EMBED_TEXT_LIMIT = 4096
 
 
 def names(user_id: int) -> str:
@@ -439,10 +448,10 @@ def test_the_button_template_reads_its_custom_id(
 
 def test_a_move_is_locked_in_once() -> None:
     race = racing(A, B)
-    first = apply_press(RACE_ID, race, A, Action.GAMBLE, None, names)
+    first = apply_press(RACE_ID, race, A, Action.GAMBLE, None, names, EN)
     assert first.changed and "Gamble" in first.answer
     assert race.moves == {A: Move.GAMBLE}
-    again = apply_press(RACE_ID, race, A, Action.FORWARD, None, names)
+    again = apply_press(RACE_ID, race, A, Action.FORWARD, None, names, EN)
     assert not again.changed
     assert again.answer == "♪ You already chose."
     assert race.moves == {A: Move.GAMBLE}
@@ -450,7 +459,7 @@ def test_a_move_is_locked_in_once() -> None:
 
 def test_an_outsider_is_turned_away() -> None:
     race = racing(A, B)
-    outcome = apply_press(RACE_ID, race, C, Action.FORWARD, None, names)
+    outcome = apply_press(RACE_ID, race, C, Action.FORWARD, None, names, EN)
     assert outcome.answer == "♪ You're not in this race."
     assert race.moves == {}
 
@@ -458,31 +467,31 @@ def test_an_outsider_is_turned_away() -> None:
 def test_the_bonus_goes_to_the_first_press_and_redraws_the_board() -> None:
     race = racing(A, B)
     race.bonus_offered = True
-    first = apply_press(RACE_ID, race, B, Action.BONUS, None, names)
+    first = apply_press(RACE_ID, race, B, Action.BONUS, None, names, EN)
     assert first.changed and first.redraw
     assert race.bonus_by == B
-    late = apply_press(RACE_ID, race, A, Action.BONUS, None, names)
+    late = apply_press(RACE_ID, race, A, Action.BONUS, None, names, EN)
     assert late.answer == "♪ Too slow, somebody beat you to it."
 
 
 async def test_sabotage_hands_the_saboteur_a_private_picker() -> None:
     race = racing(A, B, C)
     race.sabotage_offered = True
-    outcome = apply_press(RACE_ID, race, A, Action.SABOTAGE, None, names)
+    outcome = apply_press(RACE_ID, race, A, Action.SABOTAGE, None, names, EN)
     assert race.saboteur == A and outcome.redraw
     assert outcome.view is not None
     assert _ids(outcome.view) == [
         f"wisp:race:{RACE_ID}:1:aim:{B}",
         f"wisp:race:{RACE_ID}:1:aim:{C}",
     ]
-    aimed = apply_press(RACE_ID, race, A, Action.AIM, C, names)
+    aimed = apply_press(RACE_ID, race, A, Action.AIM, C, names, EN)
     assert aimed.changed
     assert race.sabotaged == C
 
 
 def test_aiming_without_a_target_does_nothing() -> None:
     race = racing(A, B)
-    outcome = apply_press(RACE_ID, race, A, Action.AIM, None, names)
+    outcome = apply_press(RACE_ID, race, A, Action.AIM, None, names, EN)
     assert not outcome.changed
     assert outcome.answer == "♪ You can't pick them."
 
@@ -490,29 +499,153 @@ def test_aiming_without_a_target_does_nothing() -> None:
 async def test_the_snitch_deal_runs_from_finder_to_partner() -> None:
     race = racing(A, B, C)
     race.deal = Deal(A)
-    stranger = apply_press(RACE_ID, race, B, Action.DEAL, None, names)
+    stranger = apply_press(RACE_ID, race, B, Action.DEAL, None, names, EN)
     assert stranger.answer == "♪ That isn't yours to press."
-    opened = apply_press(RACE_ID, race, A, Action.DEAL, None, names)
+    opened = apply_press(RACE_ID, race, A, Action.DEAL, None, names, EN)
     assert opened.view is not None and not opened.changed
     assert _ids(opened.view) == [
         f"wisp:race:{RACE_ID}:1:partner:{B}",
         f"wisp:race:{RACE_ID}:1:partner:{C}",
     ]
-    picked = apply_press(RACE_ID, race, A, Action.PARTNER, B, names)
+    picked = apply_press(RACE_ID, race, A, Action.PARTNER, B, names, EN)
     assert picked.changed and picked.ping == B
     assert race.deal is not None and race.deal.partner == B
-    answer = apply_press(RACE_ID, race, B, Action.DEAL, None, names)
+    answer = apply_press(RACE_ID, race, B, Action.DEAL, None, names, EN)
     assert answer.view is not None
     assert _ids(answer.view) == [
         f"wisp:race:{RACE_ID}:1:quiet",
         f"wisp:race:{RACE_ID}:1:rat",
     ]
-    ratted = apply_press(RACE_ID, race, B, Action.RAT, None, names)
+    ratted = apply_press(RACE_ID, race, B, Action.RAT, None, names, EN)
     assert ratted.answer == "♪ Locked in: Rat."
-    assert apply_press(RACE_ID, race, B, Action.QUIET, None, names).answer == (
+    assert apply_press(RACE_ID, race, B, Action.QUIET, None, names, EN).answer == (
         "♪ You already chose."
     )
 
 
 def test_the_song_request_names_the_winner() -> None:
     assert "Rosa" in song_description("Rosa")
+
+
+# ---
+# Languages
+# ---
+
+
+async def test_a_race_speaks_its_racers_other_languages(db: Database) -> None:
+    players = PlayerRepo(db)
+    await players.set_rhyme_language(GUILD, A, Language.FR)
+    await players.set_rhyme_language(GUILD, B, Language.ES)
+    await players.set_rhyme_language(GUILD, 44, Language.FR)
+    await players.set_rhyme_language(GUILD, 55, Language.EN)
+    bot = cast(Any, SimpleNamespace(players=players))
+    assert await race_languages(bot, GUILD, (A, C, B, 44, 55)) == [
+        Language.ES,
+        Language.FR,
+    ]
+    assert await race_languages(bot, GUILD, (C, 55)) == []
+
+
+async def test_the_board_buttons_read_in_the_race_languages() -> None:
+    race = racing(A, B)
+    race.languages = [Language.FR]
+    race.bonus_offered = True
+    race.sabotage_offered = True
+    labels = [button.label for button in _buttons(turn_view(RACE_ID, race))]
+    assert labels == [
+        "Forward ・ Avancer",
+        "Gamble ・ Tenter",
+        "Wait ・ Attendre",
+        f"Bonus +{RACE_BONUS}",
+        "Sabotage",
+    ]
+
+
+def test_a_press_is_answered_in_the_pressers_language() -> None:
+    race = racing(A, B)
+    race.languages = [Language.FR]
+    assert apply_press(RACE_ID, race, A, Action.FORWARD, None, names, FR).answer == (
+        "♪ C'est noté : Avancer, +1."
+    )
+    assert apply_press(RACE_ID, race, A, Action.WAIT, None, names, FR).answer == (
+        "♪ Tu as déjà choisi."
+    )
+    assert apply_press(RACE_ID, race, C, Action.WAIT, None, names, EN).answer == (
+        "♪ You're not in this race."
+    )
+
+
+async def test_the_snitch_deal_asks_in_the_partners_language() -> None:
+    race = racing(A, B)
+    race.deal = Deal(A, partner=B)
+    asked = apply_press(RACE_ID, race, B, Action.DEAL, None, names, FR)
+    assert asked.answer.startswith(f"♪ Pacte de balance avec {LANES[0].circle} <@{A}>")
+    assert asked.view is not None
+    assert [button.label for button in _buttons(asked.view)] == [
+        "Se taire",
+        "Balancer",
+    ]
+
+
+def test_the_board_shows_other_languages_as_small_lines() -> None:
+    race = racing(A, B)
+    race.languages = [Language.ES]
+    race.events = [Event(EventKind.FORWARD, A, amount=1)]
+    embed = board_embed(race, NOW + timedelta(minutes=1), "", None)
+    assert embed.description is not None
+    lines = embed.description.split("\n")
+    news = lines.index("**Last turn**")
+    assert lines[news + 1] == "-# **Turno anterior**"
+    assert lines[news + 3] == f"-# ・{LANES[0].circle} <@{A}> avanzó 1 casilla"
+    assert embed.footer.text is not None
+    assert embed.footer.text.split("\n")[1].startswith("Avanzar +1")
+
+
+def _busy_race(events: int) -> Race:
+    """Eight racers, both other languages, a deal, the Bonus and Sabotage up."""
+    user_ids = [10**17 + index for index in range(RACE_MAX_PLAYERS)]
+    race = racing(*user_ids)
+    race.languages = [Language.ES, Language.FR]
+    race.bonus_offered = race.sabotage_offered = True
+    race.deal = Deal(user_ids[0], partner=user_ids[1])
+    for racer in race.racers[:4]:
+        racer.lost_turns = 1
+    for racer in race.racers[4:]:
+        racer.waiting = True
+    kinds = list(EventKind)
+    race.events = [
+        Event(
+            kinds[index % len(kinds)],
+            user_ids[index % len(user_ids)],
+            user_ids[(index + 1) % len(user_ids)],
+            amount=2,
+        )
+        for index in range(events)
+    ]
+    return race
+
+
+def _busy_board(events: int) -> str:
+    embed = board_embed(_busy_race(events), NOW + timedelta(minutes=1), "", None)
+    assert embed.description is not None
+    assert text_length(embed.description) <= EMBED_TEXT_LIMIT
+    return embed.description
+
+
+def test_a_busy_turn_in_three_languages_fits_the_board() -> None:
+    board = _busy_board(12)
+    assert "**Last turn**\n-# **Turno anterior**\n-# **Tour précédent**" in board
+    assert "-# **Turno 1**" in board
+
+
+def test_a_board_too_long_keeps_the_turn_and_writes_the_news_in_english() -> None:
+    board = _busy_board(16)
+    assert "**Last turn**\n-#" not in board
+    assert "-# **Turno 1**" in board and "-# **Tour 1**" in board
+
+
+def test_a_board_too_long_even_then_is_english() -> None:
+    board = _busy_board(40)
+    assert "-# " not in board
+    embed = board_embed(_busy_race(40), NOW + timedelta(minutes=1), "", None)
+    assert embed.footer.text is not None and "\n" not in embed.footer.text

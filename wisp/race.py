@@ -12,6 +12,8 @@ from datetime import timedelta
 from enum import StrEnum, auto
 from typing import Any, Final
 
+from wisp.language import Language
+from wisp.race_text import RaceText
 from wisp.rules import (
     RACE_BONUS,
     RACE_BONUS_CHANCE,
@@ -152,6 +154,8 @@ class Race:
     `mines` and `rats` are hidden (lane, row) squares; a rat tile that has
     sprung is moved to `used_rats`. `moves`, the Bonus and the Sabotage are
     for the turn being played; `events` tell what the last turn did.
+    `languages` are the racers' languages besides English, fixed when the
+    race starts.
     """
 
     racers: list[Racer]
@@ -167,6 +171,7 @@ class Race:
     sabotaged: int | None = None
     deal: Deal | None = None
     events: list[Event] = field(default_factory=list)
+    languages: list[Language] = field(default_factory=list)
 
 
 def racer_of(race: Race, user_id: int) -> Racer | None:
@@ -597,39 +602,33 @@ def tag(race: Race, user_id: int) -> str:
     return f"{lane_of(race, user_id).circle} <@{user_id}>"
 
 
-def _spaces(amount: int) -> str:
-    return f"{amount} space" if amount == 1 else f"{amount} spaces"
-
-
-def describe(race: Race, event: Event) -> str:
-    """One line of a turn's news."""
-    who = tag(race, event.user_id)
-    other = tag(race, event.other_id) if event.other_id is not None else ""
-    steps = _spaces(event.amount)
-    lines = {
-        EventKind.FORWARD: f"{who} moved {steps}",
-        EventKind.IDLE: f"{who} didn't move",
-        EventKind.LOST_TURN: f"{who} sat this turn out",
-        EventKind.GAMBLE_WON: f"{who} won the gamble and jumped {steps}",
-        EventKind.GAMBLE_LOST: f"{who} lost the gamble and loses a turn",
-        EventKind.WAITING: f"{who} is waiting it out",
-        EventKind.WAIT_WON: f"{who} waited and jumped {steps}",
-        EventKind.WAIT_LOST: f"{who} waited for nothing",
-        EventKind.BONUS: f"{who} grabbed the bonus, +{event.amount}",
-        EventKind.SABOTAGED: f"{who} got sabotaged!",
-        EventKind.DEAL_QUIET: (
-            f"{who} and {other} both stayed quiet, +{event.amount} each"
-        ),
-        EventKind.DEAL_RAT: (
-            f"{who} ratted out {other}! +{event.amount} for the rat, "
-            f"{other} goes back {RACE_DEAL_RATTED}"
-        ),
-        EventKind.DEAL_BOTH_RAT: f"{who} and {other} both ratted. Both lose a turn",
-        EventKind.MINE: f"{who} hit the landmine and is out!",
-        EventKind.RAT: f"{who} found a rat tile. Snitch deal next turn",
-        EventKind.FINISHED: f"{who} reached the Music Fest!",
+def describe(race: Race, event: Event, text: RaceText) -> str:
+    """One line of a turn's news, in `text`'s language."""
+    templates = {
+        EventKind.FORWARD: text.moved,
+        EventKind.IDLE: text.idle,
+        EventKind.LOST_TURN: text.lost_turn,
+        EventKind.GAMBLE_WON: text.gamble_won,
+        EventKind.GAMBLE_LOST: text.gamble_lost,
+        EventKind.WAITING: text.waiting,
+        EventKind.WAIT_WON: text.wait_won,
+        EventKind.WAIT_LOST: text.wait_lost,
+        EventKind.BONUS: text.bonus,
+        EventKind.SABOTAGED: text.sabotaged,
+        EventKind.DEAL_QUIET: text.deal_quiet,
+        EventKind.DEAL_RAT: text.deal_rat,
+        EventKind.DEAL_BOTH_RAT: text.deal_both_rat,
+        EventKind.MINE: text.mine,
+        EventKind.RAT: text.rat,
+        EventKind.FINISHED: text.finished,
     }
-    return lines[event.kind]
+    return templates[event.kind].format(
+        who=tag(race, event.user_id),
+        other="" if event.other_id is None else tag(race, event.other_id),
+        steps=text.spaces(event.amount),
+        amount=event.amount,
+        back=RACE_DEAL_RATTED,
+    )
 
 
 # ---
@@ -653,7 +652,8 @@ def _square(item: list[int]) -> tuple[int, int]:
 
 
 def from_json(text: str) -> Race:
-    """The race saved by `to_json`.
+    """The race saved by `to_json`; one saved before races had languages is
+    English only.
 
     Raises:
         ValueError: The text is not a saved race.
@@ -695,6 +695,7 @@ def from_json(text: str) -> Race:
                 )
                 for event in data["events"]
             ],
+            languages=[Language(code) for code in data.get("languages", [])],
         )
     except (json.JSONDecodeError, KeyError, TypeError) as error:
         raise ValueError(f"Not a saved race: {error}") from error

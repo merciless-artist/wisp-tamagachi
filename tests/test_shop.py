@@ -21,6 +21,7 @@ from cogs.snacks import SHELF_ID_PREFIX, ShopButton
 from cogs.studio import post_url
 from db.activity import ActivityRepo
 from db.badges import BadgeRepo
+from db.beta import BetaRepo
 from db.cravings import CravingRepo
 from db.database import Database
 from db.drawings import DrawingRepo
@@ -117,6 +118,7 @@ def bot(
     wisp_bot.gifts = GiftRepo(db)
     wisp_bot.drawings = DrawingRepo(db)
     wisp_bot.badges = BadgeRepo(db)
+    wisp_bot.beta = BetaRepo(db)
     wisp_bot.magazines = MagazineRepo(db)
     wisp_bot.cravings = CravingRepo(db)
     wisp_bot.notes = NoteRepo(db)

@@ -1,9 +1,11 @@
 """Tests for the Music Fest race's rules, board and turns, with no Discord."""
 
+import json
 import random
 
 import pytest
 
+from wisp.language import Language
 from wisp.race import (
     EMPTY,
     HEAD,
@@ -11,6 +13,7 @@ from wisp.race import (
     LANES,
     Choice,
     Deal,
+    Event,
     EventKind,
     Move,
     Race,
@@ -38,6 +41,7 @@ from wisp.race import (
     to_json,
     turn_length,
 )
+from wisp.race_text import RACE_TEXT
 from wisp.rules import (
     RACE_FAST_TURN,
     RACE_LENGTH,
@@ -433,7 +437,30 @@ def test_the_news_names_players_by_color_and_mention() -> None:
     race.deal = Deal(A, partner=B, choices={A: Choice.RAT, B: Choice.QUIET})
     play_turn(race, Scripted())
     rat = next(event for event in race.events if event.kind is EventKind.DEAL_RAT)
-    assert describe(race, rat).startswith(f"{LANES[0].circle} <@{A}> ratted out")
+    assert describe(race, rat, RACE_TEXT[Language.EN]) == (
+        f"{LANES[0].circle} <@{A}> ratted out {LANES[1].circle} <@{B}>! +3 for the "
+        f"rat, {LANES[1].circle} <@{B}> goes back 2"
+    )
+
+
+@pytest.mark.parametrize(
+    ("language", "amount", "line"),
+    [
+        (Language.EN, 1, "moved 1 space"),
+        (Language.EN, 2, "moved 2 spaces"),
+        (Language.ES, 1, "avanzó 1 casilla"),
+        (Language.ES, 2, "avanzó 2 casillas"),
+        (Language.FR, 1, "avance de 1 case"),
+        (Language.FR, 2, "avance de 2 cases"),
+    ],
+)
+def test_the_news_is_written_in_each_language(
+    language: Language, amount: int, line: str
+) -> None:
+    race = _race(0, 0, 0)
+    forward = Event(EventKind.FORWARD, A, amount=amount)
+    who = f"{LANES[0].circle} <@{A}>"
+    assert describe(race, forward, RACE_TEXT[language]) == f"{who} {line}"
 
 
 def test_a_race_survives_saving() -> None:
@@ -446,6 +473,18 @@ def test_a_race_survives_saving() -> None:
     play_turn(race, Scripted(WIN))
     assert race.events
     assert from_json(to_json(race)) == race
+
+
+def test_a_race_keeps_its_languages() -> None:
+    race = new_race([A, B], random.Random(3))
+    race.languages = [Language.ES, Language.FR]
+    assert from_json(to_json(race)).languages == [Language.ES, Language.FR]
+
+
+def test_a_race_saved_before_languages_is_english_only() -> None:
+    data = json.loads(to_json(new_race([A, B], random.Random(3))))
+    del data["languages"]
+    assert from_json(json.dumps(data)).languages == []
 
 
 def test_unreadable_saves_are_refused() -> None:
