@@ -80,15 +80,17 @@ def layout_text(message: discord.Message) -> str:
 # ---
 
 
-def framed_layout(header: str, text: str, rows: Buttons = ()) -> discord.ui.LayoutView:
+def framed_layout(
+    header: str | None, text: str, rows: Buttons = ()
+) -> discord.ui.LayoutView:
     """A menu as one Components V2 message: its header picture, then its text.
 
-    Each of `rows` follows as an action row of its buttons. A missing header
-    picture is left out. There is no container and no footer picture: the
-    text's own footer line closes the menu.
+    Each of `rows` follows as an action row of its buttons. A header of None,
+    or a missing header picture, is left out. There is no container and no
+    footer picture: the text's own footer line closes the menu.
     """
     layout = discord.ui.LayoutView(timeout=None)
-    if (top := gallery(header)) is not None:
+    if header is not None and (top := gallery(header)) is not None:
         layout.add_item(top)
     layout.add_item(discord.ui.TextDisplay(text))
     for row in rows:
@@ -98,18 +100,19 @@ def framed_layout(header: str, text: str, rows: Buttons = ()) -> discord.ui.Layo
 
 async def send_framed(
     send: Callable[..., Awaitable[Any]],
-    header: str,
+    header: str | None,
     text: str,
     rows: Buttons = (),
     **kwargs: Any,
 ) -> Any:
     """Send `text` under the `header` picture as one Components V2 message.
 
-    Each of `rows` follows the text as a row of buttons. `kwargs` go with the
+    A header of None sends the text with no picture. Each of `rows` follows
+    the text as a row of buttons. `kwargs` go with the
     send. The picture is closed once sent, or once the send failed. Returns
     what `send` returned, such as the message posted.
     """
-    with gallery_files(header) as pictures:
+    with gallery_files(*([] if header is None else [header])) as pictures:
         return await send(
             view=framed_layout(header, text, rows), files=pictures, **kwargs
         )

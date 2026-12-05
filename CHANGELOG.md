@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-04 (No banner on /wisp board)
+
+- **Asked:** Myra asked to remove the Leaderboard banner picture from the top
+  of `/wisp board`.
+- `/wisp board` now sends its card with no header picture; the card's own
+  LEADERBOARD title line opens it. `send_framed` and `framed_layout` take a
+  header of None for a menu with no picture.
+- The Leaderboard card posted in its Studio thread is unchanged and still has
+  its banner.
+
 ## 2026-12-04 (Cleanup gifs, who is out of the race, the race in the FAQ)
 
 - **Asked:** Myra asked Claude to go over Wisp alone and do the half of the

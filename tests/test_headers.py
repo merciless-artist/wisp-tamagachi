@@ -125,6 +125,17 @@ async def test_send_framed_closes_the_picture_when_the_send_fails() -> None:
     assert all(is_closed(picture) for picture in call.kwargs["files"])
 
 
+async def test_send_framed_with_no_header_sends_only_the_text() -> None:
+    send = AsyncMock()
+
+    await send_framed(send, None, "the text")
+
+    call = send.await_args
+    assert call is not None and call.kwargs["files"] == []
+    (text,) = call.kwargs["view"].children
+    assert isinstance(text, discord.ui.TextDisplay) and text.content == "the text"
+
+
 async def test_send_framed_leaves_out_a_missing_header(pictures: Path) -> None:
     (pictures / HEADER).unlink()
     send = AsyncMock()

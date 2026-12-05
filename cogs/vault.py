@@ -169,7 +169,8 @@ async def wisp_board(interaction: discord.Interaction["WispBot"]) -> None:
     The first run also gives them `STARTER_COINS` and tells them so. Every
     run makes sure they have their room. A room that cannot be made is
     reported and tried again next time; the board still shows. The board's
-    buttons end with the help pings button when `board_toggle` shows one.
+    buttons end with the help pings button when `board_toggle` shows one. It
+    has no header picture: its title line already names it.
     """
     bot = interaction.client
     guild_id = require_guild(interaction)
@@ -199,7 +200,7 @@ async def wisp_board(interaction: discord.Interaction["WispBot"]) -> None:
             )
     await send_framed(
         functools.partial(interaction.followup.send, ephemeral=True),
-        _HEADER,
+        None,
         await render_leaderboard(bot, guild_id, now, private=True),
         buttons,
         allowed_mentions=_NO_PING,

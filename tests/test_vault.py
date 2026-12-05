@@ -187,7 +187,7 @@ async def run(command: Any, *args: Any) -> None:
 def followups(interaction: MagicMock) -> list[str]:
     """Texts sent as ephemeral follow-ups that cannot ping anyone.
 
-    The board is a layout under its header picture and is read as its text.
+    The board is a layout with no header picture and is read as its text.
     """
     sent = []
     for call in interaction.followup.send.await_args_list:
@@ -197,7 +197,7 @@ def followups(interaction: MagicMock) -> list[str]:
         )
         view = call.kwargs.get("view")
         if isinstance(view, discord.ui.LayoutView):
-            assert [file.filename for file in call.kwargs["files"]] == [HEADER]
+            assert call.kwargs["files"] == []
             sent.append(layout_text(view))
         else:
             sent.append(call.args[0])
@@ -296,7 +296,7 @@ async def test_board_works_before_any_life_exists(bot: app.WispBot) -> None:
     assert "Nobody" in followups(interaction)[-1]
 
 
-async def test_board_is_one_layout_under_myras_header(bot: app.WispBot) -> None:
+async def test_board_is_one_layout_with_no_header_picture(bot: app.WispBot) -> None:
     await lay(bot)
     interaction = make_interaction(bot)
     await bot.players.activate(GUILD_ID, FIRST_USER, NOW)
@@ -305,9 +305,8 @@ async def test_board_is_one_layout_under_myras_header(bot: app.WispBot) -> None:
 
     (board_call,) = interaction.followup.send.await_args_list
     assert board_call.args == ()
-    header, board, _ = board_call.kwargs["view"].children
-    assert isinstance(header, discord.ui.MediaGallery)
-    assert header.items[0].media.url == f"attachment://{HEADER}"
+    assert board_call.kwargs["files"] == []
+    board, _ = board_call.kwargs["view"].children
     assert isinstance(board, discord.ui.TextDisplay)
     assert board.content.splitlines()[-1] == FRAME.footer
 
