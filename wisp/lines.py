@@ -93,6 +93,7 @@ class Moment(StrEnum):
     CRAVING_TIMED_OUT = auto()
     SNACK_WON = auto()
     SNACK_CRAVING_BOUGHT = auto()
+    TV_WISH = auto()
 
 
 _NAME = frozenset({"name"})
@@ -150,6 +151,7 @@ FIELDS: dict[Moment, frozenset[str]] = {
     Moment.GIFT_PASSED: _GIFT,
     Moment.GIFT_FULL: _GIFT,
     Moment.COLLECTION_DONE: frozenset({"name", "collection"}),
+    Moment.TV_WISH: _NONE,
     Moment.KEEPSAKE_WON: _NAME,
     Moment.MESS: _NONE,
     Moment.MESS_LEFT: _NONE,
@@ -1208,6 +1210,15 @@ _CRAVING_TIMED_OUT = (
     "you wandered off. the answer was {snack}. I'll survive",
 )
 
+_TV_WISH = (
+    "somebody get me a TV. everybody talks about Cat's shows and I've seen NONE",
+    "new stage, same empty corner where my TV should be. hint hint",
+    "I want TV Shows. not a lot. just all of them",
+    "can somebody bring me a TV? I swear I'll keep it this time",
+    "I'm ready for my shows. somebody hook me up with a TV",
+    "everybody's seen Cat's shows but me. TV. please. I'm begging",
+)
+
 _SNACK_WON = (
     "this is the one you won for me! {snack}, finally. thank you, {name}",
     "{name}! the {snack} you won for me! I've been waiting",
@@ -1575,6 +1586,7 @@ LINES: dict[tuple[Moment, Mood], tuple[str, ...]] = {
     **_either_mood(Moment.CRAVING_TIMED_OUT, _CRAVING_TIMED_OUT),
     **_either_mood(Moment.SNACK_WON, _SNACK_WON),
     **_either_mood(Moment.SNACK_CRAVING_BOUGHT, _SNACK_CRAVING_BOUGHT),
+    **_either_mood(Moment.TV_WISH, _TV_WISH),
 }
 """Every moment has happy and hangry lines. One without lonely lines of its own
 says its happy lines when he is lonely; see `lines_for`."""

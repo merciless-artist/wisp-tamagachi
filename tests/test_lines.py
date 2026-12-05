@@ -101,6 +101,7 @@ ONE_MOOD_MOMENTS = {
     Moment.CRAVING_TIMED_OUT,
     Moment.SNACK_WON,
     Moment.SNACK_CRAVING_BOUGHT,
+    Moment.TV_WISH,
 }
 CHORE_AND_COLD_MOMENTS = [
     Moment.MESS,

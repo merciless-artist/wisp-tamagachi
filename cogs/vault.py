@@ -34,10 +34,9 @@ from wisp.voice import MINI_COIN_EMOJI
 if TYPE_CHECKING:
     from app import WispBot
 
-_HEADER: Final = "leaderboard_title.png"
 _TITLE: Final = "Leaderboard"
 _CARD: Final = HeadedCard(
-    header=_HEADER,
+    header=None,
     title_attr="vault_title_message_id",
     card_attr="vault_message_id",
     label="Leaderboard card",
@@ -169,8 +168,7 @@ async def wisp_board(interaction: discord.Interaction["WispBot"]) -> None:
     The first run also gives them `STARTER_COINS` and tells them so. Every
     run makes sure they have their room. A room that cannot be made is
     reported and tried again next time; the board still shows. The board's
-    buttons end with the help pings button when `board_toggle` shows one. It
-    has no header picture: its title line already names it.
+    buttons end with the help pings button when `board_toggle` shows one.
     """
     bot = interaction.client
     guild_id = require_guild(interaction)

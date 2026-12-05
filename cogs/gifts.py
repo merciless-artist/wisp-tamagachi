@@ -273,8 +273,9 @@ async def give_gift(
 ) -> GiftGiven:
     """Spend the member's points on a gift and let Wisp decide on it.
 
-    Call this under the guild lock. He passes when he already kept all
-    GIFTS_KEPT_PER_DAY gifts today; otherwise `rng` decides. A kept gift
+    Call this under the guild lock. He always keeps the `WANTED_GIFT` he
+    asks for. Otherwise he passes when he already kept all
+    GIFTS_KEPT_PER_DAY gifts today, and `rng` decides the rest. A kept gift
     gives bond outside the daily cap, a bond moment's growth, and the
     collection bonus when it finishes its collection. Every attempt counts
     as an interaction, fills his Wellbeing and ends its stretch, since its
@@ -301,7 +302,7 @@ async def give_gift(
         name = player.name or member.display_name
         line = bot.lines.pick(Moment.NOT_ENOUGH_POINTS, mood(life), name=name)
         raise Refusal(too_poor_text(bot, line, GIFT_COST, player.balance))
-    outcome = decide(state, rng)
+    outcome = decide(state, gift, rng)
     kept = outcome is Outcome.KEPT
     completed = kept and state.completes(gift)
     bond = BOND_PER_KEPT_GIFT + (COLLECTION_BOND_BONUS if completed else 0)

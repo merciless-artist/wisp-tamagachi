@@ -52,7 +52,6 @@ INTRO = [
 PLACES = {"This life": 0, "All time": 1, "Rhyme Duel": 2, "Versions": 3}
 # The longest emoji markup Discord makes, for every emoji of the style.
 LONG_EMOJI_ID = "9" * 19
-HEADER = "leaderboard_title.png"
 
 
 def text_display(content: str) -> discord.TextDisplay:
@@ -625,9 +624,9 @@ async def test_unchanged_text_posts_nothing(
 
 
 def card_text(call: Any) -> str:
-    """The text of a card posted as one layout under its header picture."""
+    """The text of a card posted as one layout with no header picture."""
     assert call.args == ()
-    assert [file.filename for file in call.kwargs["files"]] == [HEADER]
+    assert call.kwargs["files"] == []
     return layout_text(call.kwargs["view"])
 
 
@@ -644,8 +643,8 @@ async def test_changed_text_posts_one_new_card_and_deletes_the_old_pair(
     board = card_text(card)
     assert board.startswith(INTRO[0])
     assert " ・v1 ・ going strong" in board
-    header, _ = card.kwargs["view"].children
-    assert isinstance(header, discord.ui.MediaGallery)
+    (text,) = card.kwargs["view"].children
+    assert isinstance(text, discord.ui.TextDisplay)
     assert card.kwargs["allowed_mentions"].to_dict() == (
         discord.AllowedMentions.none().to_dict()
     )

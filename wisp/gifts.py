@@ -13,6 +13,7 @@ from wisp.rules import (
     GIFT_LIKE_RISE,
     GIFTS_KEPT_PER_DAY,
     TV_SHOWS,
+    WANTED_GIFT,
     Gift,
     GiftCollection,
     Stage,
@@ -97,8 +98,13 @@ def like_chance(state: GiftState) -> float:
     return min(1.0, GIFT_LIKE_CHANCE + GIFT_LIKE_RISE * passed_today)
 
 
-def decide(state: GiftState, rng: random.Random) -> Outcome:
-    """Whether he keeps a gift: full once he kept enough today, else a roll."""
+def decide(state: GiftState, gift: Gift, rng: random.Random) -> Outcome:
+    """Whether he keeps `gift`: full once he kept enough today, else a roll.
+
+    The `WANTED_GIFT` he asks for at each stage is always kept, full or not.
+    """
+    if gift.key == WANTED_GIFT:
+        return Outcome.KEPT
     if state.is_full:
         return Outcome.FULL
     return Outcome.KEPT if rng.random() < like_chance(state) else Outcome.PASSED

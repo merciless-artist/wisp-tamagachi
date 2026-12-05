@@ -1088,8 +1088,9 @@ async def test_grew_old_is_announced_with_its_image(
 
     await post_events(bot, GUILD_ID, [Event(EventKind.GREW_OLD, Stage.OLD_FOGEY)])
 
-    (post,) = server.house.send.await_args_list
+    post, ask = server.house.send.await_args_list
     assert said(post.args[0], Moment.GREW_OLD)
+    assert asks_for_tv(ask.args[0])
     assert post.kwargs["file"].filename == "old_fogey.png"
     assert sends_without_pinging(post.kwargs)
 
@@ -1505,7 +1506,7 @@ async def test_a_stage_up_gives_its_keepsake_to_the_latest_interactor(
 
     await post_events(bot, GUILD_ID, [Event(EventKind.STAGE_UP, stage)])
 
-    grew, won = server.house.send.await_args_list
+    grew, won, _ask = server.house.send.await_args_list
     assert said(grew.args[0], Moment.STAGE_UP, stage=stage.value)
     assert keepsake_said(won.args[0], "Bea", title)
     assert "file" not in won.kwargs
@@ -1523,7 +1524,7 @@ async def test_growing_old_gives_the_time_piece(
 
     await post_events(bot, GUILD_ID, [Event(EventKind.GREW_OLD, Stage.OLD_FOGEY)])
 
-    _old, won = server.house.send.await_args_list
+    _old, won, _ask = server.house.send.await_args_list
     title = "Wisp v1's Time Piece"
     assert keepsake_said(won.args[0], f"<@{NAMELESS}>", title)
     assert won.kwargs["file"].filename == "time_piece.png"
@@ -1613,7 +1614,8 @@ async def test_growing_puts_nothing_on_without_a_kept_tv(
 
     await post_events(bot, GUILD_ID, [Event(EventKind.STAGE_UP, Stage.CHILD)])
 
-    assert server.house.send.await_count == 1
+    texts = [call.args[0] for call in server.house.send.await_args_list]
+    assert not any("Now on Wisp's TV" in text for text in texts)
 
 
 async def test_a_tv_kept_in_an_earlier_life_plays_nothing(
@@ -1625,7 +1627,8 @@ async def test_a_tv_kept_in_an_earlier_life_plays_nothing(
 
     await post_events(bot, GUILD_ID, [Event(EventKind.STAGE_UP, Stage.CHILD)])
 
-    assert server.house.send.await_count == 1
+    _grew, ask = server.house.send.await_args_list
+    assert asks_for_tv(ask.args[0])
 
 
 async def test_a_database_failure_on_the_tv_is_reported_and_events_go_on(
@@ -1654,6 +1657,87 @@ async def test_a_database_failure_on_the_tv_is_reported_and_events_go_on(
     assert [call.args[1] for call in report.await_args_list] == [
         "putting the next episode on Wisp's TV",
         "putting the next episode on Wisp's TV",
+        "asking for Wisp's TV",
+    ]
+
+
+TV_WISH = (
+    "♪ Wisp wants TV Shows. Give them to him with the Vault button on "
+    f"<#{INTERACTION_ID}> and he keeps them for sure."
+)
+
+
+def asks_for_tv(text: str) -> bool:
+    line, how = text.split("\n")
+    return said(line, Moment.TV_WISH) and how == TV_WISH
+
+
+async def test_a_new_stage_without_his_tv_ends_with_him_asking_for_it(
+    bot: app.WispBot, server: FakeServer, assets: Path
+) -> None:
+    add_image(assets, "gifts", "tech_tv_child")
+    life = await growing_life(bot)
+    life.stage = life.peak_stage = Stage.CHILD
+    await bot.lives.save(GUILD_ID, life)
+
+    await post_events(bot, GUILD_ID, [Event(EventKind.STAGE_UP, Stage.CHILD)])
+
+    _grew, ask = server.house.send.await_args_list
+    assert asks_for_tv(ask.args[0])
+    assert ask.kwargs["file"].filename == "tech_tv_child.png"
+    assert sends_without_pinging(ask.kwargs)
+
+
+async def test_growing_twice_at_once_asks_for_the_tv_once(
+    bot: app.WispBot, server: FakeServer, assets: Path
+) -> None:
+    await growing_life(bot)
+
+    await post_events(
+        bot,
+        GUILD_ID,
+        [
+            Event(EventKind.STAGE_UP, Stage.CHILD),
+            Event(EventKind.STAGE_UP, Stage.TEEN),
+        ],
+    )
+
+    *_grew, ask = server.house.send.await_args_list
+    assert server.house.send.await_count == 3
+    assert asks_for_tv(ask.args[0])
+
+
+async def test_he_stops_asking_once_he_kept_his_tv(
+    bot: app.WispBot, server: FakeServer, assets: Path
+) -> None:
+    life = await growing_life(bot)
+    await kept_tv(bot, life, Stage.BABY)
+
+    await post_events(bot, GUILD_ID, [Event(EventKind.STAGE_UP, Stage.CHILD)])
+
+    texts = [call.args[0] for call in server.house.send.await_args_list]
+    assert not any("Wisp wants TV Shows" in text for text in texts)
+
+
+async def test_a_database_failure_asks_for_no_tv_and_is_reported(
+    bot: app.WispBot,
+    server: FakeServer,
+    assets: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    await growing_life(bot)
+    monkeypatch.setattr(
+        bot.gifts, "kept", AsyncMock(side_effect=pymysql.err.OperationalError(2013))
+    )
+    report = AsyncMock()
+    monkeypatch.setattr(bot, "report_error", report)
+
+    await post_events(bot, GUILD_ID, [Event(EventKind.STAGE_UP, Stage.CHILD)])
+
+    assert server.house.send.await_count == 1
+    assert [call.args[1] for call in report.await_args_list] == [
+        "putting the next episode on Wisp's TV",
+        "asking for Wisp's TV",
     ]
 
 
@@ -1668,7 +1752,7 @@ async def test_a_milestone_with_nobody_there_gives_nothing(
         [Event(EventKind.HATCH_STARTED), Event(EventKind.STAGE_UP, Stage.CHILD)],
     )
 
-    assert server.house.send.await_count == 2
+    assert server.house.send.await_count == 3
     for user_id in (NAMED, MEMBER, NAMELESS):
         assert await embers(bot, user_id) == []
 
@@ -1687,7 +1771,7 @@ async def test_a_banned_member_gets_no_milestone_keepsake(
         [Event(EventKind.HATCH_STARTED), Event(EventKind.STAGE_UP, Stage.CHILD)],
     )
 
-    assert server.house.send.await_count == 2
+    assert server.house.send.await_count == 3
     assert await embers(bot, NAMED) == []
 
 
@@ -1701,7 +1785,7 @@ async def test_a_milestone_keepsake_is_given_once(
     await post_events(bot, GUILD_ID, grew)
     await post_events(bot, GUILD_ID, grew)
 
-    assert server.house.send.await_count == 3
+    assert server.house.send.await_count == 5
     assert await embers(bot, NAMED) == ["Wisp v1's Teen Spark"]
 
 
@@ -1742,9 +1826,10 @@ async def test_a_failed_keepsake_is_reported_and_later_events_still_post(
         ],
     )
 
-    child, report, old, second_report = [
+    child, report, old, second_report, ask = [
         call.args[0] for call in server.house.send.await_args_list
     ]
+    assert asks_for_tv(ask)
     assert said(child, Moment.STAGE_UP, stage="child")
     assert said(old, Moment.GREW_OLD)
     for line in (report, second_report):
@@ -1866,7 +1951,8 @@ async def test_a_general_chat_that_cannot_be_seen_is_reported_in_the_house(
 
     await post_events(bot, GUILD_ID, [Event(EventKind.STAGE_UP, Stage.TEEN)])
 
-    report = server.house.send.await_args_list[-1].args[0]
+    report, ask = [call.args[0] for call in server.house.send.await_args_list[-2:]]
+    assert asks_for_tv(ask)
     assert report.startswith(
         "Error in sharing Wisp's new stage in general chat: LookupError"
     )

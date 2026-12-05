@@ -1,5 +1,28 @@
 # Changelog
 
+## 2026-12-05 (Wisp asks for his TV each stage, no Leaderboard banner)
+
+- **Asked:** Myra said Wisp kept refusing the TV Shows gift and nobody had
+  seen any of the shows, with him almost a Rockstar. She asked that he
+  request a TV show once per stage cycle. She also asked to take the
+  banner off the Leaderboard card in its thread, like `/wisp board`.
+- **Why he refused it:** every gift was a 50/50 roll, and after any Tech
+  gift the whole Tech shelf closed for the UTC day, so the TV got about one
+  coin flip a day.
+- **The request:** each new stage (hatching, growing up, growing old) ends
+  with Wisp asking the House for TV Shows (`Moment.TV_WISH`, six lines),
+  plus a line saying to give them with the Vault button on the Interaction
+  post and he keeps them for sure, with his stage's TV picture. He asks once
+  even when he grew twice at once, and stops once he has kept the TV this
+  life. `_ask_for_tv` in `cogs/announce.py`.
+- **Sure keep:** the gift he asks for (`WANTED_GIFT = "tech_tv"` in
+  `wisp/rules.py`) is always kept: no roll, and the daily limit of kept
+  gifts does not count. `decide` now takes the gift. The Tech shelf still
+  closes for the day after any Tech gift.
+- **Banner:** the Leaderboard card in its thread has no header picture now
+  either (`HeadedCard.header` can be None). The card there swaps to the new
+  look the next time the leaderboard changes.
+
 ## 2026-12-04 (No banner on /wisp board)
 
 - **Asked:** Myra asked to remove the Leaderboard banner picture from the top

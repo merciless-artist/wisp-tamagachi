@@ -127,7 +127,8 @@ async def send_framed(
 class HeadedCard:
     """A pinned card in a Studio thread: one framed message under its header.
 
-    `header` is a picture name in the artwork folder; `title_attr` is the
+    `header` is a picture name in the artwork folder, or None for a card with
+    no picture; `title_attr` is the
     Settings field of the header message a card from before v3 had above it,
     and `card_attr` that of the card; `label` names the card in error
     reports; `post` is what the thread's first message says when it has no
@@ -135,7 +136,7 @@ class HeadedCard:
     the bottom is.
     """
 
-    header: str
+    header: str | None
     title_attr: str
     card_attr: str
     label: str

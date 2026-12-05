@@ -24,7 +24,7 @@ from cogs.speech import ai_reply, poke_view
 from cogs.studio import StudioError, studio_thread
 from db.keepsakes import Keepsake, KeepsakeKind
 from db.players import Player
-from wisp.gifts import tv_episode, tv_line
+from wisp.gifts import named, tv_episode, tv_line
 from wisp.life import (
     Event,
     EventKind,
@@ -42,6 +42,7 @@ from wisp.rules import (
     HEALTH_STRETCH,
     LAST_EMBER_GIFTS,
     LONELY_PICTURES,
+    WANTED_GIFT,
     WELLBEING_STRETCH,
     Stage,
 )
@@ -77,6 +78,7 @@ _GENERAL_NEWS: Final = (
 _PING_EVERYONE: Final = discord.AllowedMentions(everyone=True, users=False, roles=False)
 _GENERAL_CONTEXT: Final = "sharing Wisp's new stage in general chat"
 _TV_CONTEXT: Final = "putting the next episode on Wisp's TV"
+_TV_WISH_CONTEXT: Final = "asking for Wisp's TV"
 _GROWN: Final = frozenset({EventKind.STAGE_UP, EventKind.GREW_OLD})
 _STAGE_KEEPSAKES: Final = {
     Stage.CHILD: KeepsakeKind.FIRST_SPARK,
@@ -388,8 +390,9 @@ async def post_events(bot: "WispBot", guild_id: int, events: list[Event]) -> Non
     no egg is laid until they press the button. An ending is skipped when the
     current life is not over, which means it is stale. Hatching, each stage up
     and growing old give a keepsake to the member who was there, and put the
-    next episode on his TV when he kept one this life. A missing House
-    channel is reported once; the embers are still given.
+    next episode on his TV when he kept one this life. A new stage without
+    his TV ends with him asking for it, once even when he grew twice. A
+    missing House channel is reported once; the embers are still given.
     """
     if not events:
         return
@@ -415,6 +418,8 @@ async def post_events(bot: "WispBot", guild_id: int, events: list[Event]) -> Non
             await _next_episode(bot, guild_id, house, life, event.stage)
         if event.kind in _ENDINGS:
             await _ask_to_begin_again(bot, guild_id, house, discord.utils.utcnow())
+    if not is_over(life) and any(event.kind in _NEW_STAGE for event in events):
+        await _ask_for_tv(bot, guild_id, house, life)
     if drops and not is_over(life):
         settings = await bot.settings.get(guild_id)
         await house.say(
@@ -452,6 +457,33 @@ async def _next_episode(
     episode = tv_episode(tv.stage, stage, skipped_stages(life))
     if episode is not None:
         await house.say(tv_line(episode), gift_art(GIFT_BY_KEY[tv.gift], stage))
+
+
+async def _ask_for_tv(bot: "WispBot", guild_id: int, house: _House, life: Life) -> None:
+    """Ask the House for his `WANTED_GIFT` TV at his new stage, unless he has it.
+
+    His line comes with what to do and the TV he would get at this stage,
+    when its picture exists. A database failure is reported in Wisp's House
+    and asks for nothing.
+    """
+    if life.id is None:
+        return
+    try:
+        kept = await bot.gifts.kept(guild_id, life.id)
+    except (pymysql.err.Error, OSError) as error:
+        await bot.report_error(bot.get_guild(guild_id), _TV_WISH_CONTEXT, error)
+        return
+    if any(attempt.gift == WANTED_GIFT for attempt in kept):
+        return
+    tv = GIFT_BY_KEY[WANTED_GIFT]
+    settings = await bot.settings.get(guild_id)
+    where = channel_or("the Interaction post", settings.interaction_thread_id)
+    text = (
+        f"{bot.lines.pick(Moment.TV_WISH, mood(life))}\n"
+        f"♪ Wisp wants {named(tv)}. Give them to him with the Vault button on "
+        f"{where} and he keeps them for sure."
+    )
+    await house.say(text, gift_art(tv, life.stage))
 
 
 # ---

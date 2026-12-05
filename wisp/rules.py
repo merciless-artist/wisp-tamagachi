@@ -684,6 +684,9 @@ TV_SHOWS: tuple[TvShow, ...] = (
         ),
     ),
 )
+# The gift Wisp asks the House for at each new stage until he has it. He
+# always keeps it: no roll, and his daily limit of kept gifts does not count.
+WANTED_GIFT = "tech_tv"
 COLLECTION_BY_KEY: dict[str, GiftCollection] = {
     collection.key: collection for collection in GIFT_COLLECTIONS
 }

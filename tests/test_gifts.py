@@ -75,6 +75,7 @@ PING_GIVER = {"parse": [], "users": [USER_ID]}
 ASSETS = Path(__file__).resolve().parent.parent / "ASSETS"
 KEEP = 0.0
 PASS = 0.99
+BOOK = GIFT_BY_KEY["book_red"]
 GIVE = "Give Wisp a gift"
 PICK = "Pick a collection"
 LONG_EMOJI = "<a:" + "e" * 23 + ":" + "1" * 19 + ">"
@@ -576,8 +577,10 @@ def test_a_plural_gift_is_named_with_no_article(key: str, expected: str) -> None
 def test_the_roll_keeps_under_the_like_chance() -> None:
     state = GiftState(frozenset(), frozenset(), kept_today=0, stage=Stage.BABY)
 
-    assert decide(state, FixedRandom(rules.GIFT_LIKE_CHANCE - 0.01)) is Outcome.KEPT
-    assert decide(state, FixedRandom(rules.GIFT_LIKE_CHANCE)) is Outcome.PASSED
+    assert (
+        decide(state, BOOK, FixedRandom(rules.GIFT_LIKE_CHANCE - 0.01)) is Outcome.KEPT
+    )
+    assert decide(state, BOOK, FixedRandom(rules.GIFT_LIKE_CHANCE)) is Outcome.PASSED
 
 
 @pytest.mark.parametrize(
@@ -592,7 +595,7 @@ def test_each_gift_he_passes_on_makes_him_more_open(
     )
 
     assert like_chance(state) == pytest.approx(chance)
-    assert decide(state, FixedRandom(chance - 0.01)) is Outcome.KEPT
+    assert decide(state, BOOK, FixedRandom(chance - 0.01)) is Outcome.KEPT
 
 
 def test_after_two_passed_gifts_the_next_is_always_kept() -> None:
@@ -600,7 +603,7 @@ def test_after_two_passed_gifts_the_next_is_always_kept() -> None:
         frozenset(), frozenset({"aliens", "books"}), kept_today=0, stage=Stage.BABY
     )
 
-    assert decide(state, FixedRandom(PASS)) is Outcome.KEPT
+    assert decide(state, BOOK, FixedRandom(PASS)) is Outcome.KEPT
     assert like_chance(
         GiftState(frozenset(), frozenset({"aliens", "books", "tech"}), 0, Stage.BABY)
     ) == pytest.approx(1.0)
@@ -620,7 +623,7 @@ def test_after_one_kept_gift_he_still_rolls_for_another() -> None:
     rng = FixedRandom(KEEP)
     state = GiftState(frozenset(), frozenset({"aliens"}), 1, Stage.BABY)
 
-    assert decide(state, rng) is Outcome.KEPT
+    assert decide(state, BOOK, rng) is Outcome.KEPT
     assert rng.rolls == 1
 
 
@@ -629,10 +632,18 @@ def test_after_his_kept_gifts_for_the_day_he_is_full_without_rolling() -> None:
     kept_today = rules.GIFTS_KEPT_PER_DAY
 
     outcome = decide(
-        GiftState(frozenset(), frozenset(), kept_today, stage=Stage.BABY), rng
+        GiftState(frozenset(), frozenset(), kept_today, stage=Stage.BABY), BOOK, rng
     )
 
     assert outcome is Outcome.FULL
+    assert rng.rolls == 0
+
+
+def test_the_wanted_gift_is_kept_without_a_roll_even_when_full() -> None:
+    rng = FixedRandom(PASS)
+    full = GiftState(frozenset(), frozenset(), rules.GIFTS_KEPT_PER_DAY, Stage.BABY)
+
+    assert decide(full, GIFT_BY_KEY[rules.WANTED_GIFT], rng) is Outcome.KEPT
     assert rng.rolls == 0
 
 
@@ -1511,22 +1522,27 @@ async def test_a_kept_tv_shows_his_stages_tv_and_its_shows_first_episode(
     assert kept.stage is stage
 
 
-async def test_a_tv_he_passes_on_shows_no_tv_and_no_episode(
+async def test_the_tv_he_asks_for_is_kept_on_a_bad_roll_and_a_full_day(
     bot: app.WispBot, cog: Gifts, server: FakeServer
 ) -> None:
-    await lay(bot, stage=Stage.ROCKSTAR)
-    cog.rng = FixedRandom(PASS)
+    life = await lay(bot, stage=Stage.ROCKSTAR)
+    assert life.id is not None
+    now = discord.utils.utcnow()
+    for key in ("book_red", "alien_blue")[: rules.GIFTS_KEPT_PER_DAY]:
+        await bot.gifts.record(GUILD_ID, life.id, OTHER_USER_ID, key, True, now)
+    rng = FixedRandom(PASS)
+    cog.rng = rng
     say(bot)
 
     await give(bot, "tech_tv")
 
-    text, kwargs = house_post(server)
+    text, _ = house_post(server)
     assert text == (
-        f"{posted(USER_ID, 'TV Shows')}\n[gift_passed]\n"
-        "♪ It's back in the ViiBR Vault."
+        f"{posted(USER_ID, 'TV Shows', rules.BOND_PER_KEPT_GIFT)}\n[gift_kept]\n"
+        "♪ Now on Wisp's TV: Zephyrine Show, episode 1\n"
+        "https://www.youtube.com/watch?v=51X9Rdz2PWk"
     )
-    assert "youtube" not in text
-    assert "file" not in kwargs
+    assert rng.rolls == 0
 
 
 async def test_the_vault_and_lunchbox_show_the_tv_for_his_stage(
