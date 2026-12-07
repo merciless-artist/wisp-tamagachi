@@ -979,19 +979,29 @@ async def test_a_failed_post_pin_is_posted_in_its_thread_and_setup_carries_on(
     assert sent_text(ctx).startswith("♪ Wisp is set up.")
 
 
-async def test_setup_shows_the_studio_as_a_gallery_once(
+async def test_setup_shows_the_studio_as_a_list_once(
     bot: app.WispBot, server: FakeServer
 ) -> None:
     await run_setup(bot, server)
     await run_setup(bot, server)
 
-    assert server.forum.default_layout == discord.ForumLayoutType.gallery_view
+    assert server.forum.default_layout == discord.ForumLayoutType.list_view
     server.forum.edit.assert_awaited_once_with(
-        default_layout=discord.ForumLayoutType.gallery_view
+        default_layout=discord.ForumLayoutType.list_view
     )
 
 
-async def test_a_failed_gallery_switch_is_posted_in_the_house_and_setup_carries_on(
+async def test_setup_turns_a_gallery_studio_into_a_list(
+    bot: app.WispBot, server: FakeServer
+) -> None:
+    server.forum.default_layout = discord.ForumLayoutType.gallery_view
+
+    await run_setup(bot, server)
+
+    assert server.forum.default_layout == discord.ForumLayoutType.list_view
+
+
+async def test_a_failed_list_switch_is_posted_in_the_house_and_setup_carries_on(
     bot: app.WispBot, server: FakeServer
 ) -> None:
     server.forum.edit.side_effect = discord.Forbidden(
@@ -1002,7 +1012,7 @@ async def test_a_failed_gallery_switch_is_posted_in_the_house_and_setup_carries_
 
     (post,) = house_posts(server)
     assert post.args[0].startswith(
-        "Error in setting Wisp's Studio to gallery view: Forbidden"
+        "Error in setting Wisp's Studio to list view: Forbidden"
     )
     assert server.created_names == list(THREAD_NAMES)
     assert sent_text(ctx).startswith("♪ Wisp is set up.")

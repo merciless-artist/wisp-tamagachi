@@ -396,16 +396,14 @@ def _banner_file(path: Path) -> discord.File:
     return discord.File(path, filename=_upload_name(path))
 
 
-async def _show_as_gallery(bot: "WispBot", forum: discord.ForumChannel) -> None:
-    """Make gallery the Studio forum's default layout; a failure goes to the House."""
-    if forum.default_layout == discord.ForumLayoutType.gallery_view:
+async def _show_as_list(bot: "WispBot", forum: discord.ForumChannel) -> None:
+    """Make list the Studio forum's default layout; a failure goes to the House."""
+    if forum.default_layout == discord.ForumLayoutType.list_view:
         return
     try:
-        await forum.edit(default_layout=discord.ForumLayoutType.gallery_view)
+        await forum.edit(default_layout=discord.ForumLayoutType.list_view)
     except discord.HTTPException as error:
-        await bot.report_error(
-            forum.guild, "setting Wisp's Studio to gallery view", error
-        )
+        await bot.report_error(forum.guild, "setting Wisp's Studio to list view", error)
 
 
 async def _create_thread(
@@ -527,7 +525,7 @@ async def _build_faq(
 async def ensure_studio(bot: "WispBot", guild_id: int) -> Settings:
     """Create any Studio thread that is missing and return the guild's settings.
 
-    The forum is set to show as a gallery when it does not already. Threads
+    The forum is set to show as a list when it does not already. Threads
     that already exist are left alone apart from reopening an archived
     one, renaming one whose name has changed, making the banner a first
     post's only picture, locking or unlocking it as its spec says and
@@ -550,7 +548,7 @@ async def ensure_studio(bot: "WispBot", guild_id: int) -> Settings:
     async with _studio_locks.setdefault(guild_id, asyncio.Lock()):
         settings = await bot.settings.get(guild_id)
         forum = _studio_forum(bot, guild_id, settings)
-        await _show_as_gallery(bot, forum)
+        await _show_as_list(bot, forum)
         recreated: list[str] = []
         threads: dict[str, discord.Thread] = {}
         created: set[str] = set()

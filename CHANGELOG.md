@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-07 (The Studio shows as a list)
+
+- **Asked:** Myra asked that the Studio forum default to list view, not
+  gallery (gallery was her call on 2026-10-31).
+- Setup now makes list view the Studio forum's default layout
+  (`_show_as_list` in `cogs/studio.py`, was `_show_as_gallery`), once, and
+  turns a gallery Studio into a list. A failure, such as a missing Manage
+  Channels permission, is still posted in Wisp's House. The live forum was
+  switched by hand the same day so it doesn't wait for the next setup.
+
 ## 2026-12-05 (Wisp asks for his TV each stage, no Leaderboard banner)
 
 - **Asked:** Myra said Wisp kept refusing the TV Shows gift and nobody had
