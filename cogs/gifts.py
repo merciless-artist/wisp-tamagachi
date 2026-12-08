@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING, Final
 import discord
 from discord.ext import commands
 
-from cogs.announce import episode_line, pin_episode, post_in_house
+from cogs.announce import post_in_house
 from cogs.assets import gift_art
 from cogs.players import (
     Refusal,
@@ -23,15 +23,17 @@ from cogs.players import (
 )
 from cogs.studio import help_ping_role
 from db.activity import InteractionKind
+from db.gifts import tv_stages
 from db.players import Player
 from wisp.chores import is_napping
 from wisp.gifts import (
+    Episode,
     GiftState,
     Outcome,
     collection_of,
     decide,
     named,
-    tv_episode,
+    tv_line,
     with_article,
 )
 from wisp.life import Life, Meter, Phase, add_growth, change_meter, mood
@@ -43,6 +45,7 @@ from wisp.rules import (
     GIFT_COLLECTIONS,
     GIFT_COST,
     GROWTH_PER_BOND_MOMENT,
+    WANTED_GIFT,
     WELLBEING_PER_GIFT,
     Gift,
     GiftCollection,
@@ -60,6 +63,7 @@ _KEPT_TODAY: Final = (
     "Anything you give him goes back to the Vault."
 )
 _HATCH_FIRST: Final = "He takes gifts once he has hatched"
+_PIN_TV_CONTEXT: Final = "pinning the episode on Wisp's TV"
 _MOMENTS: Final = {
     Outcome.KEPT: Moment.GIFT_KEPT,
     Outcome.PASSED: Moment.GIFT_PASSED,
@@ -117,6 +121,7 @@ async def _state(
         ),
         sum(attempt.kept for attempt in today),
         life.stage,
+        tv_stages(kept),
     )
 
 
@@ -252,7 +257,10 @@ def closed_reason(
 
 @dataclass(frozen=True)
 class GiftGiven:
-    """A gift Wisp was given: what he did with it, his life, the giver and bond."""
+    """A gift Wisp was given: what he did with it, his life, the giver and bond.
+
+    `episode` is the one a kept TV Shows plays, else None.
+    """
 
     gift: Gift
     outcome: Outcome
@@ -261,6 +269,17 @@ class GiftGiven:
     player: Player
     bond: int
     wellbeing_before: float
+    episode: Episode | None = None
+
+
+def _sold_out(gift: Gift) -> str:
+    """Why `gift` is not in the Vault now."""
+    if gift.key == WANTED_GIFT:
+        return (
+            "♪ Wisp already watched this stage's episode. "
+            "The next one is for when he grows."
+        )
+    return f"♪ Wisp already has the {gift.title}."
 
 
 async def give_gift(
@@ -295,7 +314,7 @@ async def give_gift(
     state = await _state(bot, guild_id, life, life_id, now)
     collection = collection_of(gift)
     if not state.in_stock(gift):
-        raise Refusal(f"♪ Wisp already has the {gift.title}.")
+        raise Refusal(_sold_out(gift))
     if not state.is_open(collection):
         raise Refusal(_given_from_today(collection))
     if not await bot.players.spend(guild_id, member.id, GIFT_COST):
@@ -305,6 +324,7 @@ async def give_gift(
     outcome = decide(state, gift, rng)
     kept = outcome is Outcome.KEPT
     completed = kept and state.completes(gift)
+    episode = state.due_episode if kept and gift.key == WANTED_GIFT else None
     bond = BOND_PER_KEPT_GIFT + (COLLECTION_BOND_BONUS if completed else 0)
     await bot.gifts.record(
         guild_id, life_id, member.id, gift.key, kept, now, stage=life.stage
@@ -326,7 +346,7 @@ async def give_gift(
     await bot.lives.save(guild_id, life)
     await bot.beta.mark_active(guild_id, member.id, now)
     return GiftGiven(
-        gift, outcome, completed, life, player, bond if kept else 0, before
+        gift, outcome, completed, life, player, bond if kept else 0, before, episode
     )
 
 
@@ -358,21 +378,26 @@ async def announce_gift(
     The post tags and pings the giver, so they see how Wisp took it, and says
     what the gift did for the whole House to see. A gift
     he keeps while he naps gets a sleepy line; one he passes on keeps its own
-    line, so the post never says he hugged a gift that went back. A kept TV
-    shows his stage's TV and links the first episode of his stage's show,
-    tagging the helper role, and the post is pinned.
+    line, so the post never says he hugged a gift that went back. Kept TV
+    Shows show his stage's TV and play the episode they bought, with his
+    fan's reaction: the post tags the helper role and is pinned.
     """
     feeling = mood(given.life)
     title = given.gift.title
     giver = given.player.user_id
     kept = given.outcome is Outcome.KEPT
     asleep = kept and is_napping(given.life)
-    moment = Moment.GIFT_ASLEEP if asleep else _MOMENTS[given.outcome]
+    episode = given.episode
     wellbeing = meter_receipt("Wellbeing", given.wellbeing_before, given.life.wellbeing)
     bond = f" ・ bond +{given.bond}" if kept else ""
+    if episode is not None and not asleep:
+        reaction = bot.lines.pick(Moment.EPISODE_KEPT, feeling, name=name)
+    else:
+        moment = Moment.GIFT_ASLEEP if asleep else _MOMENTS[given.outcome]
+        reaction = bot.lines.pick(moment, feeling, name=name, gift=title)
     lines = [
         f"♪ <@{giver}> gave Wisp {named(given.gift)} ・ {wellbeing}{bond}",
-        bot.lines.pick(moment, feeling, name=name, gift=title),
+        reaction,
     ]
     if given.completed:
         collection = collection_of(given.gift).name
@@ -382,11 +407,10 @@ async def announce_gift(
             )
         )
     stage = given.life.stage
-    episode = tv_episode(stage, stage) if kept and given.gift.grows else None
     role_id = None
     if episode is not None:
         role_id = await help_ping_role(bot, guild_id, given.life)
-        lines.append(episode_line(episode, role_id))
+        lines.append(_episode_line(episode, role_id))
     if not kept:
         lines.append(_BACK_IN_VAULT)
     posted = await post_in_house(
@@ -398,7 +422,44 @@ async def announce_gift(
         ping_role=role_id,
     )
     if posted is not None and episode is not None:
-        await pin_episode(bot, guild_id, given.life, posted, episode)
+        await _pin_episode(bot, guild_id, given.life, posted, episode)
+
+
+def _episode_line(episode: Episode, role_id: int | None) -> str:
+    """The TV line, tagging the helper role first when there is one.
+
+    The Caretakers are tagged so they can watch it before the TV quiz.
+    """
+    line = tv_line(episode)
+    return line if role_id is None else f"<@&{role_id}> {line}"
+
+
+async def _pin_episode(
+    bot: "WispBot",
+    guild_id: int,
+    life: Life,
+    posted: discord.Message,
+    episode: Episode,
+) -> None:
+    """Pin the TV post, so members can find the episode to watch it later.
+
+    Each episode keeps one pin: Wisp's older pinned post of the same episode,
+    from an earlier life, is unpinned. A staff test life pins nothing, so it
+    never takes a real episode's pin. A failure is reported, never raised.
+    """
+    if life.is_test:
+        return
+    try:
+        async for old in posted.channel.pins(limit=None):
+            if (
+                old.id != posted.id
+                and old.author.id == posted.author.id
+                and episode.link in old.content
+            ):
+                await old.unpin()
+        await posted.pin()
+    except discord.HTTPException as error:
+        await bot.report_error(bot.get_guild(guild_id), _PIN_TV_CONTEXT, error)
 
 
 async def setup(bot: "WispBot") -> None:

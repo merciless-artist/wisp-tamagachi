@@ -94,6 +94,8 @@ class Moment(StrEnum):
     SNACK_WON = auto()
     SNACK_CRAVING_BOUGHT = auto()
     TV_WISH = auto()
+    EPISODE_WISH = auto()
+    EPISODE_KEPT = auto()
 
 
 _NAME = frozenset({"name"})
@@ -152,6 +154,8 @@ FIELDS: dict[Moment, frozenset[str]] = {
     Moment.GIFT_FULL: _GIFT,
     Moment.COLLECTION_DONE: frozenset({"name", "collection"}),
     Moment.TV_WISH: _NONE,
+    Moment.EPISODE_WISH: _NONE,
+    Moment.EPISODE_KEPT: _NAME,
     Moment.KEEPSAKE_WON: _NAME,
     Moment.MESS: _NONE,
     Moment.MESS_LEFT: _NONE,
@@ -1219,6 +1223,25 @@ _TV_WISH = (
     "everybody's seen Cat's shows but me. TV. please. I'm begging",
 )
 
+_EPISODE_WISH = (
+    "new stage, new episode. right? RIGHT? somebody get me TV Shows",
+    "I can't stop thinking about the last episode. I need the next one. I NEED it",
+    "I rewatched the last episode so many times the TV is tired. new one please",
+    "everyone's gonna talk about the next episode and I'll be the only one who "
+    "hasn't seen it. help",
+    "I'm not obsessed. I just need the next episode or I'll die. normal stuff",
+    "TV Shows. the Vault. me. next episode. I'm begging, I'm on my knees",
+)
+
+_EPISODE_KEPT = (
+    "NEW EPISODE. {name}, you absolute legend. nobody talk to me for a while",
+    "{name} got me the next episode!! I've been waiting my WHOLE stage",
+    "shh shh shh. it's starting. thank you {name}, now hush",
+    "I'm not crying, it's the theme song. thank you, {name}",
+    "{name}, if anyone spoils this before I finish it, I'm biting them",
+    "finally!! I had theories, {name}. so many theories",
+)
+
 _SNACK_WON = (
     "this is the one you won for me! {snack}, finally. thank you, {name}",
     "{name}! the {snack} you won for me! I've been waiting",
@@ -1587,6 +1610,8 @@ LINES: dict[tuple[Moment, Mood], tuple[str, ...]] = {
     **_either_mood(Moment.SNACK_WON, _SNACK_WON),
     **_either_mood(Moment.SNACK_CRAVING_BOUGHT, _SNACK_CRAVING_BOUGHT),
     **_either_mood(Moment.TV_WISH, _TV_WISH),
+    **_either_mood(Moment.EPISODE_WISH, _EPISODE_WISH),
+    **_either_mood(Moment.EPISODE_KEPT, _EPISODE_KEPT),
 }
 """Every moment has happy and hangry lines. One without lonely lines of its own
 says its happy lines when he is lonely; see `lines_for`."""

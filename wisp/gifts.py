@@ -4,6 +4,7 @@ Pure game logic. Nothing here touches the database, Discord or the clock.
 """
 
 import random
+from collections.abc import Sequence
 from dataclasses import dataclass
 from enum import StrEnum, auto
 
@@ -23,7 +24,6 @@ from wisp.rules import (
 _VOWELS = frozenset("AEIOUaeiou")
 # Letters whose names start with a vowel sound: "an L Block", "an S Block".
 _VOWEL_LETTERS = frozenset("AEFHILMNORSX")
-_STAGE_ORDER = tuple(Stage)
 
 
 class Outcome(StrEnum):
@@ -41,13 +41,15 @@ class GiftState:
     `kept` holds the keys of the gifts he kept this life, `given_today` the keys
     of the collections someone gave from today, `kept_today` how many gifts
     he kept today, and `stage` the stage he is at, which a growing gift's
-    look follows.
+    look follows. `tv_stages` are the stages he was at each time he kept his
+    `WANTED_GIFT` TV Shows this life, one per episode he watched.
     """
 
     kept: frozenset[str]
     given_today: frozenset[str]
     kept_today: int
     stage: Stage
+    tv_stages: tuple[Stage, ...] = ()
 
     @property
     def is_full(self) -> bool:
@@ -59,8 +61,19 @@ class GiftState:
         return gift.emoji_name(self.stage)
 
     def in_stock(self, gift: Gift) -> bool:
-        """Whether the Vault still has this gift: he has not kept it this life."""
+        """Whether the Vault still has this gift: he has not kept it this life.
+
+        TV Shows come back for every episode: they are in stock while one is
+        due at his stage (`due_episode`).
+        """
+        if gift.key == WANTED_GIFT:
+            return self.due_episode is not None
         return gift.key not in self.kept
+
+    @property
+    def due_episode(self) -> "Episode | None":
+        """The episode TV Shows would play now; see `due_episode`."""
+        return due_episode(self.stage, self.tv_stages)
 
     def is_open(self, collection: GiftCollection) -> bool:
         """Whether nobody has given from this collection today."""
@@ -75,7 +88,12 @@ class GiftState:
         return [gift for gift in collection.gifts if self.can_give(gift)]
 
     def completes(self, gift: Gift) -> bool:
-        """Whether keeping this gift would finish its collection."""
+        """Whether keeping this gift would finish its collection.
+
+        Only a gift he has not kept yet can: a second TV Shows finishes nothing.
+        """
+        if gift.key in self.kept:
+            return False
         collection = collection_of(gift)
         return all(
             other.key == gift.key or other.key in self.kept
@@ -138,26 +156,27 @@ class Episode:
     link: str
 
 
-def tv_episode(
-    kept_at: Stage, stage: Stage, skipped: frozenset[Stage] = frozenset()
-) -> Episode | None:
-    """The episode on his TV at `stage`, for a TV he kept at `kept_at`.
+def show_at(stage: Stage) -> TvShow | None:
+    """The show his TV plays at `stage`, or None as an egg."""
+    return next((show for show in TV_SHOWS if stage in show.stages), None)
 
-    The show is the one for `stage`. It starts at episode 1 on the stage he
-    kept the TV, or on the show's first stage when he kept it during the
-    other show, and moves on one episode for each of its stages he lived in,
-    so a `skipped` stage skips no episode. None at a stage no show has, a
-    skipped one, or one before he had the TV.
+
+def due_episode(stage: Stage, tv_stages: Sequence[Stage]) -> Episode | None:
+    """The episode TV Shows bought now would play, or None when none is due.
+
+    He watches one episode a stage, each bought with TV Shows: `tv_stages`
+    are the stages he bought them at. The show is his stage's, and the
+    episode is the next one of it he has not seen, so a stage nobody bought
+    one at skips no episode. None as an egg, once this stage's episode was
+    bought, or after the show's last episode.
     """
-    if _STAGE_ORDER.index(stage) < _STAGE_ORDER.index(kept_at):
+    show = show_at(stage)
+    if show is None or stage in tv_stages:
         return None
-    show = next((show for show in TV_SHOWS if stage in show.stages), None)
-    if show is None or stage in skipped:
+    seen = sum(each in show.stages for each in tv_stages)
+    if seen >= len(show.episodes):
         return None
-    lived = [each for each in show.stages if each not in skipped]
-    start = lived.index(kept_at) if kept_at in lived else 0
-    number = lived.index(stage) - start
-    return Episode(show, number + 1, show.episodes[number])
+    return Episode(show, seen + 1, show.episodes[seen])
 
 
 def tv_line(episode: Episode) -> str:

@@ -4,12 +4,13 @@ Stock, the day's buys, the day's kept gift and finished collections are all
 worked out from these attempts.
 """
 
+from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import datetime
 
 from db.activity import utc_day
 from db.database import Database, Row, from_db_time, to_db_time
-from wisp.rules import Stage
+from wisp.rules import WANTED_GIFT, Stage
 
 _SELECT = "SELECT gift, user_id, kept, at, stage FROM"
 
@@ -27,6 +28,18 @@ class GiftAttempt:
     kept: bool
     at: datetime
     stage: Stage | None = None
+
+
+def tv_stages(kept: Iterable[GiftAttempt]) -> tuple[Stage, ...]:
+    """The stages he was at for each kept `WANTED_GIFT` TV Shows, oldest first.
+
+    Each one bought him one episode. `kept` are a life's kept gifts.
+    """
+    return tuple(
+        attempt.stage
+        for attempt in kept
+        if attempt.gift == WANTED_GIFT and attempt.stage is not None
+    )
 
 
 def _from_row(row: Row) -> GiftAttempt:

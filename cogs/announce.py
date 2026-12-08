@@ -21,10 +21,11 @@ from cogs.assets import (
 )
 from cogs.pictures import Picture, art_kwargs, life_image, sick_image
 from cogs.speech import ai_reply, poke_view
-from cogs.studio import StudioError, help_ping_role, studio_thread
+from cogs.studio import StudioError, studio_thread
+from db.gifts import tv_stages
 from db.keepsakes import Keepsake, KeepsakeKind
 from db.players import Player
-from wisp.gifts import Episode, named, tv_episode, tv_line
+from wisp.gifts import due_episode, named
 from wisp.life import (
     Event,
     EventKind,
@@ -34,7 +35,6 @@ from wisp.life import (
     egg_after,
     is_over,
     mood,
-    skipped_stages,
 )
 from wisp.lines import FIELDS, Moment
 from wisp.rules import (
@@ -77,10 +77,7 @@ _GENERAL_NEWS: Final = (
 )
 _PING_EVERYONE: Final = discord.AllowedMentions(everyone=True, users=False, roles=False)
 _GENERAL_CONTEXT: Final = "sharing Wisp's new stage in general chat"
-_TV_CONTEXT: Final = "putting the next episode on Wisp's TV"
-_PIN_TV_CONTEXT: Final = "pinning the episode on Wisp's TV"
 _TV_WISH_CONTEXT: Final = "asking for Wisp's TV"
-_GROWN: Final = frozenset({EventKind.STAGE_UP, EventKind.GREW_OLD})
 _STAGE_KEEPSAKES: Final = {
     Stage.CHILD: KeepsakeKind.FIRST_SPARK,
     Stage.TEEN: KeepsakeKind.TEEN_SPARK,
@@ -390,10 +387,10 @@ async def post_events(bot: "WispBot", guild_id: int, events: list[Event]) -> Non
     farewell gives any Last Embers and then asks staff whether to begin again;
     no egg is laid until they press the button. An ending is skipped when the
     current life is not over, which means it is stale. Hatching, each stage up
-    and growing old give a keepsake to the member who was there, and put the
-    next episode on his TV when he kept one this life. A new stage without
-    his TV ends with him asking for it, once even when he grew twice. A
-    missing House channel is reported once; the embers are still given.
+    and growing old give a keepsake to the member who was there. A new stage
+    with an episode due ends with him asking for TV Shows, once even when he
+    grew twice. A missing House channel is reported once; the embers are
+    still given.
     """
     if not events:
         return
@@ -415,8 +412,6 @@ async def post_events(bot: "WispBot", guild_id: int, events: list[Event]) -> Non
             await _tell_general(bot, guild_id, event)
         if (kind := _milestone(event)) is not None:
             await _give_milestone(bot, guild_id, house, life, kind)
-        if event.kind in _GROWN and event.stage is not None:
-            await _next_episode(bot, guild_id, house, life, event.stage)
         if event.kind in _ENDINGS:
             await _ask_to_begin_again(bot, guild_id, house, discord.utils.utcnow())
     if not is_over(life) and any(event.kind in _NEW_STAGE for event in events):
@@ -435,82 +430,13 @@ async def post_events(bot: "WispBot", guild_id: int, events: list[Event]) -> Non
 # ---
 
 
-async def _next_episode(
-    bot: "WispBot", guild_id: int, house: _House, life: Life, stage: Stage
-) -> None:
-    """Post the episode on his TV at the `stage` he just grew into.
-
-    Only a TV kept this life plays, with the stage it was kept at known, and
-    a stage he skipped skips no episode; its picture for `stage` comes with
-    it when the art exists. The post tags the helper role and is pinned. A
-    database failure is
-    reported in Wisp's House and never stops the events after it.
-    """
-    if life.id is None:
-        return
-    try:
-        kept = await bot.gifts.kept(guild_id, life.id)
-    except (pymysql.err.Error, OSError) as error:
-        await bot.report_error(bot.get_guild(guild_id), _TV_CONTEXT, error)
-        return
-    tv = next((attempt for attempt in kept if GIFT_BY_KEY[attempt.gift].grows), None)
-    if tv is None or tv.stage is None:
-        return
-    episode = tv_episode(tv.stage, stage, skipped_stages(life))
-    if episode is None:
-        return
-    role_id = await help_ping_role(bot, guild_id, life)
-    posted = await house.say(
-        episode_line(episode, role_id),
-        gift_art(GIFT_BY_KEY[tv.gift], stage),
-        ping_role=role_id,
-    )
-    if posted is not None:
-        await pin_episode(bot, guild_id, life, posted, episode)
-
-
-def episode_line(episode: Episode, role_id: int | None) -> str:
-    """The TV line, tagging the helper role first when there is one.
-
-    The Caretakers are tagged so they can watch it before the TV quiz.
-    """
-    line = tv_line(episode)
-    return line if role_id is None else f"<@&{role_id}> {line}"
-
-
-async def pin_episode(
-    bot: "WispBot",
-    guild_id: int,
-    life: Life,
-    posted: discord.Message,
-    episode: Episode,
-) -> None:
-    """Pin the TV post, so members can find the episode to watch it later.
-
-    Each episode keeps one pin: Wisp's older pinned post of the same episode,
-    from an earlier life, is unpinned. A staff test life pins nothing, so it
-    never takes a real episode's pin. A failure is reported, never raised.
-    """
-    if life.is_test:
-        return
-    try:
-        async for old in posted.channel.pins(limit=None):
-            if (
-                old.id != posted.id
-                and old.author.id == posted.author.id
-                and episode.link in old.content
-            ):
-                await old.unpin()
-        await posted.pin()
-    except discord.HTTPException as error:
-        await bot.report_error(bot.get_guild(guild_id), _PIN_TV_CONTEXT, error)
-
-
 async def _ask_for_tv(bot: "WispBot", guild_id: int, house: _House, life: Life) -> None:
-    """Ask the House for his `WANTED_GIFT` TV at his new stage, unless he has it.
+    """Ask the House for TV Shows at his new stage while an episode is due.
 
-    His line comes with what to do and the TV he would get at this stage,
-    when its picture exists. A database failure is reported in Wisp's House
+    Before his first this life he asks for the TV; after it, he begs for his
+    show's next episode like a fan. His line comes with what to do and the TV
+    he would get at this stage, when its picture exists. Nothing is asked
+    when no episode is due. A database failure is reported in Wisp's House
     and asks for nothing.
     """
     if life.id is None:
@@ -520,16 +446,26 @@ async def _ask_for_tv(bot: "WispBot", guild_id: int, house: _House, life: Life) 
     except (pymysql.err.Error, OSError) as error:
         await bot.report_error(bot.get_guild(guild_id), _TV_WISH_CONTEXT, error)
         return
-    if any(attempt.gift == WANTED_GIFT for attempt in kept):
+    watched = tv_stages(kept)
+    episode = due_episode(life.stage, watched)
+    if episode is None:
         return
     tv = GIFT_BY_KEY[WANTED_GIFT]
     settings = await bot.settings.get(guild_id)
     where = channel_or("the Interaction post", settings.interaction_thread_id)
-    text = (
-        f"{bot.lines.pick(Moment.TV_WISH, mood(life))}\n"
-        f"♪ Wisp wants {named(tv)}. Give them to him with the Vault button on "
-        f"{where} and he keeps them for sure."
-    )
+    if watched:
+        wish = bot.lines.pick(Moment.EPISODE_WISH, mood(life))
+        how = (
+            f"♪ Wisp wants episode {episode.number} of {episode.show.name}. "
+            f"Give him {named(tv)} with the Vault button on {where} to play it."
+        )
+    else:
+        wish = bot.lines.pick(Moment.TV_WISH, mood(life))
+        how = (
+            f"♪ Wisp wants {named(tv)}. Give them to him with the Vault button "
+            f"on {where} and he keeps them for sure."
+        )
+    text = f"{wish}\n{how}"
     await house.say(text, gift_art(tv, life.stage))
 
 

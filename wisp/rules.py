@@ -662,8 +662,8 @@ class TvShow:
     episodes: tuple[str, ...]
 
 
-# His TV plays a show's first episode when he keeps it, then the next one each
-# time he grows; a stage of the other show starts that show at episode 1.
+# He watches one episode a stage, each bought with TV Shows (`WANTED_GIFT`):
+# the next one of his stage's show (`wisp.gifts.due_episode`).
 TV_SHOWS: tuple[TvShow, ...] = (
     TvShow(
         "Llama Brain",
@@ -684,8 +684,8 @@ TV_SHOWS: tuple[TvShow, ...] = (
         ),
     ),
 )
-# The gift Wisp asks the House for at each new stage until he has it. He
-# always keeps it: no roll, and his daily limit of kept gifts does not count.
+# The gift Wisp asks the House for at each new stage, once for each episode.
+# He always keeps it: no roll, and his daily limit of kept gifts does not count.
 WANTED_GIFT = "tech_tv"
 COLLECTION_BY_KEY: dict[str, GiftCollection] = {
     collection.key: collection for collection in GIFT_COLLECTIONS

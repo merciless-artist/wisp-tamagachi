@@ -1,5 +1,36 @@
 # Changelog
 
+## 2026-12-07 (Episodes are bought: WiSP begs for each one)
+
+- **Asked:** Myra: episodes must be bought so people even know about them,
+  and WiSP is supposed to request them, obsessed like people get over their
+  favorite shows. Buying the TV Shows item gives the next episode. She
+  confirmed one episode per stage (6 stages, 6 links).
+- Nothing airs on its own anymore: growing up plays no episode
+  (`_next_episode` is gone from `cogs/announce.py`).
+- TV Shows stays in the ViiBR Vault while an episode is due: one per stage,
+  the next one of his stage's show he hasn't seen (`due_episode` in
+  `wisp/gifts.py`; Llama Brain while little, Zephyrine Show once grown). A
+  stage nobody bought one at skips no episode. Once this stage's is bought,
+  the Vault takes TV Shows away until he grows; a stale menu gets "Wisp
+  already watched this stage's episode."
+- Every kept TV Shows plays its episode in the gift post, tags the
+  Caretakers and is pinned (`_episode_line`, `_pin_episode`, moved to
+  `cogs/gifts.py`). His reaction is a new fan line (`Moment.EPISODE_KEPT`,
+  6 lines) instead of the usual gift line.
+- At each new stage with an episode due he asks: the old TV wish before his
+  first TV Shows of the life, then a begging line (`Moment.EPISODE_WISH`,
+  6 lines) plus "Wisp wants episode N of <show>."
+- His chat prompt now says he's obsessed with his shows and begs for TV
+  Shows to get the next episode, still never making up what happens.
+- A second TV Shows no longer finishes the Tech collection again (no double
+  collection bonus).
+- Removed `skipped_stages` (`wisp/life.py`): nothing uses it now.
+- Live life 5 (Rockstar): TV Shows kept as an Adult (episode 1); episode 2
+  aired on its own under the old rule. Under the new rule his Rockstar
+  episode is still unbought, so the next TV Shows plays Zephyrine episode 2
+  again.
+
 ## 2026-12-07 (New TV episodes tag the Caretakers)
 
 - **Asked:** Myra wants members alerted to each new episode, since they'll

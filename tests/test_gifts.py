@@ -4,7 +4,7 @@ Discord objects are fakes; the repositories are the real ones.
 """
 
 import random
-from collections.abc import AsyncIterator, Iterator
+from collections.abc import AsyncIterator, Iterable, Iterator
 from datetime import timedelta
 from pathlib import Path
 from typing import Any, cast
@@ -43,10 +43,11 @@ from wisp import rules
 from wisp.gifts import (
     GiftState,
     Outcome,
+    collection_of,
     decide,
+    due_episode,
     like_chance,
     named,
-    tv_episode,
     tv_line,
     with_article,
 )
@@ -71,6 +72,8 @@ OTHER_USER_ID = 2
 NEWCOMER_ID = 3
 QUALIFYING_ROLE = 7
 HELPER_ROLE = 8
+POSTED_ID = 9
+WISP_ID = 11
 NO_PING = discord.AllowedMentions.none().to_dict()
 PING_GIVER = {"parse": [], "users": [USER_ID]}
 PING_GIVER_AND_HELPERS = {"parse": [], "users": [USER_ID], "roles": [HELPER_ROLE]}
@@ -104,24 +107,36 @@ class FixedRandom(random.Random):
         return self.roll
 
 
-async def _nothing_pinned(**_: object) -> AsyncIterator[discord.Message]:
-    return
-    yield
+async def _listed(messages: Iterable[MagicMock]) -> AsyncIterator[MagicMock]:
+    for message in messages:
+        yield message
+
+
+def house_message(house: MagicMock, message_id: int, content: str = "") -> MagicMock:
+    """A message of Wisp's in the House, which can be pinned and unpinned."""
+    message = MagicMock(spec=discord.Message)
+    message.id = message_id
+    message.content = content
+    message.channel = house
+    message.author.id = WISP_ID
+    message.pin = AsyncMock()
+    message.unpin = AsyncMock()
+    return message
 
 
 class FakeServer:
-    """A guild with Wisp's House, where nothing is pinned yet.
+    """A guild with Wisp's House.
 
-    `posted` is what every House post returns.
+    `pinned` are the House's pinned messages; `posted` is what every House
+    post returns.
     """
 
     def __init__(self) -> None:
         self.house = MagicMock(spec=discord.TextChannel)
-        self.house.pins.side_effect = _nothing_pinned
-        self.posted = MagicMock(spec=discord.Message)
-        self.posted.channel = self.house
-        self.posted.pin = AsyncMock()
+        self.posted = house_message(self.house, POSTED_ID)
         self.house.send = AsyncMock(return_value=self.posted)
+        self.pinned: list[MagicMock] = []
+        self.house.pins.side_effect = lambda **_: _listed(self.pinned)
         self.guild = MagicMock(spec=discord.Guild)
         self.guild.id = GUILD_ID
         self.guild.get_channel_or_thread.side_effect = {HOUSE_ID: self.house}.get
@@ -473,28 +488,25 @@ LLAMA, ZEPHYRINE = rules.TV_SHOWS
 
 
 @pytest.mark.parametrize(
-    ("kept_at", "stage", "show", "number"),
+    ("stage", "bought_at", "show", "number"),
     [
-        (Stage.BABY, Stage.BABY, LLAMA, 1),
-        (Stage.BABY, Stage.CHILD, LLAMA, 2),
-        (Stage.BABY, Stage.TEEN, LLAMA, 3),
-        (Stage.BABY, Stage.ADULT, ZEPHYRINE, 1),
-        (Stage.BABY, Stage.OLD_FOGEY, ZEPHYRINE, 3),
-        (Stage.CHILD, Stage.CHILD, LLAMA, 1),
-        (Stage.CHILD, Stage.TEEN, LLAMA, 2),
-        (Stage.CHILD, Stage.ADULT, ZEPHYRINE, 1),
-        (Stage.TEEN, Stage.TEEN, LLAMA, 1),
-        (Stage.TEEN, Stage.ADULT, ZEPHYRINE, 1),
-        (Stage.TEEN, Stage.ROCKSTAR, ZEPHYRINE, 2),
-        (Stage.ADULT, Stage.ADULT, ZEPHYRINE, 1),
-        (Stage.ROCKSTAR, Stage.OLD_FOGEY, ZEPHYRINE, 2),
-        (Stage.OLD_FOGEY, Stage.OLD_FOGEY, ZEPHYRINE, 1),
+        (Stage.BABY, (), LLAMA, 1),
+        (Stage.CHILD, (Stage.BABY,), LLAMA, 2),
+        (Stage.TEEN, (Stage.BABY, Stage.CHILD), LLAMA, 3),
+        (Stage.CHILD, (), LLAMA, 1),
+        (Stage.TEEN, (Stage.BABY,), LLAMA, 2),
+        (Stage.ADULT, (Stage.BABY, Stage.CHILD, Stage.TEEN), ZEPHYRINE, 1),
+        (Stage.ADULT, (), ZEPHYRINE, 1),
+        (Stage.ROCKSTAR, (Stage.ADULT,), ZEPHYRINE, 2),
+        (Stage.OLD_FOGEY, (Stage.ADULT, Stage.ROCKSTAR), ZEPHYRINE, 3),
+        (Stage.OLD_FOGEY, (Stage.ADULT,), ZEPHYRINE, 2),
+        (Stage.OLD_FOGEY, (Stage.TEEN,), ZEPHYRINE, 1),
     ],
 )
-def test_the_tv_plays_its_shows_episodes_in_order_from_the_first(
-    kept_at: Stage, stage: Stage, show: rules.TvShow, number: int
+def test_tv_shows_buy_the_next_episode_of_his_stages_show(
+    stage: Stage, bought_at: tuple[Stage, ...], show: rules.TvShow, number: int
 ) -> None:
-    episode = tv_episode(kept_at, stage)
+    episode = due_episode(stage, bought_at)
 
     assert episode is not None
     assert (episode.show, episode.number) == (show, number)
@@ -502,31 +514,51 @@ def test_the_tv_plays_its_shows_episodes_in_order_from_the_first(
 
 
 @pytest.mark.parametrize(
-    ("kept_at", "stage"),
-    [(Stage.TEEN, Stage.CHILD), (Stage.BABY, Stage.EGG), (Stage.EGG, Stage.EGG)],
+    ("stage", "bought_at"),
+    [
+        (Stage.EGG, ()),
+        (Stage.CHILD, (Stage.CHILD,)),
+        (Stage.OLD_FOGEY, (Stage.ADULT, Stage.OLD_FOGEY)),
+    ],
 )
-def test_no_episode_before_he_had_the_tv_or_as_an_egg(
-    kept_at: Stage, stage: Stage
+def test_no_episode_is_due_as_an_egg_or_twice_in_a_stage(
+    stage: Stage, bought_at: tuple[Stage, ...]
 ) -> None:
-    assert tv_episode(kept_at, stage) is None
+    assert due_episode(stage, bought_at) is None
 
 
-@pytest.mark.parametrize(
-    ("kept_at", "number"), [(Stage.ADULT, 2), (Stage.TEEN, 2), (Stage.BABY, 2)]
-)
-def test_a_skipped_rockstar_skips_no_episode(kept_at: Stage, number: int) -> None:
-    episode = tv_episode(kept_at, Stage.OLD_FOGEY, frozenset({Stage.ROCKSTAR}))
-
-    assert episode is not None
-    assert (episode.show, episode.number) == (ZEPHYRINE, number)
+def test_no_episode_is_due_after_the_shows_last_one() -> None:
+    assert due_episode(Stage.TEEN, (Stage.BABY, Stage.BABY, Stage.CHILD)) is None
 
 
-def test_a_skipped_stage_has_no_episode() -> None:
-    assert tv_episode(Stage.ADULT, Stage.ROCKSTAR, frozenset({Stage.ROCKSTAR})) is None
+def tv_state(stage: Stage, bought_at: tuple[Stage, ...]) -> GiftState:
+    kept = frozenset({"tech_tv"}) if bought_at else frozenset()
+    return GiftState(kept, frozenset(), 0, stage, bought_at)
+
+
+def test_tv_shows_stay_in_the_vault_while_an_episode_is_due() -> None:
+    tv = GIFT_BY_KEY["tech_tv"]
+
+    assert tv_state(Stage.BABY, ()).in_stock(tv)
+    assert not tv_state(Stage.BABY, (Stage.BABY,)).in_stock(tv)
+    assert tv_state(Stage.CHILD, (Stage.BABY,)).in_stock(tv)
+
+
+def test_a_second_tv_shows_finishes_no_collection_again() -> None:
+    tech = collection_of(GIFT_BY_KEY["tech_tv"])
+    state = GiftState(
+        frozenset(gift.key for gift in tech.gifts),
+        frozenset(),
+        0,
+        Stage.CHILD,
+        (Stage.BABY,),
+    )
+
+    assert not state.completes(GIFT_BY_KEY["tech_tv"])
 
 
 def test_the_tv_line_names_the_show_and_episode_over_its_link() -> None:
-    episode = tv_episode(Stage.CHILD, Stage.TEEN)
+    episode = due_episode(Stage.CHILD, (Stage.BABY,))
     assert episode is not None
 
     assert tv_line(episode) == (
@@ -1474,7 +1506,9 @@ async def test_the_last_tech_toy_completes_tech(
     assert life.id is not None
     yesterday = discord.utils.utcnow() - timedelta(days=1)
     for key in ("tetris_handheld", "tech_tv"):
-        await bot.gifts.record(GUILD_ID, life.id, OTHER_USER_ID, key, True, yesterday)
+        await bot.gifts.record(
+            GUILD_ID, life.id, OTHER_USER_ID, key, True, yesterday, stage=Stage.BABY
+        )
     say(bot)
 
     interaction = await give(bot, "tech_arcade")
@@ -1528,7 +1562,7 @@ async def test_a_kept_tv_shows_his_stages_tv_and_its_shows_first_episode(
 
     text, kwargs = house_post(server)
     assert text == (
-        f"{posted(USER_ID, 'TV Shows', rules.BOND_PER_KEPT_GIFT)}\n[gift_kept]\n"
+        f"{posted(USER_ID, 'TV Shows', rules.BOND_PER_KEPT_GIFT)}\n[episode_kept]\n"
         f"♪ Now on Wisp's TV: {show}, episode 1\n{link}"
     )
     assert kwargs["file"].filename == f"tech_tv_{stage.value}.png"
@@ -1569,6 +1603,122 @@ async def test_a_gift_that_is_not_his_tv_is_not_pinned(
     server.posted.pin.assert_not_awaited()
 
 
+async def watched(bot: app.WispBot, *stages: Stage) -> None:
+    """Record a TV Shows kept yesterday at each of `stages`, one per episode."""
+    life = await current_life(bot)
+    assert life.id is not None
+    yesterday = discord.utils.utcnow() - timedelta(days=1)
+    for stage in stages:
+        await bot.gifts.record(
+            GUILD_ID, life.id, OTHER_USER_ID, "tech_tv", True, yesterday, stage=stage
+        )
+
+
+async def test_another_tv_shows_at_his_next_stage_plays_the_next_episode(
+    bot: app.WispBot, server: FakeServer
+) -> None:
+    await lay(bot, stage=Stage.CHILD)
+    await watched(bot, Stage.BABY)
+    say(bot)
+
+    await give(bot, "tech_tv")
+
+    text, _kwargs = house_post(server)
+    assert text == (
+        f"{posted(USER_ID, 'TV Shows', rules.BOND_PER_KEPT_GIFT)}\n[episode_kept]\n"
+        "♪ Now on Wisp's TV: Llama Brain, episode 2\n"
+        "https://www.youtube.com/watch?v=rpJkTXWM-dI"
+    )
+    server.posted.pin.assert_awaited_once()
+    assert await bond(bot) == rules.BOND_PER_KEPT_GIFT
+
+
+async def test_a_second_tv_shows_in_one_stage_is_refused_and_costs_nothing(
+    bot: app.WispBot, server: FakeServer
+) -> None:
+    await lay(bot, stage=Stage.CHILD)
+    select = await item_select(bot, "tech")
+    await watched(bot, Stage.CHILD)
+
+    interaction = await give(bot, "tech_tv", select=select)
+
+    text, _selects = shown(interaction)
+    assert text.startswith(
+        "♪ Wisp already watched this stage's episode. "
+        "The next one is for when he grows.\n"
+    )
+    assert await balance(bot) == 100
+    server.house.send.assert_not_awaited()
+
+
+async def test_tv_shows_leave_the_vault_once_this_stages_episode_is_bought(
+    bot: app.WispBot,
+) -> None:
+    await lay(bot, stage=Stage.CHILD)
+    await watched(bot, Stage.BABY)
+    assert "tech_tv" in await offered(bot)
+
+    await watched(bot, Stage.CHILD)
+
+    assert "tech_tv" not in await offered(bot)
+
+
+async def test_the_episode_post_is_pinned_in_place_of_an_older_one(
+    bot: app.WispBot, server: FakeServer
+) -> None:
+    link = "https://www.youtube.com/watch?v=U1jUICPWMYU"
+    older = house_message(server.house, 1, f"♪ Now on Wisp's TV: Llama Brain\n{link}")
+    other = house_message(server.house, 2, "♪ Now on Wisp's TV: something else")
+    someone_elses = house_message(server.house, 3, link)
+    someone_elses.author.id = WISP_ID + 1
+    server.pinned = [older, other, someone_elses]
+    await lay(bot)
+    say(bot)
+
+    await give(bot, "tech_tv")
+
+    server.posted.pin.assert_awaited_once()
+    older.unpin.assert_awaited_once()
+    other.unpin.assert_not_awaited()
+    someone_elses.unpin.assert_not_awaited()
+
+
+async def test_a_failed_pin_is_reported_and_the_episode_stays_posted(
+    bot: app.WispBot, server: FakeServer
+) -> None:
+    refused = discord.Forbidden(MagicMock(status=403), "Missing Permissions")
+    server.posted.pin.side_effect = refused
+    bot.report_error = AsyncMock()  # type: ignore[method-assign]
+    await lay(bot)
+    say(bot)
+
+    await give(bot, "tech_tv")
+
+    text, _kwargs = house_post(server)
+    assert "♪ Now on Wisp's TV: Llama Brain, episode 1" in text
+    bot.report_error.assert_awaited_once_with(
+        server.guild, "pinning the episode on Wisp's TV", refused
+    )
+
+
+async def test_a_test_life_episode_tags_nobody_and_is_not_pinned(
+    bot: app.WispBot, server: FakeServer
+) -> None:
+    role = MagicMock(spec=discord.Role, id=HELPER_ROLE)
+    server.guild.get_role.side_effect = {HELPER_ROLE: role}.get
+    await bot.settings.update(GUILD_ID, helper_role_id=HELPER_ROLE)
+    life = await lay(bot)
+    life.is_test = True
+    await bot.lives.save(GUILD_ID, life)
+    say(bot)
+
+    await give(bot, "tech_tv")
+
+    text, _kwargs = house_post(server)
+    assert "<@&" not in text
+    server.posted.pin.assert_not_awaited()
+
+
 async def test_the_tv_he_asks_for_is_kept_on_a_bad_roll_and_a_full_day(
     bot: app.WispBot, cog: Gifts, server: FakeServer
 ) -> None:
@@ -1585,7 +1735,7 @@ async def test_the_tv_he_asks_for_is_kept_on_a_bad_roll_and_a_full_day(
 
     text, _ = house_post(server)
     assert text == (
-        f"{posted(USER_ID, 'TV Shows', rules.BOND_PER_KEPT_GIFT)}\n[gift_kept]\n"
+        f"{posted(USER_ID, 'TV Shows', rules.BOND_PER_KEPT_GIFT)}\n[episode_kept]\n"
         "♪ Now on Wisp's TV: Zephyrine Show, episode 1\n"
         "https://www.youtube.com/watch?v=51X9Rdz2PWk"
     )

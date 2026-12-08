@@ -4,7 +4,7 @@ Discord objects are fakes; the repositories are the real ones.
 """
 
 import logging
-from collections.abc import AsyncIterator, Iterable, Iterator
+from collections.abc import Iterator
 from datetime import timedelta
 from pathlib import Path
 from typing import Any
@@ -56,15 +56,6 @@ GUILD_ID = 100
 FORUM_ID = 10
 HOUSE_ID = 20
 GENERAL_ID = 21
-POSTED_ID = 22
-WISP_ID = 23
-HELPER_ROLE = 24
-HELP_PING = discord.AllowedMentions(
-    everyone=False,
-    users=False,
-    roles=[discord.Object(HELPER_ROLE)],
-    replied_user=False,
-).to_dict()
 STATUS_ID = 60
 INTERACTION_ID = 64
 TRACKS_ID = 22
@@ -100,36 +91,12 @@ class FakeThread:
         self.thread.get_partial_message.return_value = partial
 
 
-async def _listed(messages: Iterable[MagicMock]) -> AsyncIterator[MagicMock]:
-    for message in messages:
-        yield message
-
-
-def house_post(house: MagicMock, message_id: int, content: str = "") -> MagicMock:
-    """A message of Wisp's in the House, which can be pinned and unpinned."""
-    post = MagicMock(spec=discord.Message)
-    post.id = message_id
-    post.content = content
-    post.channel = house
-    post.author.id = WISP_ID
-    post.pin = AsyncMock()
-    post.unpin = AsyncMock()
-    return post
-
-
 class FakeServer:
-    """A guild with Wisp's House and the Status and Vault threads.
-
-    `pinned` are the House's pinned messages; `posted` is what every House
-    post returns.
-    """
+    """A guild with Wisp's House and the Status and Vault threads."""
 
     def __init__(self) -> None:
         self.house = MagicMock(spec=discord.TextChannel)
-        self.posted = house_post(self.house, POSTED_ID)
-        self.house.send = AsyncMock(return_value=self.posted)
-        self.pinned: list[MagicMock] = []
-        self.house.pins.side_effect = lambda **_: _listed(self.pinned)
+        self.house.send = AsyncMock()
         self.general = MagicMock(spec=discord.TextChannel)
         self.general.send = AsyncMock()
         self.status = FakeThread(STATUS_ID)
@@ -1577,133 +1544,77 @@ async def kept_tv(bot: app.WispBot, life: Life, stage: Stage | None) -> None:
     )
 
 
-async def test_growing_puts_the_next_episode_on_a_kept_tv(
+async def test_growing_airs_no_episode_on_its_own(
     bot: app.WispBot, server: FakeServer, assets: Path
 ) -> None:
-    add_image(assets, "gifts", "tech_tv_teen")
     life = await growing_life(bot)
-    await kept_tv(bot, life, Stage.CHILD)
-
-    await post_events(bot, GUILD_ID, [Event(EventKind.STAGE_UP, Stage.TEEN)])
-
-    grew, tv = server.house.send.await_args_list
-    assert said(grew.args[0], Moment.STAGE_UP, stage="teen")
-    assert tv.args[0] == (
-        "♪ Now on Wisp's TV: Llama Brain, episode 2\n"
-        "https://www.youtube.com/watch?v=rpJkTXWM-dI"
-    )
-    assert tv.kwargs["file"].filename == "tech_tv_teen.png"
-    assert sends_without_pinging(tv.kwargs)
-
-
-async def test_the_episode_post_is_pinned_in_place_of_an_older_one(
-    bot: app.WispBot, server: FakeServer, assets: Path
-) -> None:
-    link = "https://www.youtube.com/watch?v=rpJkTXWM-dI"
-    older = house_post(server.house, 1, f"♪ Now on Wisp's TV: Llama Brain\n{link}")
-    other = house_post(server.house, 2, "♪ Now on Wisp's TV: something else")
-    someone_elses = house_post(server.house, 3, link)
-    someone_elses.author.id = WISP_ID + 1
-    server.pinned = [older, other, someone_elses]
-    life = await growing_life(bot)
-    await kept_tv(bot, life, Stage.CHILD)
-
-    await post_events(bot, GUILD_ID, [Event(EventKind.STAGE_UP, Stage.TEEN)])
-
-    server.posted.pin.assert_awaited_once()
-    older.unpin.assert_awaited_once()
-    other.unpin.assert_not_awaited()
-    someone_elses.unpin.assert_not_awaited()
-
-
-async def test_a_failed_pin_is_reported_and_the_episode_stays_posted(
-    bot: app.WispBot, server: FakeServer, assets: Path
-) -> None:
-    refused = discord.Forbidden(MagicMock(status=403), "Missing Permissions")
-    server.posted.pin.side_effect = refused
-    bot.report_error = AsyncMock()  # type: ignore[method-assign]
-    life = await growing_life(bot)
-    await kept_tv(bot, life, Stage.CHILD)
-
-    await post_events(bot, GUILD_ID, [Event(EventKind.STAGE_UP, Stage.TEEN)])
-
-    _grew, tv = server.house.send.await_args_list
-    assert tv.args[0].startswith("♪ Now on Wisp's TV: Llama Brain, episode 2")
-    bot.report_error.assert_awaited_once_with(
-        server.guild, "pinning the episode on Wisp's TV", refused
-    )
-
-
-async def test_the_episode_post_tags_the_helper_role_and_pings_only_it(
-    bot: app.WispBot, server: FakeServer, assets: Path
-) -> None:
-    role = MagicMock(spec=discord.Role, id=HELPER_ROLE)
-    server.guild.get_role.side_effect = {HELPER_ROLE: role}.get
-    await bot.settings.update(GUILD_ID, helper_role_id=HELPER_ROLE)
-    life = await growing_life(bot)
-    await kept_tv(bot, life, Stage.CHILD)
-
-    await post_events(bot, GUILD_ID, [Event(EventKind.STAGE_UP, Stage.TEEN)])
-
-    _grew, tv = server.house.send.await_args_list
-    assert tv.args[0].startswith(
-        f"<@&{HELPER_ROLE}> ♪ Now on Wisp's TV: Llama Brain, episode 2\n"
-    )
-    assert tv.kwargs["allowed_mentions"].to_dict() == HELP_PING
-    server.posted.pin.assert_awaited_once()
-
-
-async def test_a_test_life_episode_pings_nobody_and_is_not_pinned(
-    bot: app.WispBot, server: FakeServer, assets: Path
-) -> None:
-    role = MagicMock(spec=discord.Role, id=HELPER_ROLE)
-    server.guild.get_role.side_effect = {HELPER_ROLE: role}.get
-    await bot.settings.update(GUILD_ID, helper_role_id=HELPER_ROLE)
-    life = await growing_life(bot)
-    life.is_test = True
+    life.stage = life.peak_stage = Stage.CHILD
     await bot.lives.save(GUILD_ID, life)
-    await kept_tv(bot, life, Stage.CHILD)
+    await kept_tv(bot, life, Stage.BABY)
 
-    await post_events(bot, GUILD_ID, [Event(EventKind.STAGE_UP, Stage.TEEN)])
+    await post_events(bot, GUILD_ID, [Event(EventKind.STAGE_UP, Stage.CHILD)])
 
-    _grew, tv = server.house.send.await_args_list
-    assert tv.args[0].startswith("♪ Now on Wisp's TV: Llama Brain, episode 2\n")
-    assert sends_without_pinging(tv.kwargs)
-    server.posted.pin.assert_not_awaited()
+    texts = [call.args[0] for call in server.house.send.await_args_list]
+    assert not any("Now on Wisp's TV" in text for text in texts)
+
+
+def begs_for(text: str, number: int, show: str) -> bool:
+    line, how = text.split("\n")
+    return said(line, Moment.EPISODE_WISH) and how == (
+        f"♪ Wisp wants episode {number} of {show}. Give him TV Shows with the "
+        f"Vault button on <#{INTERACTION_ID}> to play it."
+    )
 
 
 @pytest.mark.parametrize(
-    ("peak", "number", "link"),
+    ("stage", "bought_at", "number", "show"),
     [
-        (Stage.ROCKSTAR, 3, "https://www.youtube.com/watch?v=7cv91dwBUo4"),
-        (Stage.ADULT, 2, "https://www.youtube.com/watch?v=CtvxQ09LqUY"),
+        (Stage.CHILD, (Stage.BABY,), 2, "Llama Brain"),
+        (Stage.TEEN, (Stage.BABY,), 2, "Llama Brain"),
+        (Stage.ADULT, (Stage.BABY, Stage.CHILD, Stage.TEEN), 1, "Zephyrine Show"),
+        (Stage.OLD_FOGEY, (Stage.ADULT,), 2, "Zephyrine Show"),
     ],
 )
-async def test_growing_old_plays_the_next_episode_even_after_skipping_rockstar(
+async def test_after_his_first_tv_he_begs_for_his_shows_next_episode(
     bot: app.WispBot,
     server: FakeServer,
     assets: Path,
-    peak: Stage,
+    stage: Stage,
+    bought_at: tuple[Stage, ...],
     number: int,
-    link: str,
+    show: str,
+) -> None:
+    add_image(assets, "gifts", f"tech_tv_{stage.value}")
+    life = await growing_life(bot)
+    life.stage = life.peak_stage = stage
+    await bot.lives.save(GUILD_ID, life)
+    for each in bought_at:
+        await kept_tv(bot, life, each)
+
+    await post_events(bot, GUILD_ID, [Event(EventKind.STAGE_UP, stage)])
+
+    _grew, ask = server.house.send.await_args_list
+    assert begs_for(ask.args[0], number, show)
+    assert ask.kwargs["file"].filename == f"tech_tv_{stage.value}.png"
+    assert sends_without_pinging(ask.kwargs)
+
+
+async def test_he_asks_for_nothing_once_this_stages_episode_is_bought(
+    bot: app.WispBot, server: FakeServer, assets: Path
 ) -> None:
     life = await growing_life(bot)
-    life.stage = Stage.OLD_FOGEY
-    life.peak_stage = peak
+    life.stage = life.peak_stage = Stage.CHILD
     await bot.lives.save(GUILD_ID, life)
-    await kept_tv(bot, life, Stage.ADULT)
+    await kept_tv(bot, life, Stage.CHILD)
 
-    await post_events(bot, GUILD_ID, [Event(EventKind.GREW_OLD, Stage.OLD_FOGEY)])
+    await post_events(bot, GUILD_ID, [Event(EventKind.STAGE_UP, Stage.CHILD)])
 
-    _old, tv = server.house.send.await_args_list
-    assert tv.args[0] == (
-        f"♪ Now on Wisp's TV: Zephyrine Show, episode {number}\n{link}"
-    )
-    assert "file" not in tv.kwargs
+    (grew,) = server.house.send.await_args_list
+    assert said(grew.args[0], Moment.STAGE_UP, stage="child")
 
 
-@pytest.mark.parametrize("given", ["none", "passed", "no_stage", "other_gift"])
-async def test_growing_puts_nothing_on_without_a_kept_tv(
+@pytest.mark.parametrize("given", ["passed", "no_stage", "other_gift"])
+async def test_a_tv_that_bought_no_episode_still_gets_him_asking_for_the_tv(
     bot: app.WispBot, server: FakeServer, assets: Path, given: str
 ) -> None:
     life = await growing_life(bot)
@@ -1723,11 +1634,11 @@ async def test_growing_puts_nothing_on_without_a_kept_tv(
 
     await post_events(bot, GUILD_ID, [Event(EventKind.STAGE_UP, Stage.CHILD)])
 
-    texts = [call.args[0] for call in server.house.send.await_args_list]
-    assert not any("Now on Wisp's TV" in text for text in texts)
+    _grew, ask = server.house.send.await_args_list
+    assert asks_for_tv(ask.args[0])
 
 
-async def test_a_tv_kept_in_an_earlier_life_plays_nothing(
+async def test_a_tv_kept_in_an_earlier_life_gets_him_asking_for_the_tv_again(
     bot: app.WispBot, server: FakeServer, assets: Path
 ) -> None:
     earlier = await growing_life(bot)
@@ -1738,36 +1649,6 @@ async def test_a_tv_kept_in_an_earlier_life_plays_nothing(
 
     _grew, ask = server.house.send.await_args_list
     assert asks_for_tv(ask.args[0])
-
-
-async def test_a_database_failure_on_the_tv_is_reported_and_events_go_on(
-    bot: app.WispBot,
-    server: FakeServer,
-    assets: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    await growing_life(bot)
-    monkeypatch.setattr(
-        bot.gifts, "kept", AsyncMock(side_effect=pymysql.err.OperationalError(2013))
-    )
-    report = AsyncMock()
-    monkeypatch.setattr(bot, "report_error", report)
-
-    await post_events(
-        bot,
-        GUILD_ID,
-        [
-            Event(EventKind.STAGE_UP, Stage.CHILD),
-            Event(EventKind.STAGE_UP, Stage.TEEN),
-        ],
-    )
-
-    assert server.house.send.await_count == 2
-    assert [call.args[1] for call in report.await_args_list] == [
-        "putting the next episode on Wisp's TV",
-        "putting the next episode on Wisp's TV",
-        "asking for Wisp's TV",
-    ]
 
 
 TV_WISH = (
@@ -1816,18 +1697,6 @@ async def test_growing_twice_at_once_asks_for_the_tv_once(
     assert asks_for_tv(ask.args[0])
 
 
-async def test_he_stops_asking_once_he_kept_his_tv(
-    bot: app.WispBot, server: FakeServer, assets: Path
-) -> None:
-    life = await growing_life(bot)
-    await kept_tv(bot, life, Stage.BABY)
-
-    await post_events(bot, GUILD_ID, [Event(EventKind.STAGE_UP, Stage.CHILD)])
-
-    texts = [call.args[0] for call in server.house.send.await_args_list]
-    assert not any("Wisp wants TV Shows" in text for text in texts)
-
-
 async def test_a_database_failure_asks_for_no_tv_and_is_reported(
     bot: app.WispBot,
     server: FakeServer,
@@ -1844,10 +1713,7 @@ async def test_a_database_failure_asks_for_no_tv_and_is_reported(
     await post_events(bot, GUILD_ID, [Event(EventKind.STAGE_UP, Stage.CHILD)])
 
     assert server.house.send.await_count == 1
-    assert [call.args[1] for call in report.await_args_list] == [
-        "putting the next episode on Wisp's TV",
-        "asking for Wisp's TV",
-    ]
+    assert [call.args[1] for call in report.await_args_list] == ["asking for Wisp's TV"]
 
 
 async def test_a_milestone_with_nobody_there_gives_nothing(
