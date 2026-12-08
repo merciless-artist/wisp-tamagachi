@@ -8,6 +8,7 @@ also have /wispadmin slash forms, which refuse non-staff privately.
 
 import logging
 import re
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Final, TypeAlias
 
 import discord
@@ -144,9 +145,14 @@ async def reply(
         await channel.send(text, file=picture, allowed_mentions=_NO_PING)
 
 
+def _typed(command: commands.Command[Any, ..., Any]) -> str:
+    """A command as staff type it after the prefix, with its arguments."""
+    return f"{command.qualified_name} {command.usage or ''}".rstrip()
+
+
 def usage_line(command: commands.Command[Any, ..., Any]) -> str:
     """How to type a staff command, for when its arguments are wrong."""
-    return f"♪ Usage: {PREFIX}{command.qualified_name} {command.usage or ''}".rstrip()
+    return f"♪ Usage: {PREFIX}{_typed(command)}"
 
 
 def cannot_see_line(channel: str) -> str:
@@ -182,15 +188,120 @@ def unseen_channel(
     return None
 
 
-def command_list(bot: "WispBot") -> str:
-    """The staff command names, for an unknown command."""
-    return f"♪ Wisp staff commands: {', '.join(bot.all_commands)}"
-
-
 def command_context(ctx: StaffContext) -> str:
     """The command as an error report names it, such as "!wisp roles add"."""
     command = ctx.command
     return f"{PREFIX}{command.qualified_name}" if command else "a staff command"
+
+
+# ---
+# The help menu
+# ---
+
+
+@dataclass(frozen=True)
+class _Entry:
+    """One line of the help menu: the commands it covers and what they do."""
+
+    names: tuple[str, ...]
+    what: str
+
+
+_MENU: Final[tuple[tuple[str, tuple[_Entry, ...]], ...]] = (
+    (
+        "Setup",
+        (
+            _Entry(
+                ("setup",),
+                "Set WiSP's channels, then make his House panel, Studio threads "
+                "and badges.",
+            ),
+            _Entry(("staff",), "Who counts as staff. Manage Server always does."),
+            _Entry(("roles",), "The roles whose tracks feed WiSP."),
+            _Entry(("food",), "How much a ViiBR track and a Suno track fill him."),
+            _Entry(
+                ("helperrole",),
+                "The Caretaker role: given to everyone who feeds him, pinged by "
+                "his House posts.",
+            ),
+            _Entry(("beta",), "Open or close beta testing."),
+            _Entry(("faq",), "Repost the FAQ thread after its pictures change."),
+        ),
+    ),
+    (
+        "WiSP",
+        (
+            _Entry(
+                ("freeze", "unfreeze"), "Pause or restart his meters, chores and age."
+            ),
+            _Entry(("begin",), "Start his next life when no button can be pressed."),
+            _Entry(("say",), "Post as WiSP, here or in a channel."),
+            _Entry(("song",), "Post a song in Jam Space as WiSP."),
+        ),
+    ),
+    (
+        "Members",
+        (
+            _Entry(("punish",), "Give their next offense and its ban."),
+            _Entry(("unban",), "End their ban. Their offense count stays."),
+            _Entry(("strip",), "Take points away, never below 0."),
+            _Entry(
+                ("resetname",),
+                "Clear their name and post a new name button in the House.",
+            ),
+        ),
+    ),
+    (
+        "Races and tests",
+        (
+            _Entry(("race",), "Start a real race now, outside the schedule."),
+            _Entry(("racetest",), "A test race: no ping, one racer is enough."),
+            _Entry(("testlife",), "Play a test life on the real WiSP."),
+            _Entry(("testdrawing",), "WiSP draws one picture right here."),
+        ),
+    ),
+)
+_SLASH_LINES: Final = (
+    "・`/wispadmin setup`, `/wispadmin faq`: The same as above, answered only "
+    "to you.",
+    "・`/wispadmin moody add | list | remove`: The song lines WiSP grumbles "
+    "when he's moody.",
+)
+MENU_COMMANDS: Final = frozenset(
+    name for _, entries in _MENU for entry in entries for name in entry.names
+)
+
+
+def is_bare_prefix(content: str) -> bool:
+    """Whether a message is `!wisp` and nothing else, the way to open the menu."""
+    return content.strip().lower() == PREFIX.strip()
+
+
+def staff_menu(bot: "WispBot") -> str:
+    """The staff help menu: every staff command, how to type it and what it does.
+
+    A command the bot has not loaded is left out.
+    """
+    lines = [
+        "♪ **WiSP STAFF COMMANDS**",
+        f"・Type each one after `{PREFIX.strip()}`. Only staff can use them.",
+    ]
+    for heading, entries in _MENU:
+        shown = [line for entry in entries if (line := _menu_line(bot, entry))]
+        if shown:
+            lines += ["", f"**{heading}**", *shown]
+    lines += ["", "**Slash commands**", *_SLASH_LINES]
+    return "\n".join(lines)
+
+
+def _menu_line(bot: "WispBot", entry: _Entry) -> str:
+    """The entry's line, or "" when none of its commands is loaded."""
+    typed = [
+        f"`{_typed(command)}`"
+        for name in entry.names
+        if (command := bot.get_command(name)) is not None
+    ]
+    return f"・{' / '.join(typed)}: {entry.what}" if typed else ""
 
 
 # ---

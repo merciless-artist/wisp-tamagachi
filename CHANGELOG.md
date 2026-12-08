@@ -1,5 +1,22 @@
 # Changelog
 
+## 2026-12-07 (Staff help menu on bare !wisp)
+
+- **Asked:** Myra asked for a help menu she can open with a bang command,
+  plain text for now (a .png header may come later).
+- Bare `!wisp` from staff now posts the menu: every staff command grouped
+  (Setup, WiSP, Members, Races and tests, Slash commands), how to type it
+  and a few words on what it does. Members get no answer, as before. An
+  unknown `!wisp <word>` from staff gets the menu too, in place of the old
+  comma list of command names (`command_list`, removed).
+- How to type each command comes from the command's own `usage`, so it
+  can't drift; the words are written in `cogs/staff.py` (`_MENU`). A test
+  fails when a staff command is added without a menu line, or when the menu
+  grows past one message (it is 1,814 of 2,000 characters now).
+- A menu Discord refuses to post is reported in the channel.
+- Tests: staff and app 169 passed. flake8, black, isort clean;
+  `mypy --strict` clean for the bot.
+
 ## 2026-12-07 (Race songs go to the winner's locker and Jam Space; FAQ says 10 minutes)
 
 - **Asked:** Myra asked that the songs Wisp makes for race winners go to his

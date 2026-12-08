@@ -9,12 +9,14 @@ import importlib
 import io
 from collections.abc import AsyncIterator, Iterable
 from dataclasses import fields
-from typing import Any
+from types import SimpleNamespace
+from typing import Any, cast
 from unittest.mock import ANY, AsyncMock, MagicMock
 
 import discord
 import pymysql
 import pytest
+from discord.ext import commands
 
 import app
 from cogs import discipline, feeding, groups, moody_staff, staff, studio
@@ -24,6 +26,7 @@ from db.players import PlayerRepo
 from db.settings import Settings, SettingsRepo
 from db.story import LifeStoryRepo
 from wisp.rules import MEAL_POINTS_MAX
+from wisp.text import MESSAGE_LIMIT, text_length
 
 WISP_ID = 900000000000000001
 OWNER_ID = 900000000000000002
@@ -40,10 +43,6 @@ GENERAL_ID = 920000000000000007
 STAFF_ROLE_ID = 930000000000000001
 OTHER_ROLE_ID = 930000000000000002
 NO_PING = discord.AllowedMentions.none().to_dict()
-COMMANDS = (
-    "setup, faq, freeze, unfreeze, song, say, roles, food, punish, unban, "
-    "strip, resetname, staff"
-)
 SONG_USAGE = "♪ Usage: !wisp song <link> <words...>"
 SONG_LINK = "https://suno.com/s/abc123"
 FOOD_USAGE = (
@@ -201,21 +200,83 @@ def sent(channel: MagicMock) -> list[str]:
 # ---
 
 
-async def test_bare_wisp_gets_no_reply(
+async def test_bare_wisp_opens_the_staff_menu(
     bot: app.WispBot, server: FakeServer, boss: MagicMock
 ) -> None:
-    for content in ("!wisp", "!wisp ", "!WISP"):
+    for content in ("!wisp", "!wisp ", "  !WISP  "):
         await say(bot, server.message(content, boss))
+
+    assert sent(server.here) == [staff.staff_menu(bot)] * 3
+
+
+async def test_bare_wisp_from_a_member_gets_no_reply(
+    bot: app.WispBot, server: FakeServer
+) -> None:
+    await say(bot, server.message("!wisp", server.member(MEMBER_ID)))
 
     assert server.all_sent() == []
 
 
-async def test_an_unknown_command_lists_the_staff_commands(
+async def test_the_menu_shows_how_to_type_each_loaded_command(
+    bot: app.WispBot,
+) -> None:
+    menu = staff.staff_menu(bot)
+
+    assert menu.startswith("♪ **WiSP STAFF COMMANDS**\n")
+    assert "・`freeze` / `unfreeze`: Pause or restart" in menu
+    assert f"・`{SONG_USAGE.removeprefix('♪ Usage: !wisp ')}`: Post a song" in menu
+    assert "`race`" not in menu
+    assert "**Races and tests**" not in menu
+    assert menu.endswith("when he's moody.")
+
+
+async def test_a_failed_menu_post_is_reported(
+    bot: app.WispBot, server: FakeServer, boss: MagicMock
+) -> None:
+    refused = discord.Forbidden(MagicMock(status=403), "Missing Access")
+    server.here.send.side_effect = refused
+    bot.report_error = AsyncMock()  # type: ignore[method-assign]
+
+    await say(bot, server.message("!wisp", boss))
+
+    bot.report_error.assert_awaited_once_with(
+        server.guild, "showing the staff menu", refused, where=server.here
+    )
+
+
+def _every_staff_command() -> dict[str, commands.Command[Any, ..., Any]]:
+    """Every top-level `!wisp` command the bot's extensions define, by name."""
+    found: dict[str, commands.Command[Any, ..., Any]] = {}
+    for name in app.EXTENSIONS:
+        for value in vars(importlib.import_module(name)).values():
+            if isinstance(value, type) and issubclass(value, commands.Cog):
+                owned = list(value.__cog_commands__)
+            elif isinstance(value, commands.Command):
+                owned = [value]
+            else:
+                continue
+            found |= {command.name: command for command in owned if not command.parent}
+    return found
+
+
+def test_the_menu_lists_every_staff_command_and_nothing_else() -> None:
+    assert set(_every_staff_command()) == staff.MENU_COMMANDS
+
+
+def test_the_whole_menu_fits_in_one_message() -> None:
+    every = _every_staff_command()
+    menu = staff.staff_menu(cast(app.WispBot, SimpleNamespace(get_command=every.get)))
+
+    assert all(f"`{name}" in menu for name in every)
+    assert text_length(menu) <= MESSAGE_LIMIT
+
+
+async def test_an_unknown_command_opens_the_staff_menu(
     bot: app.WispBot, server: FakeServer, boss: MagicMock
 ) -> None:
     await say(bot, server.message("!wisp nonsense", boss))
 
-    assert sent(server.here) == [f"♪ Wisp staff commands: {COMMANDS}"]
+    assert sent(server.here) == [staff.staff_menu(bot)]
 
 
 async def test_an_unknown_command_from_a_member_is_ignored(
@@ -1022,8 +1083,7 @@ async def test_the_eggs_switch_is_gone(
         await say(bot, server.message(content, boss))
 
     assert bot.get_command("eggs") is None
-    assert "eggs" not in COMMANDS
-    assert sent(server.here) == [f"♪ Wisp staff commands: {COMMANDS}"] * 3
+    assert sent(server.here) == [staff.staff_menu(bot)] * 3
     assert "lay_eggs" not in {field.name for field in fields(Settings)}
 
 

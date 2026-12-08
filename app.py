@@ -25,11 +25,12 @@ from cogs.speech import HouseTalk
 from cogs.staff import (
     cannot_see_line,
     command_context,
-    command_list,
     command_prefix,
+    is_bare_prefix,
     is_known_staff,
     reply,
     staff_check,
+    staff_menu,
     unseen_channel,
     usage_line,
 )
@@ -308,11 +309,25 @@ class WispBot(commands.Bot):
     async def on_message(self, message: discord.Message) -> None:
         """Ignore direct messages; run the staff commands in guild messages.
 
-        Guild messages also reach the cogs' own listeners.
+        Bare `!wisp` from staff opens the help menu. Guild messages also reach
+        the cogs' own listeners.
         """
         if message.guild is None:
             return
+        if is_bare_prefix(message.content):
+            if await is_known_staff(self, message.author):
+                await self._show_staff_menu(message)
+            return
         await self.process_commands(message)
+
+    async def _show_staff_menu(self, message: discord.Message) -> None:
+        """Post the help menu where bare `!wisp` was typed; a failure is reported."""
+        try:
+            await reply(await self.get_context(message), staff_menu(self))
+        except discord.HTTPException as error:
+            await self.report_error(
+                message.guild, "showing the staff menu", error, where=message.channel
+            )
 
     async def on_command_error(
         self, context: commands.Context[Any], exception: commands.CommandError, /
@@ -320,16 +335,15 @@ class WispBot(commands.Bot):
         """Answer a staff command that could not run.
 
         A failed staff check, and an unknown command from anyone but staff, get
-        no answer at all. An unknown command from staff gets the list of
-        commands, a channel Wisp can't see is named, other wrong arguments get
-        the usage line, and anything else is reported where the command was
-        used.
+        no answer at all. An unknown command from staff gets the help menu, a
+        channel Wisp can't see is named, other wrong arguments get the usage
+        line, and anything else is reported where the command was used.
         """
         if isinstance(exception, commands.CheckFailure):
             return
         if isinstance(exception, commands.CommandNotFound):
             if await is_known_staff(self, context.author):
-                await reply(context, command_list(self))
+                await reply(context, staff_menu(self))
             return
         unseen = unseen_channel(context.guild, exception)
         if unseen is not None:
