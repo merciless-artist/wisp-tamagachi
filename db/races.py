@@ -43,7 +43,8 @@ class RaceRow:
     `day` and `slot` name a scheduled race's UTC day and window; staff races
     have neither. `deadline` is when joining or the current turn ends.
     `joined` are the members who pressed Join, in order. `state` is the
-    race's JSON once it is running.
+    race's JSON once it is running. `last_call_message_id` is the House
+    post pinging the Caretakers once more just before joining ends.
     """
 
     id: int
@@ -64,12 +65,13 @@ class RaceRow:
     song_url: str | None
     note: str | None
     ended_at: datetime | None
+    last_call_message_id: int | None
 
 
 _COLUMNS: Final = (
     "id, guild_id, day, slot, phase, is_test, start_at, deadline, "
     "invite_message_id, joined, thread_id, board_message_id, state, winner_id, "
-    "song, song_url, note, ended_at"
+    "song, song_url, note, ended_at, last_call_message_id"
 )
 _UPDATABLE: Final = frozenset(
     {
@@ -86,6 +88,7 @@ _UPDATABLE: Final = frozenset(
         "note",
         "ended_at",
         "start_at",
+        "last_call_message_id",
     }
 )
 _TIMES: Final = frozenset({"deadline", "ended_at", "start_at"})
@@ -112,6 +115,7 @@ def _from_row(row: Row) -> RaceRow:
         song_url=row["song_url"],
         note=row["note"],
         ended_at=from_db_time(row["ended_at"]),
+        last_call_message_id=row["last_call_message_id"],
     )
 
 

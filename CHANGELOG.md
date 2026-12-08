@@ -1,5 +1,26 @@
 # Changelog
 
+## 2026-12-07 (Race joining opens 10 minutes early, with a last call)
+
+- **Asked:** Myra asked that the race ping people once with "Race starts in
+  10 minutes!" and again with "Race starts in one minute!". She picked
+  opening joining early over adding warnings before the 2-minute join.
+- Joining now lasts 10 minutes (`RACE_JOIN_TIME`, was 2). The invite pings
+  the Caretakers as before and now leads with "Race starts <countdown>!", a
+  Discord timestamp that reads "in 10 minutes" and counts down.
+- **Last call:** a minute before the start (`RACE_LAST_CALL`) the House gets
+  one more Caretaker ping: "Race starts <countdown>!", how many have joined
+  and how many are needed, and a link to the invite. There is one per race,
+  and none if the race is already full. It is saved in the new
+  `races.last_call_message_id` column, so a restart doesn't ping twice.
+- **My call:** a staff test race (`!wisp racetest`) keeps a 2-minute join
+  (`RACE_TEST_JOIN_TIME`) and still pings nobody. Its last call posts
+  without a ping, so it can be checked.
+- The scheduled start is still random inside its window, ending at least 10
+  minutes before the window closes, so the race fits.
+- Not changed: `DOCS/wisp_faq.html` still says "press Join within 2
+  minutes". That's left for Myra.
+
 ## 2026-12-07 (The Studio shows as a list)
 
 - **Asked:** Myra asked that the Studio forum default to list view, not

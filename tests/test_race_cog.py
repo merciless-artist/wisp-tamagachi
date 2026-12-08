@@ -20,6 +20,7 @@ from cogs.race import (
     board_embed,
     invite_text,
     is_race_day,
+    last_call_text,
     pick_start,
     plan_today,
     race_blocker,
@@ -38,8 +39,11 @@ from wisp.rules import (
     RACE_BONUS,
     RACE_FIRST_DAY,
     RACE_JOIN_TIME,
+    RACE_LAST_CALL,
     RACE_MAX_PLAYERS,
     RACE_STAFF_COVERS,
+    RACE_TEST_JOIN_TIME,
+    RACE_TEST_MIN_PLAYERS,
     RACE_WINDOWS,
 )
 from wisp.text import text_length
@@ -277,6 +281,7 @@ async def test_a_staff_race_stands_in_for_that_evenings_scheduled_race(
 
 
 INVITE_ID = 555
+LAST_CALL_ID = 556
 
 
 def _house() -> MagicMock:
@@ -318,7 +323,113 @@ async def test_an_invite_a_restart_cut_off_is_posted_with_the_whole_join_time(
     assert after is not None
     assert after.phase is RacePhase.JOINING
     assert after.invite_message_id == INVITE_ID
+    assert after.deadline == NOW + RACE_TEST_JOIN_TIME
+
+
+async def test_a_real_race_opens_joining_ten_minutes_ahead_and_pings(
+    db: Database,
+) -> None:
+    races = RaceRepo(db)
+    race_id = await races.start_now(GUILD, NOW, is_test=False)
+    await races.update(race_id, phase=RacePhase.JOINING)
+    house = _house()
+    role = SimpleNamespace(id=5, mention="<@&5>")
+    bot = _invite_bot(races, house)
+    bot.settings = SimpleNamespace(
+        get=AsyncMock(return_value=SimpleNamespace(helper_role_id=5))
+    )
+    guild = cast(
+        discord.Guild, SimpleNamespace(id=GUILD, get_role=lambda _role_id: role)
+    )
+    row = await races.get(race_id)
+    assert row is not None
+    await advance(bot, guild, row, NOW, random.Random(1))
+    after = await races.get(race_id)
+    assert after is not None
     assert after.deadline == NOW + RACE_JOIN_TIME
+    text = house.send.await_args.args[0]
+    assert text.startswith("<@&5> ")
+    assert f"Race starts <t:{int(after.deadline.timestamp())}:R>!" in text
+    assert house.send.await_args.kwargs["allowed_mentions"].roles == [role]
+
+
+async def _joining_race(
+    races: RaceRepo, deadline: datetime, joined: tuple[int, ...]
+) -> int:
+    """A test race with its invite up, joining until `deadline`."""
+    race_id = await races.start_now(GUILD, NOW - timedelta(minutes=1), is_test=True)
+    await races.update(
+        race_id,
+        phase=RacePhase.JOINING,
+        deadline=deadline,
+        invite_message_id=INVITE_ID,
+        joined=joined,
+    )
+    return race_id
+
+
+def _last_call_house() -> MagicMock:
+    house = _house()
+    house.send = AsyncMock(return_value=SimpleNamespace(id=LAST_CALL_ID))
+    house.get_partial_message = lambda message_id: SimpleNamespace(
+        jump_url=f"https://discord.com/channels/{GUILD}/1/{message_id}"
+    )
+    return house
+
+
+async def test_a_minute_before_the_start_the_house_gets_one_last_call(
+    db: Database,
+) -> None:
+    races = RaceRepo(db)
+    deadline = NOW + RACE_LAST_CALL - timedelta(seconds=1)
+    race_id = await _joining_race(races, deadline, (A,))
+    house = _last_call_house()
+    bot = _invite_bot(races, house)
+    guild = cast(discord.Guild, SimpleNamespace(id=GUILD))
+    row = await races.get(race_id)
+    assert row is not None
+    await advance(bot, guild, row, NOW, random.Random(1))
+    house.send.assert_awaited_once()
+    text = house.send.await_args.args[0]
+    assert text.startswith(f"♪ Race starts <t:{int(deadline.timestamp())}:R>!")
+    assert f"Racers so far: 1 ({RACE_TEST_MIN_PLAYERS} needed)" in text
+    assert text.endswith(f"https://discord.com/channels/{GUILD}/1/{INVITE_ID}")
+    called = await races.get(race_id)
+    assert called is not None
+    assert called.phase is RacePhase.JOINING
+    assert called.last_call_message_id == LAST_CALL_ID
+    await advance(bot, guild, called, NOW, random.Random(1))
+    house.send.assert_awaited_once()
+
+
+@pytest.mark.parametrize(
+    ("left", "joined"),
+    [
+        (RACE_LAST_CALL + timedelta(seconds=1), (A,)),
+        (RACE_LAST_CALL - timedelta(seconds=1), tuple(range(1, RACE_MAX_PLAYERS + 1))),
+    ],
+    ids=["too early", "race full"],
+)
+async def test_no_last_call_too_early_or_once_the_race_is_full(
+    db: Database, left: timedelta, joined: tuple[int, ...]
+) -> None:
+    races = RaceRepo(db)
+    race_id = await _joining_race(races, NOW + left, joined)
+    house = _last_call_house()
+    row = await races.get(race_id)
+    assert row is not None
+    guild = cast(discord.Guild, SimpleNamespace(id=GUILD))
+    await advance(_invite_bot(races, house), guild, row, NOW, random.Random(1))
+    house.send.assert_not_awaited()
+
+
+def test_the_last_call_pings_the_role() -> None:
+    role = cast(discord.Role, SimpleNamespace(mention="<@&5>"))
+    text = last_call_text(role, NOW, 2, 3, "LINK")
+    assert text == (
+        f"<@&5> ♪ Race starts <t:{int(NOW.timestamp())}:R>!\n"
+        "・Racers so far: 2 (3 needed). Press **Join** on the invite: LINK"
+    )
 
 
 async def test_a_cut_off_invite_with_no_house_skips_the_race(db: Database) -> None:

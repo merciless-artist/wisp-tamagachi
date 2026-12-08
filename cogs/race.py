@@ -1,9 +1,9 @@
 """Wisp's Music Fest race: members race to give him a ride to the Fest.
 
 One evening a day, Europe's then America's in turn, an invite goes up in the
-House and pings the Caretakers;
-whoever presses Join races in the Races thread, on one embed redrawn every
-turn. The first to the Fest wins a song Wisp makes on his Suno account.
+House and pings the Caretakers ten minutes ahead, with one more ping a minute
+before the start; whoever presses Join races in the Races thread, on one embed
+redrawn every turn. The first to the Fest wins a song Wisp makes on his Suno account.
 Racers who play Rhyme Duel in Español or Français see the race in their
 language too (`wisp.race_text`).
 
@@ -56,12 +56,14 @@ from wisp.rules import (
     RACE_FORWARD,
     RACE_GAMBLE_ODDS,
     RACE_JOIN_TIME,
+    RACE_LAST_CALL,
     RACE_MAX_FAILURES,
     RACE_MAX_PLAYERS,
     RACE_MIN_PLAYERS,
     RACE_SONG_CREDITS,
     RACE_STAFF_COVERS,
     RACE_STAGES,
+    RACE_TEST_JOIN_TIME,
     RACE_TEST_MIN_PLAYERS,
     RACE_TICK,
     RACE_WAIT_ODDS,
@@ -372,9 +374,31 @@ def invite_text(
 
 def _joining_status(deadline: datetime) -> str:
     return (
-        f"Wisp needs a ride to the Music Fest! The race starts {countdown(deadline)}.\n"
+        f"Race starts {countdown(deadline)}! Wisp needs a ride to the Music Fest.\n"
         "Press **Join** to race. First one there wins a song made by Wisp."
     )
+
+
+def last_call_text(
+    role: discord.Role | None, deadline: datetime, joined: int, least: int, link: str
+) -> str:
+    """The ping a minute before the start: how many joined and where to join."""
+    call = f"♪ Race starts {countdown(deadline)}!"
+    return (
+        " ".join(part for part in (role.mention if role else "", call) if part)
+        + f"\n・Racers so far: {joined} ({least} needed). Press **Join** on the "
+        f"invite: {link}"
+    )
+
+
+def _pinging(role: discord.Role | None) -> discord.AllowedMentions:
+    """Mentions that ping `role` alone, or nobody."""
+    return _NO_PING if role is None else discord.AllowedMentions(roles=[role])
+
+
+def _least(row: RaceRow) -> int:
+    """How many racers `row` needs to start."""
+    return RACE_TEST_MIN_PLAYERS if row.is_test else RACE_MIN_PLAYERS
 
 
 async def _invite_role(
@@ -450,8 +474,11 @@ async def _post_invite(
     row: RaceRow,
     now: datetime,
 ) -> None:
-    """Open joining for RACE_JOIN_TIME and put the invite up in the House."""
-    deadline = now + RACE_JOIN_TIME
+    """Open joining and put the invite up in the House.
+
+    Joining lasts RACE_JOIN_TIME, or RACE_TEST_JOIN_TIME for a staff test race.
+    """
+    deadline = now + (RACE_TEST_JOIN_TIME if row.is_test else RACE_JOIN_TIME)
     await bot.races.update(row.id, phase=RacePhase.JOINING, deadline=deadline)
     role = await _invite_role(bot, guild, row)
     message = await house.send(
@@ -463,11 +490,40 @@ async def _post_invite(
             is_test=row.is_test,
         ),
         view=_join_view(row.id),
-        allowed_mentions=(
-            _NO_PING if role is None else discord.AllowedMentions(roles=[role])
-        ),
+        allowed_mentions=_pinging(role),
     )
     await bot.races.update(row.id, invite_message_id=message.id)
+
+
+def _last_call_due(row: RaceRow, now: datetime) -> bool:
+    """Whether to ping once more: joining ends within RACE_LAST_CALL, not full.
+
+    Each race gets one last call.
+    """
+    return (
+        row.last_call_message_id is None
+        and row.invite_message_id is not None
+        and row.deadline is not None
+        and now >= row.deadline - RACE_LAST_CALL
+        and len(row.joined) < RACE_MAX_PLAYERS
+    )
+
+
+async def _last_call(bot: "WispBot", guild: discord.Guild, row: RaceRow) -> None:
+    """Ping the Caretakers in the House a last time, linking the invite.
+
+    Without a House nothing is sent; closing the race deals with that.
+    """
+    house = await _house(bot, guild)
+    if house is None or row.deadline is None or row.invite_message_id is None:
+        return
+    role = await _invite_role(bot, guild, row)
+    link = house.get_partial_message(row.invite_message_id).jump_url
+    message = await house.send(
+        last_call_text(role, row.deadline, len(row.joined), _least(row), link),
+        allowed_mentions=_pinging(role),
+    )
+    await bot.races.update(row.id, last_call_message_id=message.id)
 
 
 async def _join(interaction: discord.Interaction, race_id: int) -> None:
@@ -558,7 +614,7 @@ async def _close_joining(
     house = await _house(bot, guild)
     role = await _invite_role(bot, guild, row)
     cheer = bot.emoji("wisp_excited")
-    least = RACE_TEST_MIN_PLAYERS if row.is_test else RACE_MIN_PLAYERS
+    least = _least(row)
     if len(row.joined) < least or house is None:
         await bot.races.update(
             row.id,
@@ -1339,6 +1395,8 @@ async def advance(
             await _post_lost_invite(bot, guild, row, now)
         case RacePhase.JOINING if row.deadline is None or now >= row.deadline:
             await _close_joining(bot, guild, row, now, rng)
+        case RacePhase.JOINING if _last_call_due(row, now):
+            await _last_call(bot, guild, row)
         case RacePhase.RACING:
             await _play(bot, guild, row, now, rng)
         case RacePhase.FINISHING:

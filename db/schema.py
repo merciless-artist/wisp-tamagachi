@@ -343,6 +343,7 @@ _DEFINITIONS: dict[str, str] = {
         song_url VARCHAR(300) NULL,
         note VARCHAR(200) NULL,
         ended_at DATETIME NULL,
+        last_call_message_id BIGINT NULL,
         PRIMARY KEY (id),
         UNIQUE KEY uq_guild_slot (guild_id, day, slot),
         INDEX idx_phase (phase)
@@ -416,6 +417,7 @@ _ADDED_COLUMNS: dict[str, dict[str, str]] = {
         "frozen_seconds": "DOUBLE NOT NULL DEFAULT 0",
         "is_test": "BOOL NOT NULL DEFAULT 0",
     },
+    "races": {"last_call_message_id": "BIGINT NULL"},
 }
 
 # Indexes added after their table first went live, by table and index name,

@@ -915,9 +915,13 @@ RACE_STAGES: frozenset[Stage] = frozenset(
     {Stage.TEEN, Stage.ADULT, Stage.ROCKSTAR, Stage.OLD_FOGEY}
 )
 RACE_SONG_CREDITS = 10
-# Members have RACE_JOIN_TIME to join. Fewer than RACE_MIN_PLAYERS calls it off;
-# a staff test race needs RACE_TEST_MIN_PLAYERS. One lane per player.
-RACE_JOIN_TIME = timedelta(minutes=2)
+# Members have RACE_JOIN_TIME to join, a staff test race RACE_TEST_JOIN_TIME.
+# RACE_LAST_CALL before joining ends, the Caretakers are pinged once more.
+# Fewer than RACE_MIN_PLAYERS calls it off; a staff test race needs
+# RACE_TEST_MIN_PLAYERS. One lane per player.
+RACE_JOIN_TIME = timedelta(minutes=10)
+RACE_TEST_JOIN_TIME = timedelta(minutes=2)
+RACE_LAST_CALL = timedelta(minutes=1)
 RACE_MIN_PLAYERS = 3
 RACE_TEST_MIN_PLAYERS = 1
 RACE_MAX_PLAYERS = 8
