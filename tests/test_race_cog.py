@@ -9,6 +9,7 @@ from unittest.mock import AsyncMock, MagicMock
 import discord
 import pytest
 
+import cogs.race as race_cog
 from cogs.race import (
     Action,
     RaceButton,
@@ -18,6 +19,7 @@ from cogs.race import (
     advance,
     apply_press,
     board_embed,
+    deliver_song,
     invite_text,
     is_race_day,
     last_call_text,
@@ -28,6 +30,8 @@ from cogs.race import (
     song_description,
     window_bounds,
 )
+from cogs.rooms import RoomError
+from cogs.studio import StudioError
 from db.database import Database
 from db.players import PlayerRepo
 from db.races import RacePhase, RaceRepo, Song
@@ -636,6 +640,129 @@ async def test_the_snitch_deal_runs_from_finder_to_partner() -> None:
 
 def test_the_song_request_names_the_winner() -> None:
     assert "Rosa" in song_description("Rosa")
+
+
+SONG_URL = "https://suno.com/song/abc"
+RACES_THREAD_ID = 70
+
+
+def _place() -> MagicMock:
+    place = MagicMock(spec=discord.Thread)
+    place.send = AsyncMock()
+    return place
+
+
+async def _won_race(races: RaceRepo) -> int:
+    """A finished real race A won, its song still being made."""
+    race_id = await races.start_now(GUILD, NOW, is_test=False)
+    await races.update(
+        race_id,
+        phase=RacePhase.DONE,
+        joined=(A, B),
+        thread_id=RACES_THREAD_ID,
+        state=game.to_json(racing(A, B)),
+        winner_id=A,
+        song=Song.MAKING,
+    )
+    return race_id
+
+
+class SongPlaces:
+    """The three places a winner's song goes, faked, and the bot around them."""
+
+    def __init__(
+        self, races: RaceRepo, monkeypatch: pytest.MonkeyPatch, *, here: bool = True
+    ) -> None:
+        self.races_thread = _place()
+        self.locker = _place()
+        self.jam_space = _place()
+        self.open_room = AsyncMock(return_value=self.locker)
+        self.studio_thread = AsyncMock(return_value=self.jam_space)
+        monkeypatch.setattr(race_cog, "open_room", self.open_room)
+        monkeypatch.setattr(race_cog, "studio_thread", self.studio_thread)
+        winner = SimpleNamespace(id=A, display_name="Rosa")
+        self.guild = SimpleNamespace(
+            id=GUILD,
+            get_member=lambda user_id: winner if here and user_id == A else None,
+            get_thread=lambda thread_id: (
+                self.races_thread if thread_id == RACES_THREAD_ID else None
+            ),
+        )
+        self.bot = SimpleNamespace(
+            races=races,
+            songs=SimpleNamespace(make_song=AsyncMock(return_value=SONG_URL)),
+            get_guild=lambda guild_id: self.guild if guild_id == GUILD else None,
+            report_error=AsyncMock(),
+        )
+
+    async def deliver(self, race_id: int) -> None:
+        row = await self.bot.races.get(race_id)
+        assert row is not None
+        await deliver_song(cast(Any, self.bot), row)
+
+
+async def test_the_winners_song_goes_to_the_race_their_locker_and_jam_space(
+    db: Database, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    races = RaceRepo(db)
+    race_id = await _won_race(races)
+    places = SongPlaces(races, monkeypatch)
+    await places.deliver(race_id)
+    yours = f"♪ {game.tag(racing(A, B), A)}, here's your song from Wisp: {SONG_URL}"
+    for place in (places.races_thread, places.locker):
+        place.send.assert_awaited_once()
+        assert place.send.await_args.args == (yours,)
+        pinged = place.send.await_args.kwargs["allowed_mentions"]
+        assert [user.id for user in pinged.users] == [A]
+    places.open_room.assert_awaited_once()
+    places.studio_thread.assert_awaited_once_with(places.bot, GUILD, "jam_thread_id")
+    places.jam_space.send.assert_awaited_once()
+    jam = places.jam_space.send.await_args
+    assert jam.args == (
+        f"♪ <@{A}> won the Music Fest race, so Wisp made them a song: {SONG_URL}",
+    )
+    assert jam.kwargs["allowed_mentions"].users is False
+    places.bot.report_error.assert_not_awaited()
+    row = await races.get(race_id)
+    assert row is not None
+    assert (row.song, row.song_url) == (Song.POSTED, SONG_URL)
+
+
+@pytest.mark.parametrize(
+    "broken",
+    [
+        RoomError("Open /wisp board first so Wisp can give you a storage locker."),
+        StudioError("Could not open the Studio thread jam_thread_id."),
+    ],
+    ids=["no locker", "no jam space"],
+)
+async def test_a_place_that_fails_is_reported_and_the_rest_still_get_the_song(
+    db: Database, monkeypatch: pytest.MonkeyPatch, broken: Exception
+) -> None:
+    races = RaceRepo(db)
+    race_id = await _won_race(races)
+    places = SongPlaces(races, monkeypatch)
+    lookup = places.open_room if isinstance(broken, RoomError) else places.studio_thread
+    lookup.side_effect = broken
+    await places.deliver(race_id)
+    places.races_thread.send.assert_awaited_once()
+    working = places.jam_space if isinstance(broken, RoomError) else places.locker
+    working.send.assert_awaited_once()
+    places.bot.report_error.assert_awaited_once()
+    assert places.bot.report_error.await_args.args[2] is broken
+
+
+async def test_a_winner_who_left_gets_no_locker_post(
+    db: Database, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    races = RaceRepo(db)
+    race_id = await _won_race(races)
+    places = SongPlaces(races, monkeypatch, here=False)
+    await places.deliver(race_id)
+    places.open_room.assert_not_awaited()
+    places.races_thread.send.assert_awaited_once()
+    places.jam_space.send.assert_awaited_once()
+    places.bot.report_error.assert_not_awaited()
 
 
 # ---

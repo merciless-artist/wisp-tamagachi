@@ -1,5 +1,28 @@
 # Changelog
 
+## 2026-12-07 (Race songs go to the winner's locker and Jam Space; FAQ says 10 minutes)
+
+- **Asked:** Myra asked that the songs Wisp makes for race winners go to his
+  Jam Space and to the winner's private thread, and that the FAQ say 10
+  minutes.
+- Before, the song link was posted only in the Music Fest Races thread. Now
+  `deliver_song` also posts it in the winner's storage locker (pinging them,
+  same line as the Races thread) and in Jam Space, pinging no one:
+  "♪ @winner won the Music Fest race, so Wisp made them a song: <link>"
+  (`jam_song`, with Spanish and French lines like the rest of the race).
+- Each place is posted on its own: a locker that can't be opened (the winner
+  never opened /wisp board) or a Jam Space that can't be reached is reported
+  as an error, and the other places still get the song. A winner who left
+  the server gets no locker post.
+- **FAQ:** the race answer now says the Caretakers are tagged 10 minutes
+  before the start and once more a minute before, that Join works until it
+  starts, and where the song is dropped. The FAQ pictures are re-rendered;
+  the ones after the race answer changed only because the page got longer.
+  The FAQ thread updates when staff run `/wispadmin faq`.
+- Tests: 4 new delivery tests. Race cog 76 passed, race and race text 83
+  passed. flake8, black, isort clean; `mypy --strict` clean for the bot (the
+  only errors are in the art scripts under ASSETS).
+
 ## 2026-12-07 (Race joining opens 10 minutes early, with a last call)
 
 - **Asked:** Myra asked that the race ping people once with "Race starts in

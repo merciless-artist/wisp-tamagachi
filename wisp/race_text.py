@@ -120,6 +120,7 @@ class RaceText:
     prize_song: str
     nobody: str
     song: str
+    jam_song: str
 
     def spaces(self, amount: int) -> str:
         """`amount` with the board's word for one space or several."""
@@ -227,6 +228,7 @@ RACE_TEXT: Final[dict[Language, RaceText]] = {
             "next one."
         ),
         song="♪ {who}, here's your song from Wisp: {url}",
+        jam_song="♪ {who} won the Music Fest race, so Wisp made them a song: {url}",
     ),
     Language.ES: RaceText(
         join="Unirse",
@@ -332,6 +334,10 @@ RACE_TEXT: Final[dict[Language, RaceText]] = {
         prize_song="Wisp le está haciendo una canción ahora mismo.",
         nobody="♪ Nadie llegó al Music Fest esta vez. Wisp irá al próximo.",
         song="♪ {who}, aquí está tu canción de Wisp: {url}",
+        jam_song=(
+            "♪ {who} ganó la carrera del Music Fest, así que Wisp le hizo una "
+            "canción: {url}"
+        ),
     ),
     Language.FR: RaceText(
         join="Rejoindre",
@@ -446,6 +452,10 @@ RACE_TEXT: Final[dict[Language, RaceText]] = {
             "♪ Personne n'est arrivé au Music Fest cette fois. Wisp ira au " "prochain."
         ),
         song="♪ {who}, voici ta chanson de Wisp : {url}",
+        jam_song=(
+            "♪ {who} a gagné la course du Music Fest, alors Wisp lui a fait une "
+            "chanson : {url}"
+        ),
     ),
 }
 

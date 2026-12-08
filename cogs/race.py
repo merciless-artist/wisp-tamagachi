@@ -3,7 +3,8 @@
 One evening a day, Europe's then America's in turn, an invite goes up in the
 House and pings the Caretakers ten minutes ahead, with one more ping a minute
 before the start; whoever presses Join races in the Races thread, on one embed
-redrawn every turn. The first to the Fest wins a song Wisp makes on his Suno account.
+redrawn every turn. The first to the Fest wins a song Wisp makes on his Suno account,
+posted in the Races thread, their storage locker and Jam Space.
 Racers who play Rhyme Duel in Español or Français see the race in their
 language too (`wisp.race_text`).
 
@@ -15,7 +16,7 @@ it up where it was and every button keeps working. The game itself is in
 import asyncio
 import random
 import re
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta
 from enum import StrEnum, auto
@@ -29,8 +30,9 @@ from discord.ext import commands, tasks
 from ai.chain import ProviderError
 from cogs.assets import ASSETS_DIR, MoodGif, mood_image
 from cogs.players import EXPECTED_FAILURES, bot_of, is_frozen, press, say_privately
+from cogs.rooms import RoomError, open_room
 from cogs.staff import StaffContext, guild_of, reply
-from cogs.studio import helper_role
+from cogs.studio import StudioError, helper_role, studio_thread
 from db.races import RacePhase, RaceRow, Song
 from wisp import race as game
 from wisp.chores import is_napping, nap_ends_at
@@ -94,6 +96,8 @@ _CONTEXT: Final = "the Music Fest race"
 _JOIN_CONTEXT: Final = "the race's Join button"
 _BUTTON_CONTEXT: Final = "the race buttons"
 _SONG_CONTEXT: Final = "making the race winner's song"
+_LOCKER_CONTEXT: Final = "posting the race winner's song in their storage locker"
+_JAM_CONTEXT: Final = "posting the race winner's song in Jam Space"
 _CREDITS_CONTEXT: Final = "checking Wisp's Suno credits"
 _JOIN_TEMPLATE: Final = re.compile(r"wisp:race:join:(?P<race>[0-9]+)")
 
@@ -1418,18 +1422,21 @@ def song_description(name: str) -> str:
 
 
 async def deliver_song(bot: "WispBot", row: RaceRow) -> None:
-    """Make the winner's song and post its link in the Races thread.
+    """Make the winner's song and post its link where it belongs.
 
-    The request's key is the race, so asking again after a restart gets the
-    same song instead of paying for another. A failure is posted as an error
-    and the song is marked failed.
+    It goes to the Races thread and the winner's storage locker, pinging
+    them, and to Jam Space with Wisp's other music, pinging no one. A winner
+    who left the server gets no locker post. The request's key is the race,
+    so asking again after a restart gets the same song instead of paying for
+    another. A failure to make it is posted as an error and the song is
+    marked failed; a failed post is reported and the other places still get
+    theirs.
     """
     guild = bot.get_guild(row.guild_id)
     if guild is None or row.winner_id is None or row.state is None:
         return
     winner = row.winner_id
     member = guild.get_member(winner)
-    thread = await _thread_of(guild, row.thread_id)
     try:
         url = await bot.songs.make_song(
             song_description(member.display_name if member else "the winner"),
@@ -1437,18 +1444,54 @@ async def deliver_song(bot: "WispBot", row: RaceRow) -> None:
         )
     except ProviderError as error:
         await bot.races.update(row.id, song=Song.FAILED, note=str(error)[:200])
+        thread = await _thread_of(guild, row.thread_id)
         await bot.report_error(guild, _SONG_CONTEXT, error, where=thread)
         return
     await bot.races.update(row.id, song=Song.POSTED, song_url=url)
-    if thread is not None:
-        race = game.from_json(row.state)
-        who = game.tag(race, winner)
-        await thread.send(
-            in_languages(
-                race.languages, lambda text: text.song.format(who=who, url=url)
-            ),
-            allowed_mentions=discord.AllowedMentions(users=[discord.Object(winner)]),
+    race = game.from_json(row.state)
+    tag = game.tag(race, winner)
+    yours = in_languages(
+        race.languages, lambda text: text.song.format(who=tag, url=url)
+    )
+    pinged = discord.AllowedMentions(users=[discord.Object(winner)])
+    await _post_song(
+        bot, guild, _SONG_CONTEXT, _thread_of(guild, row.thread_id), yours, pinged
+    )
+    if member is not None:
+        await _post_song(
+            bot, guild, _LOCKER_CONTEXT, open_room(bot, guild, member), yours, pinged
         )
+    await _post_song(
+        bot,
+        guild,
+        _JAM_CONTEXT,
+        studio_thread(bot, guild.id, "jam_thread_id"),
+        in_languages(
+            race.languages,
+            lambda text: text.jam_song.format(who=f"<@{winner}>", url=url),
+        ),
+        _NO_PING,
+    )
+
+
+async def _post_song(
+    bot: "WispBot",
+    guild: discord.Guild,
+    context: str,
+    where: Awaitable[discord.abc.Messageable | None],
+    text: str,
+    mentions: discord.AllowedMentions,
+) -> None:
+    """Post the song in one place, or nowhere when the place is gone.
+
+    A failure is reported, not raised, so the next place still gets the song.
+    """
+    try:
+        place = await where
+        if place is not None:
+            await place.send(text, allowed_mentions=mentions)
+    except (RoomError, StudioError, discord.HTTPException) as error:
+        await bot.report_error(guild, context, error)
 
 
 # ---
