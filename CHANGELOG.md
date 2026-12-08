@@ -1,5 +1,28 @@
 # Changelog
 
+## 2026-12-08 (Race joining is 5 minutes; a Start now button)
+
+- **Asked:** Myra asked for 5 minutes to join every race (was 10, her
+  2026-12-07 pick) and a Start now button on every race, which anyone can
+  press once 3 players have joined.
+- `RACE_JOIN_TIME` is 5 minutes, for scheduled races and `!wisp race`. A
+  test race (`!wisp racetest`) keeps its 2 minutes. The last call still
+  comes a minute before the start.
+- The invite has a blue **Start now** button next to Join
+  (`StartNowButton`, custom id `wisp:race:start:<race>`, registered so it
+  works after a restart), labeled "Start now ・ Empezar ya ・ Commencer".
+  With enough racers (3, or 1 for a test race) it moves the join deadline
+  to now and tells the presser "The race is starting!"; the next race tick
+  (3 seconds) starts the race as if time had run out. With fewer it says
+  privately how many are needed and how many joined, and the race keeps
+  waiting. After joining closes it says joining is closed. Answers are in
+  the presser's Rhyme Duel language, like Join.
+- **FAQ:** the race answer says 5 minutes and mentions Start now. Only
+  picture `09_games_4.png` changed. The FAQ thread updates when staff run
+  `/wispadmin faq`.
+- Tests: 7 new Start now tests, a label test, and the template test checks
+  a Start now id isn't read as a board button.
+
 ## 2026-12-08 (Lonely tags the Caretakers; an on/off switch under every tag)
 
 - **Asked:** Myra wants WiSP to tag the Caretakers when he's lonely too, and

@@ -16,6 +16,7 @@ __all__ = [
     "JOIN_LABEL",
     "RACE_TEXT",
     "RaceText",
+    "START_LABEL",
     "every_language",
     "in_languages",
     "label",
@@ -44,6 +45,9 @@ class RaceText:
     race_full: str
     already_in: str
     joined: str
+    start: str
+    start_too_few: str
+    starting: str
     racing: str
 
     last_turn: str
@@ -134,6 +138,11 @@ RACE_TEXT: Final[dict[Language, RaceText]] = {
         race_full="♪ The race is full. Catch the next one!",
         already_in="♪ You're already in. Your color is {circle}.",
         joined="♪ You're in! Your color is {circle}. The race starts {when}.",
+        start="Start now",
+        start_too_few=(
+            "♪ The race needs {least} racers to start. {joined} joined so far."
+        ),
+        starting="♪ The race is starting!",
         racing="♪ {tags} you're racing! Pick your move on the board.",
         last_turn="**Last turn**",
         turn_ends="**Turn {turn}** ends {when}",
@@ -236,6 +245,11 @@ RACE_TEXT: Final[dict[Language, RaceText]] = {
         race_full="♪ La carrera está llena. ¡Únete a la próxima!",
         already_in="♪ Ya estás dentro. Tu color es {circle}.",
         joined="♪ ¡Estás dentro! Tu color es {circle}. La carrera empieza {when}.",
+        start="Empezar ya",
+        start_too_few=(
+            "♪ La carrera necesita {least} corredores para empezar. Van {joined}."
+        ),
+        starting="♪ ¡La carrera empieza!",
         racing="♪ {tags} ¡están en la carrera! Elige tu jugada en el tablero.",
         last_turn="**Turno anterior**",
         turn_ends="**Turno {turn}**: termina {when}",
@@ -348,6 +362,12 @@ RACE_TEXT: Final[dict[Language, RaceText]] = {
             "♪ Tu es dans la course ! Ta couleur est {circle}. La course "
             "commence {when}."
         ),
+        start="Commencer",
+        start_too_few=(
+            "♪ La course a besoin de {least} coureurs pour commencer. "
+            "Inscrits pour l'instant : {joined}."
+        ),
+        starting="♪ La course commence !",
         racing=(
             "♪ {tags} vous êtes dans la course ! Choisissez votre coup sur le "
             "plateau."
@@ -460,6 +480,9 @@ RACE_TEXT: Final[dict[Language, RaceText]] = {
 }
 
 JOIN_LABEL: Final = _LABEL_JOIN.join(RACE_TEXT[language].join for language in Language)
+START_LABEL: Final = _LABEL_JOIN.join(
+    RACE_TEXT[language].start for language in Language
+)
 
 # ---
 # Putting the languages together

@@ -11,6 +11,7 @@ from wisp.language import Language
 from wisp.race_text import (
     JOIN_LABEL,
     RACE_TEXT,
+    START_LABEL,
     RaceText,
     every_language,
     in_languages,
@@ -106,6 +107,10 @@ def test_a_member_with_no_language_gets_english(
 
 def test_join_reads_in_all_three_languages() -> None:
     assert JOIN_LABEL == "Join ・ Unirse ・ Rejoindre"
+
+
+def test_start_now_reads_in_all_three_languages() -> None:
+    assert START_LABEL == "Start now ・ Empezar ya ・ Commencer"
 
 
 @pytest.mark.parametrize(

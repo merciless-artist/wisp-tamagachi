@@ -918,8 +918,9 @@ RACE_SONG_CREDITS = 10
 # Members have RACE_JOIN_TIME to join, a staff test race RACE_TEST_JOIN_TIME.
 # RACE_LAST_CALL before joining ends, the Caretakers are pinged once more.
 # Fewer than RACE_MIN_PLAYERS calls it off; a staff test race needs
-# RACE_TEST_MIN_PLAYERS. One lane per player.
-RACE_JOIN_TIME = timedelta(minutes=10)
+# RACE_TEST_MIN_PLAYERS. One lane per player. Once enough have joined, anyone
+# can press Start now to end joining early.
+RACE_JOIN_TIME = timedelta(minutes=5)
 RACE_TEST_JOIN_TIME = timedelta(minutes=2)
 RACE_LAST_CALL = timedelta(minutes=1)
 RACE_MIN_PLAYERS = 3

@@ -1,8 +1,9 @@
 """Wisp's Music Fest race: members race to give him a ride to the Fest.
 
 One evening a day, Europe's then America's in turn, an invite goes up in the
-House and pings the Caretakers ten minutes ahead, with one more ping a minute
-before the start; whoever presses Join races in the Races thread, on one embed
+House and pings the Caretakers five minutes ahead, with one more ping a minute
+before the start; once enough have joined, anyone can press Start now to go
+early. Whoever presses Join races in the Races thread, on one embed
 redrawn every turn. The first to the Fest wins a song Wisp makes on his Suno account,
 posted in the Races thread, their storage locker and Jam Space.
 Racers who play Rhyme Duel in Español or Français see the race in their
@@ -41,6 +42,7 @@ from wisp.life import Life, Phase
 from wisp.race import LANES, Choice, EventKind, Move, Race, Refusal
 from wisp.race_text import (
     JOIN_LABEL,
+    START_LABEL,
     RaceText,
     every_language,
     in_languages,
@@ -100,6 +102,8 @@ _LOCKER_CONTEXT: Final = "posting the race winner's song in their storage locker
 _JAM_CONTEXT: Final = "posting the race winner's song in Jam Space"
 _CREDITS_CONTEXT: Final = "checking Wisp's Suno credits"
 _JOIN_TEMPLATE: Final = re.compile(r"wisp:race:join:(?P<race>[0-9]+)")
+_START_CONTEXT: Final = "the race's Start now button"
+_START_TEMPLATE: Final = re.compile(r"wisp:race:start:(?P<race>[0-9]+)")
 
 _EMBED_TEXT_LIMIT: Final = 4096
 """The most text Discord takes in an embed's description."""
@@ -417,6 +421,7 @@ async def _invite_role(
 def _join_view(race_id: int) -> discord.ui.View:
     view = discord.ui.View(timeout=None)
     view.add_item(JoinButton(race_id))
+    view.add_item(StartNowButton(race_id))
     return view
 
 
@@ -604,6 +609,71 @@ class JoinButton(
         """Join whoever pressed it."""
         await press(
             interaction, _JOIN_CONTEXT, lambda pressed: _join(pressed, self.race_id)
+        )
+
+
+async def _start_now(interaction: discord.Interaction, race_id: int) -> None:
+    """End joining now when enough have joined, or say why not.
+
+    Joining ends by moving its deadline to now; the next race tick starts the
+    race, as it would have at the deadline.
+    """
+    bot = bot_of(interaction)
+    await interaction.response.defer(ephemeral=True, thinking=True)
+    text = await _presser_text(bot, interaction.guild_id, interaction.user.id)
+    now = discord.utils.utcnow()
+    async with _lock(race_id):
+        row = await bot.races.get(race_id)
+        if (
+            row is None
+            or row.phase is not RacePhase.JOINING
+            or row.deadline is None
+            or now >= row.deadline
+        ):
+            answer = text.join_closed
+        elif len(row.joined) < _least(row):
+            answer = text.start_too_few.format(
+                least=_least(row), joined=len(row.joined)
+            )
+        else:
+            await bot.races.update(race_id, deadline=now)
+            answer = text.starting
+    await say_privately(interaction, answer)
+
+
+class StartNowButton(
+    discord.ui.DynamicItem[discord.ui.Button["discord.ui.View"]],
+    template=_START_TEMPLATE,
+):
+    """The invite's Start now button; anyone may press it once enough joined."""
+
+    def __init__(self, race_id: int) -> None:
+        super().__init__(
+            discord.ui.Button(
+                label=START_LABEL,
+                style=discord.ButtonStyle.primary,
+                custom_id=f"wisp:race:start:{race_id}",
+            )
+        )
+        self.race_id = race_id
+
+    @classmethod
+    async def from_custom_id(
+        cls,
+        interaction: discord.Interaction,
+        item: discord.ui.Item[discord.ui.View],
+        match: re.Match[str],
+        /,
+    ) -> "StartNowButton":
+        """Rebuild the button after a restart."""
+        return cls(int(match["race"]))
+
+    async def callback(self, interaction: discord.Interaction) -> None:
+        """Start the race for whoever pressed it, when enough joined."""
+        await press(
+            interaction,
+            _START_CONTEXT,
+            lambda pressed: _start_now(pressed, self.race_id),
         )
 
 
@@ -1650,4 +1720,4 @@ async def setup(bot: "WispBot") -> None:
     await bot.add_cog(RaceLoop(bot))
     bot.add_command(race_now)
     bot.add_command(race_test)
-    bot.add_dynamic_items(JoinButton, RaceButton)
+    bot.add_dynamic_items(JoinButton, StartNowButton, RaceButton)

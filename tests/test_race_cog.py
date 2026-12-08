@@ -330,7 +330,7 @@ async def test_an_invite_a_restart_cut_off_is_posted_with_the_whole_join_time(
     assert after.deadline == NOW + RACE_TEST_JOIN_TIME
 
 
-async def test_a_real_race_opens_joining_ten_minutes_ahead_and_pings(
+async def test_a_real_race_opens_joining_five_minutes_ahead_and_pings(
     db: Database,
 ) -> None:
     races = RaceRepo(db)
@@ -469,6 +469,135 @@ def test_a_test_invite_says_so_and_pings_nobody() -> None:
 
 
 # ---
+# Start now
+# ---
+
+
+def _press_start_bot(races: RaceRepo, language: Language | None) -> Any:
+    """Enough of a bot for a member who plays Rhyme Duel in `language`."""
+    return SimpleNamespace(
+        races=races,
+        players=SimpleNamespace(
+            get=AsyncMock(return_value=SimpleNamespace(rhyme_language=language))
+        ),
+    )
+
+
+async def _press_start(
+    races: RaceRepo, race_id: int, language: Language | None = None
+) -> list[str]:
+    """Press Start now on the race's invite; return what the presser was told."""
+    interaction = MagicMock(spec=discord.Interaction)
+    interaction.client = _press_start_bot(races, language)
+    interaction.guild_id = GUILD
+    interaction.user = SimpleNamespace(id=A)
+    interaction.response = MagicMock()
+    interaction.response.is_done.return_value = True
+    interaction.response.defer = AsyncMock()
+    interaction.followup = MagicMock()
+    interaction.followup.send = AsyncMock()
+    await race_cog.StartNowButton(race_id).callback(interaction)
+    interaction.response.defer.assert_awaited_once_with(ephemeral=True, thinking=True)
+    for call in interaction.followup.send.await_args_list:
+        assert call.kwargs["ephemeral"] is True
+    return [str(call.args[0]) for call in interaction.followup.send.await_args_list]
+
+
+async def _real_joining_race(
+    races: RaceRepo, deadline: datetime, joined: tuple[int, ...]
+) -> int:
+    """A real race with its invite up, joining until `deadline`."""
+    race_id = await races.start_now(GUILD, NOW, is_test=False)
+    await races.update(
+        race_id,
+        phase=RacePhase.JOINING,
+        deadline=deadline,
+        invite_message_id=INVITE_ID,
+        joined=joined,
+    )
+    return race_id
+
+
+async def test_the_invite_has_join_then_start_now() -> None:
+    join, start = race_cog._join_view(RACE_ID).children
+    assert isinstance(join, race_cog.JoinButton)
+    assert isinstance(start, race_cog.StartNowButton)
+    assert start.item.label == "Start now ・ Empezar ya ・ Commencer"
+    assert start.item.custom_id == f"wisp:race:start:{RACE_ID}"
+
+
+async def test_start_now_is_rebuilt_from_its_custom_id() -> None:
+    template = race_cog.StartNowButton.__discord_ui_compiled_template__
+    match = template.fullmatch(f"wisp:race:start:{RACE_ID}")
+    assert match is not None
+    rebuilt = await race_cog.StartNowButton.from_custom_id(
+        MagicMock(), MagicMock(), match
+    )
+    assert rebuilt.race_id == RACE_ID
+
+
+async def test_start_now_with_enough_racers_ends_joining_now(db: Database) -> None:
+    races = RaceRepo(db)
+    later = discord.utils.utcnow() + RACE_JOIN_TIME
+    race_id = await _real_joining_race(races, later, (A, B, C))
+
+    answers = await _press_start(races, race_id)
+
+    assert answers == ["♪ The race is starting!"]
+    after = await races.get(race_id)
+    assert after is not None
+    assert after.phase is RacePhase.JOINING
+    assert after.deadline is not None
+    assert after.deadline <= discord.utils.utcnow()
+
+
+async def test_start_now_with_too_few_racers_keeps_waiting(db: Database) -> None:
+    races = RaceRepo(db)
+    later = discord.utils.utcnow() + RACE_JOIN_TIME
+    race_id = await _real_joining_race(races, later, (A, B))
+    before = await races.get(race_id)
+
+    answers = await _press_start(races, race_id)
+
+    assert answers == ["♪ The race needs 3 racers to start. 2 joined so far."]
+    assert await races.get(race_id) == before
+
+
+async def test_a_test_race_starts_now_with_one_racer(db: Database) -> None:
+    races = RaceRepo(db)
+    later = discord.utils.utcnow() + RACE_TEST_JOIN_TIME
+    race_id = await _joining_race(races, later, (A,))
+
+    assert await _press_start(races, race_id) == ["♪ The race is starting!"]
+
+
+async def test_start_now_after_joining_closed_changes_nothing(db: Database) -> None:
+    races = RaceRepo(db)
+    race_id = await _real_joining_race(
+        races, discord.utils.utcnow() - timedelta(seconds=1), (A, B, C)
+    )
+    before = await races.get(race_id)
+
+    answers = await _press_start(races, race_id)
+
+    assert answers == ["♪ Joining this race is closed."]
+    assert await races.get(race_id) == before
+
+
+async def test_start_now_answers_in_the_pressers_language(db: Database) -> None:
+    races = RaceRepo(db)
+    later = discord.utils.utcnow() + RACE_JOIN_TIME
+    race_id = await _real_joining_race(races, later, (A,))
+
+    answers = await _press_start(races, race_id, Language.FR)
+
+    assert answers == [
+        "♪ La course a besoin de 3 coureurs pour commencer. "
+        "Inscrits pour l'instant : 1."
+    ]
+
+
+# ---
 # The board
 # ---
 
@@ -541,6 +670,7 @@ async def test_a_taken_bonus_shows_who_and_locks() -> None:
         ("wisp:race:7:3:aim:22", ("7", "3", "aim", "22")),
         ("wisp:race:7:3:dance", None),
         ("wisp:race:join:7", None),
+        ("wisp:race:start:7", None),
     ],
 )
 def test_the_button_template_reads_its_custom_id(
