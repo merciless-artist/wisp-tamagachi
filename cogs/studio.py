@@ -793,6 +793,18 @@ def helper_role(guild: discord.Guild | None, settings: Settings) -> discord.Role
     return guild.get_role(settings.helper_role_id)
 
 
+async def help_ping_role(bot: "WispBot", guild_id: int, life: Life) -> int | None:
+    """The role a House post asking for the Caretakers pings, or None for no ping.
+
+    There is none when no helper role is set or it was deleted, and a staff
+    test life pings nobody.
+    """
+    if life.is_test:
+        return None
+    role = helper_role(bot.get_guild(guild_id), await bot.settings.get(guild_id))
+    return None if role is None else role.id
+
+
 def cannot_ping_line(
     role: discord.Role, house: discord.abc.GuildChannel | None, me: discord.Member
 ) -> list[str]:

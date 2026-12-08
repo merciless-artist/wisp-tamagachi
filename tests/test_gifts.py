@@ -4,7 +4,7 @@ Discord objects are fakes; the repositories are the real ones.
 """
 
 import random
-from collections.abc import Iterator
+from collections.abc import AsyncIterator, Iterator
 from datetime import timedelta
 from pathlib import Path
 from typing import Any, cast
@@ -70,8 +70,10 @@ USER_ID = 1
 OTHER_USER_ID = 2
 NEWCOMER_ID = 3
 QUALIFYING_ROLE = 7
+HELPER_ROLE = 8
 NO_PING = discord.AllowedMentions.none().to_dict()
 PING_GIVER = {"parse": [], "users": [USER_ID]}
+PING_GIVER_AND_HELPERS = {"parse": [], "users": [USER_ID], "roles": [HELPER_ROLE]}
 ASSETS = Path(__file__).resolve().parent.parent / "ASSETS"
 KEEP = 0.0
 PASS = 0.99
@@ -102,12 +104,24 @@ class FixedRandom(random.Random):
         return self.roll
 
 
+async def _nothing_pinned(**_: object) -> AsyncIterator[discord.Message]:
+    return
+    yield
+
+
 class FakeServer:
-    """A guild with Wisp's House."""
+    """A guild with Wisp's House, where nothing is pinned yet.
+
+    `posted` is what every House post returns.
+    """
 
     def __init__(self) -> None:
         self.house = MagicMock(spec=discord.TextChannel)
-        self.house.send = AsyncMock()
+        self.house.pins.side_effect = _nothing_pinned
+        self.posted = MagicMock(spec=discord.Message)
+        self.posted.channel = self.house
+        self.posted.pin = AsyncMock()
+        self.house.send = AsyncMock(return_value=self.posted)
         self.guild = MagicMock(spec=discord.Guild)
         self.guild.id = GUILD_ID
         self.guild.get_channel_or_thread.side_effect = {HOUSE_ID: self.house}.get
@@ -355,11 +369,13 @@ def gift_lines(text: str) -> list[str]:
     return lines[start : lines.index(FRAME.footer)]
 
 
-def house_post(server: FakeServer) -> tuple[str, dict[str, Any]]:
-    """The one House post about a gift, checked to ping only its giver."""
+def house_post(
+    server: FakeServer, pinged: dict[str, Any] = PING_GIVER
+) -> tuple[str, dict[str, Any]]:
+    """The one House post about a gift, checked to ping only `pinged`."""
     server.house.send.assert_awaited_once()
     call = server.house.send.await_args
-    assert call.kwargs["allowed_mentions"].to_dict() == PING_GIVER
+    assert call.kwargs["allowed_mentions"].to_dict() == pinged
     return cast(str, call.args[0]), call.kwargs
 
 
@@ -1516,10 +1532,41 @@ async def test_a_kept_tv_shows_his_stages_tv_and_its_shows_first_episode(
         f"♪ Now on Wisp's TV: {show}, episode 1\n{link}"
     )
     assert kwargs["file"].filename == f"tech_tv_{stage.value}.png"
+    server.posted.pin.assert_awaited_once()
     life = await current_life(bot)
     assert life.id is not None
     (kept,) = await bot.gifts.kept(GUILD_ID, life.id)
     assert kept.stage is stage
+
+
+async def test_a_kept_tv_tags_the_helper_role_on_its_first_episode(
+    bot: app.WispBot, server: FakeServer
+) -> None:
+    role = MagicMock(spec=discord.Role, id=HELPER_ROLE)
+    server.guild.get_role.side_effect = {HELPER_ROLE: role}.get
+    await bot.settings.update(GUILD_ID, helper_role_id=HELPER_ROLE)
+    await lay(bot, stage=Stage.BABY)
+    say(bot)
+
+    await give(bot, "tech_tv")
+
+    text, _kwargs = house_post(server, PING_GIVER_AND_HELPERS)
+    assert text.endswith(
+        f"<@&{HELPER_ROLE}> ♪ Now on Wisp's TV: Llama Brain, episode 1\n"
+        "https://www.youtube.com/watch?v=U1jUICPWMYU"
+    )
+
+
+async def test_a_gift_that_is_not_his_tv_is_not_pinned(
+    bot: app.WispBot, server: FakeServer
+) -> None:
+    await lay(bot)
+    say(bot)
+
+    await give(bot, BOOK.key)
+
+    house_post(server)
+    server.posted.pin.assert_not_awaited()
 
 
 async def test_the_tv_he_asks_for_is_kept_on_a_bad_roll_and_a_full_day(

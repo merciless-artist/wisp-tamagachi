@@ -1,5 +1,28 @@
 # Changelog
 
+## 2026-12-07 (New TV episodes tag the Caretakers)
+
+- **Asked:** Myra wants members alerted to each new episode, since they'll
+  be quizzed on the shows. She picked tagging the Caretakers (the helper
+  role) over pinging everyone.
+- Every new episode post now starts with the helper role and pings only it
+  (and, on the gift post, the giver too). That covers both places an episode
+  airs: growing into a stage, and episode 1 inside the "kept your TV" gift
+  post.
+- Fixed a gap in the pin change below: episode 1 airs in the gift post, which
+  was never pinned. It is now pinned like the others (`pin_episode`, now
+  public in `cogs/announce.py`, used by `cogs/gifts.py`).
+- A staff test life (`!wisp testlife`) neither tags nor pins, so a test can't
+  take a real episode's pin.
+- `help_ping_role` moved from `cogs/help_pings.py` to `cogs/studio.py` next
+  to `helper_role`: announce can't import help_pings without a loop. The
+  "Help pings are on" message now mentions new TV episodes too.
+- Live check (read-only database query): this life got the TV as an Adult
+  on Dec 6, so Zephyrine Show episodes 1 and 2 have aired. Both went up
+  before pinning existed and are not pinned.
+- Tests: 4 new (episode post tags and pins, test life doesn't, gift post
+  tags the role, a non-TV gift isn't pinned).
+
 ## 2026-12-07 (WiSP pins each TV episode in the House)
 
 - **Asked:** Myra asked that WiSP pin his TV shows so people can find them

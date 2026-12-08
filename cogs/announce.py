@@ -21,7 +21,7 @@ from cogs.assets import (
 )
 from cogs.pictures import Picture, art_kwargs, life_image, sick_image
 from cogs.speech import ai_reply, poke_view
-from cogs.studio import StudioError, studio_thread
+from cogs.studio import StudioError, help_ping_role, studio_thread
 from db.keepsakes import Keepsake, KeepsakeKind
 from db.players import Player
 from wisp.gifts import Episode, named, tv_episode, tv_line
@@ -442,7 +442,8 @@ async def _next_episode(
 
     Only a TV kept this life plays, with the stage it was kept at known, and
     a stage he skipped skips no episode; its picture for `stage` comes with
-    it when the art exists, and the post is pinned. A database failure is
+    it when the art exists. The post tags the helper role and is pinned. A
+    database failure is
     reported in Wisp's House and never stops the events after it.
     """
     if life.id is None:
@@ -458,19 +459,40 @@ async def _next_episode(
     episode = tv_episode(tv.stage, stage, skipped_stages(life))
     if episode is None:
         return
-    posted = await house.say(tv_line(episode), gift_art(GIFT_BY_KEY[tv.gift], stage))
+    role_id = await help_ping_role(bot, guild_id, life)
+    posted = await house.say(
+        episode_line(episode, role_id),
+        gift_art(GIFT_BY_KEY[tv.gift], stage),
+        ping_role=role_id,
+    )
     if posted is not None:
-        await _pin_episode(bot, guild_id, posted, episode)
+        await pin_episode(bot, guild_id, life, posted, episode)
 
 
-async def _pin_episode(
-    bot: "WispBot", guild_id: int, posted: discord.Message, episode: Episode
+def episode_line(episode: Episode, role_id: int | None) -> str:
+    """The TV line, tagging the helper role first when there is one.
+
+    The Caretakers are tagged so they can watch it before the TV quiz.
+    """
+    line = tv_line(episode)
+    return line if role_id is None else f"<@&{role_id}> {line}"
+
+
+async def pin_episode(
+    bot: "WispBot",
+    guild_id: int,
+    life: Life,
+    posted: discord.Message,
+    episode: Episode,
 ) -> None:
     """Pin the TV post, so members can find the episode to watch it later.
 
     Each episode keeps one pin: Wisp's older pinned post of the same episode,
-    from an earlier life, is unpinned. A failure is reported, never raised.
+    from an earlier life, is unpinned. A staff test life pins nothing, so it
+    never takes a real episode's pin. A failure is reported, never raised.
     """
+    if life.is_test:
+        return
     try:
         async for old in posted.channel.pins(limit=None):
             if (

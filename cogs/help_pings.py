@@ -2,9 +2,9 @@
 
 Staff choose the role with `!wisp helperrole`. A member gets it the first time
 a track of theirs feeds Wisp (feeding already needs /wisp board opened), and
-Wisp's House posts for a mess, a tantrum and lights off ping it. A member who
-fed him turns it off and on again with the button under their board, and one
-who turned it off is never given it again by Wisp.
+Wisp's House posts for a mess, a tantrum, lights off and a new episode on his
+TV ping it. A member who fed him turns it off and on again with the button
+under their board, and one who turned it off is never given it again by Wisp.
 """
 
 import logging
@@ -18,7 +18,6 @@ from cogs.groups import require_guild
 from cogs.players import bot_of, press, say_privately
 from cogs.staff import StaffContext, guild_of, reply
 from cogs.studio import cannot_ping_line, helper_role
-from wisp.life import Life
 
 if TYPE_CHECKING:
     from app import WispBot
@@ -34,7 +33,7 @@ _ON_REASON: Final = "Turned help pings on"
 _OFF_REASON: Final = "Turned help pings off"
 _ON: Final = (
     "♪ Help pings are on. Wisp pings you when he needs a hand with a mess, "
-    "a tantrum or the lights."
+    "a tantrum or the lights, and when a new episode is on his TV."
 )
 _OFF: Final = (
     "♪ Help pings are off, and Wisp won't give them back on his own. "
@@ -59,18 +58,6 @@ _CANNOT_GIVE: Final = (
 def holds_role(member: discord.Member, role: discord.Role) -> bool:
     """Whether `member` holds `role`."""
     return any(held.id == role.id for held in member.roles)
-
-
-async def help_ping_role(bot: "WispBot", guild_id: int, life: Life) -> int | None:
-    """The role a House post asking for a hand pings, or None for no ping.
-
-    There is none when no helper role is set or it was deleted, and a staff
-    test life pings nobody.
-    """
-    if life.is_test:
-        return None
-    role = helper_role(bot.get_guild(guild_id), await bot.settings.get(guild_id))
-    return None if role is None else role.id
 
 
 async def give_on_feed(

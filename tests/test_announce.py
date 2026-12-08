@@ -58,6 +58,13 @@ HOUSE_ID = 20
 GENERAL_ID = 21
 POSTED_ID = 22
 WISP_ID = 23
+HELPER_ROLE = 24
+HELP_PING = discord.AllowedMentions(
+    everyone=False,
+    users=False,
+    roles=[discord.Object(HELPER_ROLE)],
+    replied_user=False,
+).to_dict()
 STATUS_ID = 60
 INTERACTION_ID = 64
 TRACKS_ID = 22
@@ -1625,6 +1632,44 @@ async def test_a_failed_pin_is_reported_and_the_episode_stays_posted(
     bot.report_error.assert_awaited_once_with(
         server.guild, "pinning the episode on Wisp's TV", refused
     )
+
+
+async def test_the_episode_post_tags_the_helper_role_and_pings_only_it(
+    bot: app.WispBot, server: FakeServer, assets: Path
+) -> None:
+    role = MagicMock(spec=discord.Role, id=HELPER_ROLE)
+    server.guild.get_role.side_effect = {HELPER_ROLE: role}.get
+    await bot.settings.update(GUILD_ID, helper_role_id=HELPER_ROLE)
+    life = await growing_life(bot)
+    await kept_tv(bot, life, Stage.CHILD)
+
+    await post_events(bot, GUILD_ID, [Event(EventKind.STAGE_UP, Stage.TEEN)])
+
+    _grew, tv = server.house.send.await_args_list
+    assert tv.args[0].startswith(
+        f"<@&{HELPER_ROLE}> ♪ Now on Wisp's TV: Llama Brain, episode 2\n"
+    )
+    assert tv.kwargs["allowed_mentions"].to_dict() == HELP_PING
+    server.posted.pin.assert_awaited_once()
+
+
+async def test_a_test_life_episode_pings_nobody_and_is_not_pinned(
+    bot: app.WispBot, server: FakeServer, assets: Path
+) -> None:
+    role = MagicMock(spec=discord.Role, id=HELPER_ROLE)
+    server.guild.get_role.side_effect = {HELPER_ROLE: role}.get
+    await bot.settings.update(GUILD_ID, helper_role_id=HELPER_ROLE)
+    life = await growing_life(bot)
+    life.is_test = True
+    await bot.lives.save(GUILD_ID, life)
+    await kept_tv(bot, life, Stage.CHILD)
+
+    await post_events(bot, GUILD_ID, [Event(EventKind.STAGE_UP, Stage.TEEN)])
+
+    _grew, tv = server.house.send.await_args_list
+    assert tv.args[0].startswith("♪ Now on Wisp's TV: Llama Brain, episode 2\n")
+    assert sends_without_pinging(tv.kwargs)
+    server.posted.pin.assert_not_awaited()
 
 
 @pytest.mark.parametrize(

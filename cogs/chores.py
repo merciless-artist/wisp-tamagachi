@@ -17,7 +17,6 @@ import discord
 from cogs.announce import edit_in_house, remember, say_in_house
 from cogs.assets import MoodGif, cleaned_gif, moment_image, mood_image, nap_image
 from cogs.groups import require_guild
-from cogs.help_pings import help_ping_role
 from cogs.players import (
     EXPECTED_FAILURES,
     Refusal,
@@ -29,6 +28,7 @@ from cogs.players import (
     say_privately,
     test_press,
 )
+from cogs.studio import help_ping_role
 from wisp.chores import (
     ChoreEvent,
     ChoreEventKind,

@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING, Final
 import discord
 from discord.ext import commands
 
-from cogs.announce import post_in_house
+from cogs.announce import episode_line, pin_episode, post_in_house
 from cogs.assets import gift_art
 from cogs.players import (
     Refusal,
@@ -21,6 +21,7 @@ from cogs.players import (
     require_unfrozen,
     too_poor_text,
 )
+from cogs.studio import help_ping_role
 from db.activity import InteractionKind
 from db.players import Player
 from wisp.chores import is_napping
@@ -31,7 +32,6 @@ from wisp.gifts import (
     decide,
     named,
     tv_episode,
-    tv_line,
     with_article,
 )
 from wisp.life import Life, Meter, Phase, add_growth, change_meter, mood
@@ -359,7 +359,8 @@ async def announce_gift(
     what the gift did for the whole House to see. A gift
     he keeps while he naps gets a sleepy line; one he passes on keeps its own
     line, so the post never says he hugged a gift that went back. A kept TV
-    shows his stage's TV and links the first episode of his stage's show.
+    shows his stage's TV and links the first episode of his stage's show,
+    tagging the helper role, and the post is pinned.
     """
     feeling = mood(given.life)
     title = given.gift.title
@@ -381,18 +382,23 @@ async def announce_gift(
             )
         )
     stage = given.life.stage
-    episode = tv_episode(stage, stage) if given.gift.grows else None
-    if kept and episode is not None:
-        lines.append(tv_line(episode))
+    episode = tv_episode(stage, stage) if kept and given.gift.grows else None
+    role_id = None
+    if episode is not None:
+        role_id = await help_ping_role(bot, guild_id, given.life)
+        lines.append(episode_line(episode, role_id))
     if not kept:
         lines.append(_BACK_IN_VAULT)
-    await post_in_house(
+    posted = await post_in_house(
         bot,
         guild_id,
         "\n".join(lines),
         image=gift_art(given.gift, stage) if kept else None,
         ping=giver,
+        ping_role=role_id,
     )
+    if posted is not None and episode is not None:
+        await pin_episode(bot, guild_id, given.life, posted, episode)
 
 
 async def setup(bot: "WispBot") -> None:
