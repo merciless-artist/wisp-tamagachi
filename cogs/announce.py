@@ -24,7 +24,7 @@ from cogs.speech import ai_reply, poke_view
 from cogs.studio import StudioError, studio_thread
 from db.keepsakes import Keepsake, KeepsakeKind
 from db.players import Player
-from wisp.gifts import named, tv_episode, tv_line
+from wisp.gifts import Episode, named, tv_episode, tv_line
 from wisp.life import (
     Event,
     EventKind,
@@ -78,6 +78,7 @@ _GENERAL_NEWS: Final = (
 _PING_EVERYONE: Final = discord.AllowedMentions(everyone=True, users=False, roles=False)
 _GENERAL_CONTEXT: Final = "sharing Wisp's new stage in general chat"
 _TV_CONTEXT: Final = "putting the next episode on Wisp's TV"
+_PIN_TV_CONTEXT: Final = "pinning the episode on Wisp's TV"
 _TV_WISH_CONTEXT: Final = "asking for Wisp's TV"
 _GROWN: Final = frozenset({EventKind.STAGE_UP, EventKind.GREW_OLD})
 _STAGE_KEEPSAKES: Final = {
@@ -441,8 +442,8 @@ async def _next_episode(
 
     Only a TV kept this life plays, with the stage it was kept at known, and
     a stage he skipped skips no episode; its picture for `stage` comes with
-    it when the art exists. A database failure
-    is reported in Wisp's House and never stops the events after it.
+    it when the art exists, and the post is pinned. A database failure is
+    reported in Wisp's House and never stops the events after it.
     """
     if life.id is None:
         return
@@ -455,8 +456,32 @@ async def _next_episode(
     if tv is None or tv.stage is None:
         return
     episode = tv_episode(tv.stage, stage, skipped_stages(life))
-    if episode is not None:
-        await house.say(tv_line(episode), gift_art(GIFT_BY_KEY[tv.gift], stage))
+    if episode is None:
+        return
+    posted = await house.say(tv_line(episode), gift_art(GIFT_BY_KEY[tv.gift], stage))
+    if posted is not None:
+        await _pin_episode(bot, guild_id, posted, episode)
+
+
+async def _pin_episode(
+    bot: "WispBot", guild_id: int, posted: discord.Message, episode: Episode
+) -> None:
+    """Pin the TV post, so members can find the episode to watch it later.
+
+    Each episode keeps one pin: Wisp's older pinned post of the same episode,
+    from an earlier life, is unpinned. A failure is reported, never raised.
+    """
+    try:
+        async for old in posted.channel.pins(limit=None):
+            if (
+                old.id != posted.id
+                and old.author.id == posted.author.id
+                and episode.link in old.content
+            ):
+                await old.unpin()
+        await posted.pin()
+    except discord.HTTPException as error:
+        await bot.report_error(bot.get_guild(guild_id), _PIN_TV_CONTEXT, error)
 
 
 async def _ask_for_tv(bot: "WispBot", guild_id: int, house: _House, life: Life) -> None:

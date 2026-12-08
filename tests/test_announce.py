@@ -4,7 +4,7 @@ Discord objects are fakes; the repositories are the real ones.
 """
 
 import logging
-from collections.abc import Iterator
+from collections.abc import AsyncIterator, Iterable, Iterator
 from datetime import timedelta
 from pathlib import Path
 from typing import Any
@@ -56,6 +56,8 @@ GUILD_ID = 100
 FORUM_ID = 10
 HOUSE_ID = 20
 GENERAL_ID = 21
+POSTED_ID = 22
+WISP_ID = 23
 STATUS_ID = 60
 INTERACTION_ID = 64
 TRACKS_ID = 22
@@ -91,12 +93,36 @@ class FakeThread:
         self.thread.get_partial_message.return_value = partial
 
 
+async def _listed(messages: Iterable[MagicMock]) -> AsyncIterator[MagicMock]:
+    for message in messages:
+        yield message
+
+
+def house_post(house: MagicMock, message_id: int, content: str = "") -> MagicMock:
+    """A message of Wisp's in the House, which can be pinned and unpinned."""
+    post = MagicMock(spec=discord.Message)
+    post.id = message_id
+    post.content = content
+    post.channel = house
+    post.author.id = WISP_ID
+    post.pin = AsyncMock()
+    post.unpin = AsyncMock()
+    return post
+
+
 class FakeServer:
-    """A guild with Wisp's House and the Status and Vault threads."""
+    """A guild with Wisp's House and the Status and Vault threads.
+
+    `pinned` are the House's pinned messages; `posted` is what every House
+    post returns.
+    """
 
     def __init__(self) -> None:
         self.house = MagicMock(spec=discord.TextChannel)
-        self.house.send = AsyncMock()
+        self.posted = house_post(self.house, POSTED_ID)
+        self.house.send = AsyncMock(return_value=self.posted)
+        self.pinned: list[MagicMock] = []
+        self.house.pins.side_effect = lambda **_: _listed(self.pinned)
         self.general = MagicMock(spec=discord.TextChannel)
         self.general.send = AsyncMock()
         self.status = FakeThread(STATUS_ID)
@@ -1561,6 +1587,44 @@ async def test_growing_puts_the_next_episode_on_a_kept_tv(
     )
     assert tv.kwargs["file"].filename == "tech_tv_teen.png"
     assert sends_without_pinging(tv.kwargs)
+
+
+async def test_the_episode_post_is_pinned_in_place_of_an_older_one(
+    bot: app.WispBot, server: FakeServer, assets: Path
+) -> None:
+    link = "https://www.youtube.com/watch?v=rpJkTXWM-dI"
+    older = house_post(server.house, 1, f"♪ Now on Wisp's TV: Llama Brain\n{link}")
+    other = house_post(server.house, 2, "♪ Now on Wisp's TV: something else")
+    someone_elses = house_post(server.house, 3, link)
+    someone_elses.author.id = WISP_ID + 1
+    server.pinned = [older, other, someone_elses]
+    life = await growing_life(bot)
+    await kept_tv(bot, life, Stage.CHILD)
+
+    await post_events(bot, GUILD_ID, [Event(EventKind.STAGE_UP, Stage.TEEN)])
+
+    server.posted.pin.assert_awaited_once()
+    older.unpin.assert_awaited_once()
+    other.unpin.assert_not_awaited()
+    someone_elses.unpin.assert_not_awaited()
+
+
+async def test_a_failed_pin_is_reported_and_the_episode_stays_posted(
+    bot: app.WispBot, server: FakeServer, assets: Path
+) -> None:
+    refused = discord.Forbidden(MagicMock(status=403), "Missing Permissions")
+    server.posted.pin.side_effect = refused
+    bot.report_error = AsyncMock()  # type: ignore[method-assign]
+    life = await growing_life(bot)
+    await kept_tv(bot, life, Stage.CHILD)
+
+    await post_events(bot, GUILD_ID, [Event(EventKind.STAGE_UP, Stage.TEEN)])
+
+    _grew, tv = server.house.send.await_args_list
+    assert tv.args[0].startswith("♪ Now on Wisp's TV: Llama Brain, episode 2")
+    bot.report_error.assert_awaited_once_with(
+        server.guild, "pinning the episode on Wisp's TV", refused
+    )
 
 
 @pytest.mark.parametrize(

@@ -1,5 +1,21 @@
 # Changelog
 
+## 2026-12-07 (WiSP pins each TV episode in the House)
+
+- **Asked:** Myra asked that WiSP pin his TV shows so people can find them
+  to watch for the quiz. She picked pinning each "Now on Wisp's TV" post
+  over one TV Guide post with all six episodes, so members only find the
+  episodes he has actually watched.
+- When he grows and his TV plays the next episode, the House post is now
+  pinned (`_pin_episode` in `cogs/announce.py`).
+- Each episode keeps one pin: WiSP's older pinned post with the same
+  episode link, from an earlier life, is unpinned first, so a new life
+  doesn't pile up duplicates. At most six TV pins, one per episode.
+- A pin Discord refuses is reported as an error; the episode post stays.
+  Setup already asks for Pin Messages in the House.
+- Tests: 2 new pin tests; the fake House's posts can now be pinned. Announce
+  153 passed. flake8, black, isort clean; `mypy --strict` clean for the bot.
+
 ## 2026-12-07 (Staff help menu on bare !wisp)
 
 - **Asked:** Myra asked for a help menu she can open with a bang command,
