@@ -1566,6 +1566,7 @@ async def test_a_kept_tv_shows_his_stages_tv_and_its_shows_first_episode(
         f"♪ Now on Wisp's TV: {show}, episode 1\n{link}"
     )
     assert kwargs["file"].filename == f"tech_tv_{stage.value}.png"
+    assert "view" not in kwargs
     server.posted.pin.assert_awaited_once()
     life = await current_life(bot)
     assert life.id is not None
@@ -1584,11 +1585,14 @@ async def test_a_kept_tv_tags_the_helper_role_on_its_first_episode(
 
     await give(bot, "tech_tv")
 
-    text, _kwargs = house_post(server, PING_GIVER_AND_HELPERS)
+    text, kwargs = house_post(server, PING_GIVER_AND_HELPERS)
     assert text.endswith(
         f"<@&{HELPER_ROLE}> ♪ Now on Wisp's TV: Llama Brain, episode 1\n"
         "https://www.youtube.com/watch?v=U1jUICPWMYU"
     )
+    (switch,) = kwargs["view"].children
+    assert isinstance(switch, discord.ui.Button)
+    assert switch.custom_id == "wisp:caretakerpings"
 
 
 async def test_a_gift_that_is_not_his_tv_is_not_pinned(

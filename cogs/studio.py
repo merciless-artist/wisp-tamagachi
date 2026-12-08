@@ -43,6 +43,8 @@ if TYPE_CHECKING:
 
 log = logging.getLogger("wisp")
 _NO_PING: Final = discord.AllowedMentions.none()
+CARETAKER_PINGS_ID: Final = "wisp:caretakerpings"
+CARETAKER_PINGS_LABEL: Final = "Caretaker pings on/off"
 _LINK_SCHEMES: Final = frozenset({"http", "https"})
 _NUMBER_WORDS: Final = (
     "zero",
@@ -791,6 +793,24 @@ def helper_role(guild: discord.Guild | None, settings: Settings) -> discord.Role
     if guild is None or settings.helper_role_id is None:
         return None
     return guild.get_role(settings.helper_role_id)
+
+
+def with_caretaker_pings(view: discord.ui.View | None = None) -> discord.ui.View:
+    """`view`, or a new one, with the Caretaker pings switch added last.
+
+    The switch goes under every House post that tags the helper role, so
+    whoever got pinged can turn their pings off, or on again, right there.
+    `cogs.help_pings` answers its presses by its fixed custom id, so it keeps
+    working after a restart.
+    """
+    switch = discord.ui.Button[discord.ui.View](
+        label=CARETAKER_PINGS_LABEL,
+        style=discord.ButtonStyle.secondary,
+        custom_id=CARETAKER_PINGS_ID,
+    )
+    view = view or discord.ui.View(timeout=None)
+    view.add_item(switch)
+    return view
 
 
 async def help_ping_role(bot: "WispBot", guild_id: int, life: Life) -> int | None:

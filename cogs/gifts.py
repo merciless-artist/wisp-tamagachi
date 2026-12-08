@@ -21,7 +21,7 @@ from cogs.players import (
     require_unfrozen,
     too_poor_text,
 )
-from cogs.studio import help_ping_role
+from cogs.studio import help_ping_role, with_caretaker_pings
 from db.activity import InteractionKind
 from db.gifts import tv_stages
 from db.players import Player
@@ -380,7 +380,8 @@ async def announce_gift(
     he keeps while he naps gets a sleepy line; one he passes on keeps its own
     line, so the post never says he hugged a gift that went back. Kept TV
     Shows show his stage's TV and play the episode they bought, with his
-    fan's reaction: the post tags the helper role and is pinned.
+    fan's reaction: the post tags the helper role, with the Caretaker pings
+    switch under it, and is pinned.
     """
     feeling = mood(given.life)
     title = given.gift.title
@@ -418,6 +419,7 @@ async def announce_gift(
         guild_id,
         "\n".join(lines),
         image=gift_art(given.gift, stage) if kept else None,
+        view=None if role_id is None else with_caretaker_pings(),
         ping=giver,
         ping_role=role_id,
     )

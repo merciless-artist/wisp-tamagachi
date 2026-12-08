@@ -1046,6 +1046,10 @@ async def test_a_chore_post_starts_with_the_helper_role_and_pings_only_it(
     assert mention == f"<@&{HELPER_ROLE}>"
     assert "<@&" not in rest
     assert sent.kwargs["allowed_mentions"].to_dict() == HELP_PING
+    chore_button, switch = sent.kwargs["view"].children
+    assert isinstance(chore_button, ChoreButton)
+    assert isinstance(switch, discord.ui.Button)
+    assert switch.custom_id == "wisp:caretakerpings"
     assert message_id(await current_life(bot), chore) == FIRST_POST_ID
 
 
@@ -1080,6 +1084,8 @@ async def test_without_a_helper_role_a_chore_post_pings_nobody(
     (sent,) = server.house.send.await_args_list
     assert "<@&" not in sent.args[0]
     assert sent.kwargs["allowed_mentions"].to_dict() == NO_PING
+    (chore_button,) = sent.kwargs["view"].children
+    assert isinstance(chore_button, ChoreButton)
 
 
 async def test_a_deleted_helper_role_pings_nobody(

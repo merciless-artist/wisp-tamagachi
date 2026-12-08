@@ -28,7 +28,7 @@ from cogs.players import (
     say_privately,
     test_press,
 )
-from cogs.studio import help_ping_role
+from cogs.studio import help_ping_role, with_caretaker_pings
 from wisp.chores import (
     ChoreEvent,
     ChoreEventKind,
@@ -173,8 +173,9 @@ async def post_chores(
 
     A new mess, tantrum or nap is posted with its picture and button, and the
     post is remembered on the life; a mess post first names the mess of his
-    stage. Those three posts start with the helper role and ping it, when
-    `help_ping_role` gives one; every other post pings nobody. A chore whose
+    stage. Those three posts start with the helper role and ping it, with the
+    Caretaker pings switch under their button, when `help_ping_role` gives
+    one; every other post pings nobody. A chore whose
     post failed is dropped, so it never waits where nobody can press it. A
     mess left too long, a missed tantrum and missed lights edit their own post
     with his line and take its button away. Catching a cold is posted with
@@ -189,6 +190,7 @@ async def post_chores(
             role_id = await help_ping_role(bot, guild_id, life)
             mention = "" if role_id is None else f"<@&{role_id}> "
             named = _mess_named(life.stage) if chore is Chore.MESS else ""
+            view = chore_view(chore, life.id, life.stage)
             posted = await say_in_house(
                 bot,
                 guild_id,
@@ -196,7 +198,7 @@ async def post_chores(
                 life,
                 prefix=mention + named,
                 image=_picture(chore, life.stage),
-                view=chore_view(chore, life.id, life.stage),
+                view=view if role_id is None else with_caretaker_pings(view),
                 ping_role=role_id,
             )
             if posted is None:

@@ -21,7 +21,12 @@ from cogs.assets import (
 )
 from cogs.pictures import Picture, art_kwargs, life_image, sick_image
 from cogs.speech import ai_reply, poke_view
-from cogs.studio import StudioError, studio_thread
+from cogs.studio import (
+    StudioError,
+    help_ping_role,
+    studio_thread,
+    with_caretaker_pings,
+)
 from db.gifts import tv_stages
 from db.keepsakes import Keepsake, KeepsakeKind
 from db.players import Player
@@ -77,6 +82,8 @@ _GENERAL_NEWS: Final = (
 )
 _PING_EVERYONE: Final = discord.AllowedMentions(everyone=True, users=False, roles=False)
 _GENERAL_CONTEXT: Final = "sharing Wisp's new stage in general chat"
+# Events whose House post calls the Caretakers (the helper role) to come help.
+_CALLS_CARETAKERS: Final = frozenset({EventKind.LONELY})
 _TV_WISH_CONTEXT: Final = "asking for Wisp's TV"
 _STAGE_KEEPSAKES: Final = {
     Stage.CHILD: KeepsakeKind.FIRST_SPARK,
@@ -382,15 +389,17 @@ async def post_events(bot: "WispBot", guild_id: int, events: list[Event]) -> Non
     """Announce life events in Wisp's House and save them to his story.
 
     Each event is spoken in Wisp's voice with the image for it when one exists.
-    Each new stage is also shared in the server's general chat when staff
-    set one, but never during a staff test life. A death, a cold egg or a
-    farewell gives any Last Embers and then asks staff whether to begin again;
-    no egg is laid until they press the button. An ending is skipped when the
-    current life is not over, which means it is stale. Hatching, each stage up
-    and growing old give a keepsake to the member who was there. A new stage
-    with an episode due ends with him asking for TV Shows, once even when he
-    grew twice. A missing House channel is reported once; the embers are
-    still given.
+    Getting lonely starts with the helper role and pings it, with the
+    Caretaker pings switch under it, when `help_ping_role` gives one; no
+    other event pings anyone. Each new stage is also shared in the server's
+    general chat when staff set one, but never during a staff test life. A
+    death, a cold egg or a farewell gives any Last Embers and then asks
+    staff whether to begin again; no egg is laid until they press the
+    button. An ending is skipped when the current life is not over, which
+    means it is stale. Hatching, each stage up and growing old give a
+    keepsake to the member who was there. A new stage with an episode due
+    ends with him asking for TV Shows, once even when he grew twice. A
+    missing House channel is reported once; the embers are still given.
     """
     if not events:
         return
@@ -407,7 +416,17 @@ async def post_events(bot: "WispBot", guild_id: int, events: list[Event]) -> Non
         if event.kind in _ENDINGS and not is_over(life):
             continue
         moment = Moment(event.kind.value)
-        await house.say(_line(bot, moment, life, event), _image_for(event))
+        role_id = (
+            await help_ping_role(bot, guild_id, life)
+            if event.kind in _CALLS_CARETAKERS
+            else None
+        )
+        text = _line(bot, moment, life, event)
+        switch = None
+        if role_id is not None:
+            text = f"<@&{role_id}> {text}"
+            switch = with_caretaker_pings()
+        await house.say(text, _image_for(event), switch, ping_role=role_id)
         if event.kind in _NEW_STAGE and guild_id not in bot.test_runs:
             await _tell_general(bot, guild_id, event)
         if (kind := _milestone(event)) is not None:

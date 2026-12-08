@@ -2,9 +2,11 @@
 
 Staff choose the role with `!wisp helperrole`. A member gets it the first time
 a track of theirs feeds Wisp (feeding already needs /wisp board opened), and
-Wisp's House posts for a mess, a tantrum, lights off and a new episode on his
-TV ping it. A member who fed him turns it off and on again with the button
-under their board, and one who turned it off is never given it again by Wisp.
+Wisp's House posts for a mess, a tantrum, lights off, getting lonely and a new
+episode on his TV ping it. A member who fed him turns it off and on again with
+the button under their board or the Caretaker pings switch under any House
+post that pinged them, and one who turned it off is never given it again by
+Wisp.
 """
 
 import logging
@@ -17,7 +19,12 @@ from discord.ext import commands
 from cogs.groups import require_guild
 from cogs.players import bot_of, press, say_privately
 from cogs.staff import StaffContext, guild_of, reply
-from cogs.studio import cannot_ping_line, helper_role
+from cogs.studio import (
+    CARETAKER_PINGS_ID,
+    CARETAKER_PINGS_LABEL,
+    cannot_ping_line,
+    helper_role,
+)
 
 if TYPE_CHECKING:
     from app import WispBot
@@ -33,7 +40,8 @@ _ON_REASON: Final = "Turned help pings on"
 _OFF_REASON: Final = "Turned help pings off"
 _ON: Final = (
     "♪ Help pings are on. Wisp pings you when he needs a hand with a mess, "
-    "a tantrum or the lights, and when a new episode is on his TV."
+    "a tantrum or the lights, when he's lonely, and when a new episode is on "
+    "his TV."
 )
 _OFF: Final = (
     "♪ Help pings are off, and Wisp won't give them back on his own. "
@@ -177,30 +185,83 @@ class HelpPingsButton(
         await press(interaction, "the help pings button", self._toggle)
 
     async def _toggle(self, interaction: discord.Interaction) -> None:
-        """Turn help pings off for a presser who holds the role, on for one who
-        doesn't, then relabel this button on their board to match.
-
-        The role changes first, so a failed change records nothing.
+        """Flip the presser's help pings, then relabel this button on their
+        board to match.
         """
         await interaction.response.defer()
-        bot = bot_of(interaction)
-        guild_id = require_guild(interaction)
-        member = interaction.user
-        role = helper_role(interaction.guild, await bot.settings.get(guild_id))
-        if role is None or not isinstance(member, discord.Member):
-            await say_privately(interaction, _NO_ROLE)
+        turned_on = await _flip(interaction)
+        if turned_on is None:
             return
-        turning_on = not holds_role(member, role)
-        if turning_on:
-            await member.add_roles(role, reason=_ON_REASON)
-        else:
-            await member.remove_roles(role, reason=_OFF_REASON)
-        await bot.players.set_help_pings_off(guild_id, member.id, not turning_on)
-        self.item.label = STOP_LABEL if turning_on else GET_LABEL
+        self.item.label = STOP_LABEL if turned_on else GET_LABEL
         await interaction.edit_original_response(
             view=self.view, allowed_mentions=_NO_PING
         )
-        await say_privately(interaction, _ON if turning_on else _OFF)
+        await say_privately(interaction, _ON if turned_on else _OFF)
+
+
+class CaretakerPingsButton(
+    discord.ui.DynamicItem[discord.ui.Button["discord.ui.View"]],
+    template=re.compile(CARETAKER_PINGS_ID),
+):
+    """The on/off switch under each House post that tags the Caretakers.
+
+    The post is shared, so its label never changes: each press flips the
+    presser's own help pings, the same as the button under their board, and
+    says privately which way they went.
+    """
+
+    def __init__(self) -> None:
+        super().__init__(
+            discord.ui.Button(
+                label=CARETAKER_PINGS_LABEL,
+                style=discord.ButtonStyle.secondary,
+                custom_id=CARETAKER_PINGS_ID,
+            )
+        )
+
+    @classmethod
+    async def from_custom_id(
+        cls,
+        interaction: discord.Interaction,
+        item: discord.ui.Item[discord.ui.View],
+        match: re.Match[str],
+        /,
+    ) -> "CaretakerPingsButton":
+        """Rebuild the switch from any House post that carries it."""
+        return cls()
+
+    async def callback(self, interaction: discord.Interaction) -> None:
+        """Flip the presser's help pings, privately."""
+        await press(interaction, "the Caretaker pings switch", self._toggle)
+
+    async def _toggle(self, interaction: discord.Interaction) -> None:
+        await interaction.response.defer()
+        turned_on = await _flip(interaction)
+        if turned_on is not None:
+            await say_privately(interaction, _ON if turned_on else _OFF)
+
+
+async def _flip(interaction: discord.Interaction) -> bool | None:
+    """Turn help pings off for a presser who holds the helper role, on for one
+    who doesn't, and return whether they are on now.
+
+    The role changes first, so a failed change records nothing. With no
+    helper role, the presser is told so privately and this returns None.
+    """
+    bot = bot_of(interaction)
+    guild_id = require_guild(interaction)
+    member = interaction.user
+    role = helper_role(interaction.guild, await bot.settings.get(guild_id))
+    if role is None or not isinstance(member, discord.Member):
+        await say_privately(interaction, _NO_ROLE)
+        return None
+    turning_on = not holds_role(member, role)
+    if turning_on:
+        await member.add_roles(role, reason=_ON_REASON)
+    else:
+        await member.remove_roles(role, reason=_OFF_REASON)
+    await bot.players.set_help_pings_off(guild_id, member.id, not turning_on)
+    return turning_on
 
 
 # ---
@@ -233,8 +294,8 @@ async def helperrole(ctx: StaffContext, role: discord.Role) -> None:
         else guild.get_channel(settings.house_channel_id)
     )
     lines = [
-        f"♪ {role.mention} is Wisp's helper role now. His mess, tantrum and "
-        "lights off posts in his House ping it.",
+        f"♪ {role.mention} is Wisp's helper role now. His mess, tantrum, "
+        "lights off, lonely and new episode posts in his House ping it.",
         f"・Given to {given} of the members who fed Wisp a track",
         *cannot_ping_line(role, house, guild.me),
     ]
@@ -251,6 +312,6 @@ async def helperrole_off(ctx: StaffContext) -> None:
 
 
 async def setup(bot: "WispBot") -> None:
-    """Load the helper role command and register the help pings button."""
+    """Load the helper role command and register both help pings buttons."""
     bot.add_command(helperrole)
-    bot.add_dynamic_items(HelpPingsButton)
+    bot.add_dynamic_items(HelpPingsButton, CaretakerPingsButton)

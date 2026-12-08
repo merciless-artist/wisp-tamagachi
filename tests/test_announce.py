@@ -1293,6 +1293,66 @@ async def test_a_stage_without_a_crying_gif_falls_back(
     assert kwargs["file"].filename == "grumpy.gif"
 
 
+HELPER_ROLE = 24
+HELP_PING = discord.AllowedMentions(
+    everyone=False,
+    users=False,
+    roles=[discord.Object(HELPER_ROLE)],
+    replied_user=False,
+).to_dict()
+
+
+async def test_a_lonely_post_tags_the_helper_role_and_pings_only_it(
+    bot: app.WispBot, server: FakeServer
+) -> None:
+    role = MagicMock(spec=discord.Role, id=HELPER_ROLE)
+    server.guild.get_role.side_effect = {HELPER_ROLE: role}.get
+    await bot.settings.update(GUILD_ID, helper_role_id=HELPER_ROLE)
+
+    text, kwargs = await lonely_post(bot, server, Stage.TEEN)
+
+    mention, line = text.split(" ", 1)
+    assert mention == f"<@&{HELPER_ROLE}>"
+    assert said(line, Moment.LONELY)
+    assert kwargs["allowed_mentions"].to_dict() == HELP_PING
+    (switch,) = kwargs["view"].children
+    assert isinstance(switch, discord.ui.Button)
+    assert switch.label == "Caretaker pings on/off"
+    assert switch.custom_id == "wisp:caretakerpings"
+
+
+async def test_a_test_lifes_lonely_post_pings_nobody(
+    bot: app.WispBot, server: FakeServer
+) -> None:
+    role = MagicMock(spec=discord.Role, id=HELPER_ROLE)
+    server.guild.get_role.side_effect = {HELPER_ROLE: role}.get
+    await bot.settings.update(GUILD_ID, helper_role_id=HELPER_ROLE)
+    life = await growing_life(bot)
+    life.is_test = True
+    await bot.lives.save(GUILD_ID, life)
+
+    await post_events(bot, GUILD_ID, [Event(EventKind.LONELY, Stage.BABY)])
+
+    (post,) = server.house.send.await_args_list
+    assert said(post.args[0], Moment.LONELY)
+    assert sends_without_pinging(post.kwargs)
+    assert "view" not in post.kwargs
+
+
+@pytest.mark.parametrize("kind", [EventKind.HUNGRY, EventKind.FADING, EventKind.SICK])
+async def test_other_warnings_never_ping_the_helper_role(
+    bot: app.WispBot, server: FakeServer, kind: EventKind
+) -> None:
+    role = MagicMock(spec=discord.Role, id=HELPER_ROLE)
+    server.guild.get_role.side_effect = {HELPER_ROLE: role}.get
+    await bot.settings.update(GUILD_ID, helper_role_id=HELPER_ROLE)
+
+    text, kwargs = await event_post(bot, server, Event(kind, Stage.TEEN))
+
+    assert "<@&" not in text
+    assert sends_without_pinging(kwargs)
+
+
 async def test_a_lonely_post_with_no_picture_at_all_is_text_only(
     bot: app.WispBot, server: FakeServer, assets: Path
 ) -> None:

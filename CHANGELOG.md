@@ -1,5 +1,29 @@
 # Changelog
 
+## 2026-12-08 (Lonely tags the Caretakers; an on/off switch under every tag)
+
+- **Asked:** Myra wants WiSP to tag the Caretakers when he's lonely too, and
+  a button under every post that tags them to turn the pings off, working
+  as an on/off switch (press again to turn them back on).
+- The lonely post now starts with the helper role and pings only it (not
+  for a staff test life). Hungry, fading and sick still ping nobody
+  (`_CALLS_CARETAKERS` in `cogs/announce.py`).
+- Every House post that tags the Caretakers (mess, tantrum, lights off,
+  lonely, a new TV episode) gets a gray "Caretaker pings on/off" button,
+  after the post's own button. Pressing it flips the presser's own help
+  pings, the same as the board's button, and tells them privately which way
+  they went. The shared post's label never changes. It's a persistent
+  button (`CaretakerPingsButton`, custom id `wisp:caretakerpings`), so old
+  posts keep working after a restart. Built by `with_caretaker_pings` in
+  `cogs/studio.py`, so announce, chores and gifts can add it without an
+  import loop.
+- The board button and the switch share one flip (`_flip` in
+  `cogs/help_pings.py`).
+- When a chore ends, its post loses its buttons as before, the switch
+  included.
+- Texts that list what pings the role now include lonely and new episodes:
+  "Help pings are on" and the `!wisp helperrole` reply.
+
 ## 2026-12-07 (Episodes are bought: WiSP begs for each one)
 
 - **Asked:** Myra: episodes must be bought so people even know about them,

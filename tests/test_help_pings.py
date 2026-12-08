@@ -19,11 +19,13 @@ from cogs.help_pings import (
     GET_LABEL,
     HELP_PINGS_ID,
     STOP_LABEL,
+    CaretakerPingsButton,
     HelpPingsButton,
     helperrole,
     helperrole_off,
 )
 from cogs.snacks import ShopButton, SnackPackButton
+from cogs.studio import with_caretaker_pings
 from db.activity import ActivityRepo
 from db.database import Database
 from db.lives import LifeRepo
@@ -285,8 +287,8 @@ async def test_helperrole_saves_the_role_and_gives_it_to_board_opening_feeders(
     for skipped in (holder, opted_out, newcomer, never_fed):
         skipped.add_roles.assert_not_awaited()
     assert answer == (
-        f"♪ <@&{HELPER_ROLE}> is Wisp's helper role now. His mess, tantrum and "
-        "lights off posts in his House ping it.\n"
+        f"♪ <@&{HELPER_ROLE}> is Wisp's helper role now. His mess, tantrum, "
+        "lights off, lonely and new episode posts in his House ping it.\n"
         "・Given to 1 of the members who fed Wisp a track"
     )
 
@@ -518,6 +520,109 @@ async def test_a_toggle_that_fails_is_reported_and_records_nothing(
 
 
 # ---
+# The Caretaker pings switch under House posts
+# ---
+
+
+async def press_switch(
+    bot: app.WispBot, server: FakeServer, member: MagicMock
+) -> list[str]:
+    """Press the switch under a House post; return what the presser was told.
+
+    The shared post is never edited, so its label stays the same for everyone.
+    """
+    interaction = make_interaction(bot, server, member)
+    interaction.edit_original_response = AsyncMock()
+    await CaretakerPingsButton().callback(interaction)
+    interaction.response.defer.assert_awaited_once_with()
+    interaction.edit_original_response.assert_not_awaited()
+    return private_texts(interaction)
+
+
+async def test_the_switch_under_house_posts_is_the_one_that_answers_presses() -> None:
+    view = with_caretaker_pings()
+
+    (switch,) = view.children
+    assert isinstance(switch, discord.ui.Button)
+    assert switch.label == "Caretaker pings on/off"
+    assert switch.custom_id == CaretakerPingsButton().item.custom_id
+
+
+async def test_the_switch_goes_after_a_posts_own_button() -> None:
+    view = discord.ui.View(timeout=None)
+    view.add_item(discord.ui.Button(label="Clean up", custom_id="wisp:chore"))
+
+    first, switch = with_caretaker_pings(view).children
+
+    assert isinstance(first, discord.ui.Button)
+    assert first.label == "Clean up"
+    assert isinstance(switch, discord.ui.Button)
+    assert switch.custom_id == "wisp:caretakerpings"
+
+
+async def test_the_switch_turns_a_holders_pings_off(
+    bot: app.WispBot, server: FakeServer
+) -> None:
+    await set_role(bot)
+    member = server.add(MEMBER_ID, HELPER_ROLE)
+
+    answers = await press_switch(bot, server, member)
+
+    member.remove_roles.assert_awaited_once_with(
+        server.role, reason="Turned help pings off"
+    )
+    assert (await bot.players.get(GUILD_ID, MEMBER_ID)).help_pings_off is True
+    (answer,) = answers
+    assert answer.startswith("♪ Help pings are off")
+
+
+async def test_pressing_the_switch_again_turns_them_back_on(
+    bot: app.WispBot, server: FakeServer
+) -> None:
+    await set_role(bot)
+    await bot.players.set_help_pings_off(GUILD_ID, MEMBER_ID, True)
+    member = server.add(MEMBER_ID)
+
+    answers = await press_switch(bot, server, member)
+
+    member.add_roles.assert_awaited_once_with(
+        server.role, reason="Turned help pings on"
+    )
+    assert (await bot.players.get(GUILD_ID, MEMBER_ID)).help_pings_off is False
+    assert answers == [
+        "♪ Help pings are on. Wisp pings you when he needs a hand with a mess, "
+        "a tantrum or the lights, when he's lonely, and when a new episode is "
+        "on his TV."
+    ]
+
+
+async def test_the_switch_without_a_helper_role_changes_nothing(
+    bot: app.WispBot, server: FakeServer
+) -> None:
+    member = server.add(MEMBER_ID, HELPER_ROLE)
+
+    answers = await press_switch(bot, server, member)
+
+    assert answers == ["♪ There are no help pings right now: staff haven't set a role."]
+    member.remove_roles.assert_not_awaited()
+    member.add_roles.assert_not_awaited()
+
+
+async def test_a_switch_that_fails_is_reported_and_records_nothing(
+    bot: app.WispBot, server: FakeServer
+) -> None:
+    await set_role(bot)
+    member = server.add(MEMBER_ID, HELPER_ROLE)
+    member.remove_roles.side_effect = forbidden()
+
+    await press_switch(bot, server, member)
+
+    (report,) = server.sent()
+    assert report.startswith("Error in the Caretaker pings switch: Forbidden:")
+    assert (await bot.players.get(GUILD_ID, MEMBER_ID)).help_pings_off is False
+
+
+# ---
 # Registration
 # ---
 
@@ -530,7 +635,7 @@ async def test_the_command_and_the_button_survive_a_restart(
 
     await help_pings.setup(bot)
 
-    add_dynamic_items.assert_called_once_with(HelpPingsButton)
+    add_dynamic_items.assert_called_once_with(HelpPingsButton, CaretakerPingsButton)
     assert bot.get_command("helperrole") is helperrole
     assert bot.get_command("helperrole off") is helperrole_off
     assert "cogs.help_pings" in app.EXTENSIONS
