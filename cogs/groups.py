@@ -34,6 +34,8 @@ wispadmin = app_commands.Group(
 moody = app_commands.Group(
     name="moody", description="Wisp's moody song phrases.", parent=wispadmin
 )
+MENU: Final = "`/wisp menu`"
+"""How messages point members to the menu of buttons (`cogs.interaction`)."""
 
 
 def require_guild(interaction: discord.Interaction) -> int:

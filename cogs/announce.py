@@ -19,6 +19,7 @@ from cogs.assets import (
     moment_image,
     mood_image,
 )
+from cogs.groups import MENU
 from cogs.pictures import Picture, art_kwargs, life_image, sick_image
 from cogs.speech import ai_reply, poke_view
 from cogs.studio import (
@@ -437,11 +438,7 @@ async def post_events(bot: "WispBot", guild_id: int, events: list[Event]) -> Non
         await _ask_for_tv(bot, guild_id, house, life)
     if drops and not is_over(life):
         settings = await bot.settings.get(guild_id)
-        await house.say(
-            meter_drops_text(
-                drops, settings.tracks_channel_id, settings.interaction_thread_id
-            )
-        )
+        await house.say(meter_drops_text(drops, settings.tracks_channel_id))
 
 
 # ---
@@ -470,19 +467,17 @@ async def _ask_for_tv(bot: "WispBot", guild_id: int, house: _House, life: Life) 
     if episode is None:
         return
     tv = GIFT_BY_KEY[WANTED_GIFT]
-    settings = await bot.settings.get(guild_id)
-    where = channel_or("the Interaction post", settings.interaction_thread_id)
     if watched:
         wish = bot.lines.pick(Moment.EPISODE_WISH, mood(life))
         how = (
             f"♪ Wisp wants episode {episode.number} of {episode.show.name}. "
-            f"Give him {named(tv)} with the Vault button on {where} to play it."
+            f"Give him {named(tv)} with the Vault button in {MENU} to play it."
         )
     else:
         wish = bot.lines.pick(Moment.TV_WISH, mood(life))
         how = (
             f"♪ Wisp wants {named(tv)}. Give them to him with the Vault button "
-            f"on {where} and he keeps them for sure."
+            f"in {MENU} and he keeps them for sure."
         )
     text = f"{wish}\n{how}"
     await house.say(text, gift_art(tv, life.stage))
@@ -505,17 +500,16 @@ def _span(length: timedelta) -> str:
 def meter_drops_text(
     drops: list[Event],
     tracks_channel_id: int | None,
-    interaction_thread_id: int | None,
 ) -> str:
     """One House post naming every meter that dropped in a tick, and why.
 
-    The track drop and the Interaction post are channel links when staff set them
-    and plain words when not. The numbers are whole, rounded as the card's
+    The track drop is a channel link when staff set it and plain words when
+    not; the buttons are `/wisp menu`. The numbers are whole, rounded as the card's
     bars round them, and the loss is the difference of the shown numbers.
     """
     where = {
         "drop": channel_or("the track drop", tracks_channel_id),
-        "buttons": channel_or("the Interaction post", interaction_thread_id),
+        "buttons": MENU,
     }
     lengths = {Meter.HEALTH: HEALTH_STRETCH, Meter.WELLBEING: WELLBEING_STRETCH}
     lines = [_DROPS_TITLE]

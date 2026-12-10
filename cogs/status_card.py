@@ -4,8 +4,8 @@ title.
 The post's first message shows only Myra's Status banner for Wisp's stage,
 which the Studio's gallery shows. Under it is the card, one Components V2
 message: Myra's Wisp Stats title picture, the card in WiSP's Favorites style, then
-its Interaction button, which jumps to the Interaction post where the
-members' buttons are. The card is pinned and edited in place.
+its WiSP's House button, which jumps to the House where members type
+`/wisp menu` for their buttons. The card is pinned and edited in place.
 """
 
 from pathlib import Path
@@ -40,19 +40,19 @@ _CARD: Final = HeadedCard(
 # ---
 
 
-def status_buttons(interaction_link: str | None) -> Buttons:
-    """The live status card's one button, Interaction, which jumps to
-    `interaction_link`, the Interaction post; before there is one the card has
-    no button.
+def status_buttons(house_link: str | None) -> Buttons:
+    """The live status card's one button, WiSP's House, which jumps to
+    `house_link`, where members open `/wisp menu`; before staff set a House
+    the card has no button.
     """
-    if interaction_link is None:
+    if house_link is None:
         return []
     return [
         [
             discord.ui.Button(
-                label="Interaction",
+                label="WiSP's House",
                 style=discord.ButtonStyle.link,
-                url=interaction_link,
+                url=house_link,
             )
         ]
     ]

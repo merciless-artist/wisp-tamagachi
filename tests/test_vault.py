@@ -35,7 +35,6 @@ GUILD_ID = 100
 FORUM_ID = 10
 HOUSE_ID = 20
 VAULT_ID = 61
-INTERACTION_ID = 64
 VAULT_MESSAGE_ID = 778
 VAULT_TITLE_ID = 777
 POSTED_ID = 779
@@ -47,7 +46,7 @@ NOW = datetime(2026, 10, 22, 12, 0, tzinfo=UTC)
 FRAME = UNICODE_FRAME
 INTRO = [
     FRAME.title("Leaderboard"),
-    FRAME.note("Shop the Vault with the button on the Interaction post."),
+    FRAME.note("Shop the Vault with the button in `/wisp menu`."),
 ]
 PLACES = {"This life": 0, "All time": 1, "Rhyme Duel": 2, "Versions": 3}
 # The longest emoji markup Discord makes, for every emoji of the style.
@@ -822,17 +821,6 @@ async def test_the_intro_says_where_to_shop(bot: app.WispBot) -> None:
 
     assert " Shop the Vault with the button" in text
     assert "Snack Pack" not in text
-
-
-async def test_the_intro_links_the_interaction_post_when_it_is_set(
-    bot: app.WispBot,
-) -> None:
-    await lay(bot)
-    await bot.settings.update(GUILD_ID, interaction_thread_id=INTERACTION_ID)
-
-    text = await current_text(bot)
-
-    assert f"<#{INTERACTION_ID}>" in text
 
 
 def test_board_command_hangs_off_the_wisp_group() -> None:

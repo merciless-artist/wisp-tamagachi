@@ -169,7 +169,7 @@ def _card(
         frame.item(f"Fed by {facts.fed_today:02d} {people} today"),
         frame.item(tracks),
         frame.item(f"Poke {poke} or tag <@{facts.wisp_id}> in {house} to say hi!!"),
-        frame.item("feed Wisp, shop the Vault and play: tap Interaction below!"),
+        frame.item(f"Type /wisp menu in {house} to feed, shop and play!"),
         frame.heading(f"Life stage ・ {stage}", _STAGE),
         frame.footer,
     ]

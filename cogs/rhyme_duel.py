@@ -1,7 +1,7 @@
 """Rhyme Duel: one member and Wisp trade rhymes in the member's room.
 
 A duel starts from /wisp play rhyme, or from the Rhyme Duel button in the
-private games menu the Interaction post's Games button opens. It is played in
+private games menu the Games button in `/wisp menu` opens. It is played in
 the member's language: English, Spanish or French. Until they pick one, a
 start posts the language picker in their room instead.
 """
@@ -555,7 +555,7 @@ class PlayButton(
     discord.ui.DynamicItem[discord.ui.Button["discord.ui.View"]],
     template=re.compile(_PLAY_ID),
 ):
-    """The Games button on the Interaction post; it opens the games menu privately.
+    """The Games button in `/wisp menu`; it opens the games menu privately.
 
     Its custom id is fixed, so the button keeps working after the bot restarts.
     """

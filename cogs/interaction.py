@@ -1,37 +1,32 @@
-"""The Interaction post: everything a member can do with Wisp, one button each.
+"""/wisp menu: everything a member can do with Wisp, one button each.
 
-The Studio's Interaction post has its card under its first message: one
-Components V2 message of Myra's lines, each followed by its button on a row
-of its own. The buttons keep the persistent custom ids the status card's
-buttons had, so presses work after a restart and old status cards still
-work. The card is drawn each time the Studio is ensured (setup included),
-edited in place, and posted again when it is gone.
+`/wisp menu` posts the menu right where members are talking, usually Wisp's
+House: one Components V2 message of Myra's lines, each followed by its
+button on a row of its own. The buttons keep their persistent custom ids,
+so presses work after a restart and on menus posted long ago, and every
+press is answered only to the member who pressed it.
 """
 
-import asyncio
 from typing import TYPE_CHECKING, Any, Final
 
 import discord
-from discord.ext import commands
 
+from cogs.channels import show_where_asked
 from cogs.conversation import PokeButton
+from cogs.groups import require_guild, wisp
 from cogs.rhyme_duel import PlayButton
 from cogs.snacks import FeedButton, ShopButton, SnackPackButton
-from cogs.studio import StudioError, post_url, studio_thread
+from cogs.studio import post_url
 from cogs.wisp_lunchbox import LunchboxButton
 
 if TYPE_CHECKING:
     from app import WispBot
 
-_THREAD_ATTR: Final = "interaction_thread_id"
-_CARD_KEY: Final = "interaction_message_id"
-_CONTEXT: Final = "drawing the Interaction post"
-_NO_PING: Final = discord.AllowedMentions.none()
 _VAULT_LABEL: Final = "ViiBR Vault"
 
 
 # ---
-# The card
+# The menu
 # ---
 
 
@@ -65,7 +60,7 @@ def interaction_lines(vault_link: str | None) -> list[tuple[str, discord.ui.Item
 
 
 def interaction_layout(vault_link: str | None) -> discord.ui.LayoutView:
-    """The card: each of Myra's lines, then its button on a row of its own."""
+    """The menu: each of Myra's lines, then its button on a row of its own."""
     layout = discord.ui.LayoutView(timeout=None)
     for text, button in interaction_lines(vault_link):
         layout.add_item(discord.ui.TextDisplay(text))
@@ -74,61 +69,25 @@ def interaction_layout(vault_link: str | None) -> discord.ui.LayoutView:
 
 
 # ---
-# Drawing the post
+# The command
 # ---
 
 
-async def show_interaction(bot: "WispBot", guild_id: int) -> None:
-    """Draw the Interaction post's card with the current ViiBR Vault link.
+@wisp.command(name="menu", description="Post Wisp's buttons: feed, poke, shop, play.")
+async def wisp_menu(interaction: discord.Interaction["WispBot"]) -> None:
+    """Post the menu in the channel where it was asked for. Anyone may use it.
 
-    The stored card is edited in place; one that is gone, or was never
-    posted, is posted and stored. A guild without an Interaction post is
-    left alone. A failure is posted in the post, or in Wisp's House when it
-    cannot be reached. It is never raised.
+    It pings nobody. The interaction is acknowledged privately first, so a
+    failure tells only the member; where it goes is `show_where_asked`'s
+    rule (only to the member in the Studio, to the House from where Wisp
+    never posts).
     """
-    if (await bot.settings.get(guild_id)).interaction_thread_id is None:
-        return
-    thread: discord.Thread | None = None
-    try:
-        thread = await studio_thread(bot, guild_id, _THREAD_ATTR)
-        async with bot.display_locks.setdefault((guild_id, _CARD_KEY), asyncio.Lock()):
-            await _draw(bot, guild_id, thread)
-    except (discord.DiscordException, StudioError) as error:
-        await bot.report_error(bot.get_guild(guild_id), _CONTEXT, error, where=thread)
-
-
-async def _draw(bot: "WispBot", guild_id: int, thread: discord.Thread) -> None:
-    settings = await bot.settings.get(guild_id)
+    guild_id = require_guild(interaction)
+    await interaction.response.defer(ephemeral=True)
+    settings = await interaction.client.settings.get(guild_id)
     layout = interaction_layout(post_url(guild_id, settings.shop_thread_id))
-    if settings.interaction_message_id is not None:
-        try:
-            await thread.get_partial_message(settings.interaction_message_id).edit(
-                view=layout, allowed_mentions=_NO_PING
-            )
-            return
-        except discord.NotFound:
-            pass
-    posted = await thread.send(view=layout, allowed_mentions=_NO_PING)
-    await bot.settings.update(guild_id, interaction_message_id=posted.id)
-
-
-# ---
-# Listener
-# ---
-
-
-class Interaction(commands.Cog):
-    """Draws the Interaction post each time the Studio is ensured."""
-
-    def __init__(self, bot: "WispBot") -> None:
-        self.bot = bot
-
-    @commands.Cog.listener()
-    async def on_studio_ensured(self, guild_id: int) -> None:
-        """Draw the post for the guild whose Studio was just ensured."""
-        await show_interaction(self.bot, guild_id)
+    await show_where_asked(interaction, settings, layout, "Wisp's menu")
 
 
 async def setup(bot: "WispBot") -> None:
-    """Load the Interaction cog."""
-    await bot.add_cog(Interaction(bot))
+    """Load the menu extension; its command joins the shared group on import."""

@@ -4,18 +4,17 @@ The layout is Myra's, from `DOCS/specs/2026-11-23-wisps-favorites-layout.md`.
 """
 
 import asyncio
-import contextlib
 import dataclasses
 import random
 import re
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import Sequence
 from datetime import UTC, date, datetime, timedelta
-from typing import TYPE_CHECKING, Any, Final
+from typing import TYPE_CHECKING, Final
 
 import discord
 
 from cogs.announce import display_name, say_in_mealtime
-from cogs.channels import in_channel, may_post_in, where_of
+from cogs.channels import show_where_asked
 from cogs.groups import require_guild, wisp
 from cogs.players import bot_of, press
 from db.lunchbox import Favorite
@@ -225,14 +224,11 @@ def _layout(text: str) -> discord.ui.LayoutView:
     return layout
 
 
-async def _post(send: Callable[..., Awaitable[Any]], text: str, **kwargs: Any) -> None:
-    """Send the lunchbox with `send`, pinging nobody; `kwargs` go with the send."""
-    await send(view=_layout(text), allowed_mentions=_NO_PING, **kwargs)
-
-
 async def _send_privately(interaction: discord.Interaction, text: str) -> None:
     """Answer a deferred interaction with the lunchbox, only to the member."""
-    await _post(interaction.followup.send, text, ephemeral=True)
+    await interaction.followup.send(
+        view=_layout(text), ephemeral=True, allowed_mentions=_NO_PING
+    )
 
 
 @wisp.command(name="lunchbox", description="See the things Wisp keeps in his lunchbox.")
@@ -240,39 +236,17 @@ async def wisp_lunchbox(interaction: discord.Interaction["WispBot"]) -> None:
     """Show Wisp's lunchbox in the channel where it was asked for. Anyone may look.
 
     It is one Components V2 message of its text, Myra's layout, and it
-    pings nobody. The interaction is acknowledged privately and the lunchbox
-    posted as a message of its own, so a failure tells only the member; the
-    private acknowledgement is then removed; failing to remove it is ignored,
-    since the lunchbox is already out. Asked for in a Studio thread, which
-    keeps to its own cards, it is shown only to the member. Asked for where
-    Wisp never posts, such as the track drop, it goes to his House instead
-    and the member is told so privately; with no House it is shown only to
-    them.
+    pings nobody. The interaction is acknowledged privately first, so a
+    failure tells only the member; where it goes is `show_where_asked`'s
+    rule (only to the member in the Studio, to the House from where Wisp
+    never posts).
     """
     bot = interaction.client
     guild_id = require_guild(interaction)
     await interaction.response.defer(ephemeral=True)
     settings = await bot.settings.get(guild_id)
     text = await lunchbox_text(bot, guild_id)
-    channel = where_of(interaction)
-    if in_channel(channel, settings.studio_forum_id):
-        await _send_privately(interaction, text)
-        return
-    if channel is not None and may_post_in(channel, settings.tracks_channel_id):
-        await _post(channel.send, text)
-        with contextlib.suppress(discord.HTTPException):
-            await interaction.delete_original_response()
-        return
-    house = await bot.house_channel(interaction.guild)
-    if house is None:
-        await _send_privately(interaction, text)
-        return
-    await _post(house.send, text)
-    await interaction.followup.send(
-        f"♪ Wisp's lunchbox is open in <#{settings.house_channel_id}>.",
-        ephemeral=True,
-        allowed_mentions=_NO_PING,
-    )
+    await show_where_asked(interaction, settings, _layout(text), "Wisp's lunchbox")
 
 
 async def _show_privately(interaction: discord.Interaction) -> None:
@@ -288,7 +262,7 @@ class LunchboxButton(
     discord.ui.DynamicItem[discord.ui.Button["discord.ui.View"]],
     template=re.compile(_LUNCHBOX_ID),
 ):
-    """The Lunchbox button on the Interaction post; it shows the lunchbox privately.
+    """The Lunchbox button in `/wisp menu`; it shows the lunchbox privately.
 
     Anyone may look, as with /wisp lunchbox. Its custom id is fixed, so the
     button keeps working after the bot restarts.

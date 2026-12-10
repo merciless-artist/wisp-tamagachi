@@ -274,6 +274,7 @@ STUDIO_THREADS: tuple[StudioThread, ...] = (
         "Status",
         "Wisp's status card will appear here.",
         message_attr="status_message_id",
+        pinned_post=True,
     ),
     StudioThread(
         "mealtime_thread_id",
@@ -316,22 +317,11 @@ STUDIO_THREADS: tuple[StudioThread, ...] = (
         "medicine work right away.",
         image=f"{BANNERS}/viibrvault.png",
     ),
-    StudioThread(
-        "interaction_thread_id",
-        "🕹️ | INTERACT (ᴘᴏᴋᴇ | ᴘʟᴀʏ | ꜱɴᴀᴄᴋꜱ | ʟᴜɴᴄʜʙᴏx)",
-        "Interaction",
-        "♪ Interaction\n・Feed, poke, shop and play with Wisp with the buttons below.",
-        image=f"{BANNERS}/interaction.png",
-        pinned_post=True,
-    ),
 )
 
 _THREAD_ATTRS = frozenset(spec.attr for spec in STUDIO_THREADS)
 _FAQ_ATTR: Final = "rules_thread_id"
 _SHOP_ATTR: Final = "shop_thread_id"
-_INTERACTION_ATTR: Final = "interaction_thread_id"
-STUDIO_ENSURED: Final = "studio_ensured"
-"""The event dispatched with the guild id each time the Studio is ensured."""
 _studio_locks: dict[int, asyncio.Lock] = {}
 
 
@@ -432,6 +422,26 @@ async def _create_thread(
         values[spec.message_attr] = created.message.id
     await bot.settings.update(forum.guild.id, **values)
     return created.thread, created.message.id
+
+
+async def _retire_interaction(
+    bot: "WispBot", forum: discord.ForumChannel, thread_id: int
+) -> None:
+    """Close the old Interaction post: `/wisp menu` replaced it on 2026-12-09.
+
+    It is unpinned first, since Discord pins one post per forum and the
+    Status post takes the pin back, then locked and archived, so its old
+    buttons stop and it sinks out of sight. Staff may delete it by hand. A
+    post that is already gone is fine; a failure is posted in Wisp's House
+    and the retirement is not tried again.
+    """
+    try:
+        thread = await _open_thread(bot, forum.id, thread_id)
+        if thread is not None:
+            await thread.edit(pinned=False)
+            await thread.edit(locked=True, archived=True)
+    except discord.HTTPException as error:
+        await bot.report_error(forum.guild, "closing the old Interaction post", error)
 
 
 async def _finish_thread(
@@ -539,10 +549,8 @@ async def ensure_studio(bot: "WispBot", guild_id: int) -> Settings:
     from before the FAQ, a build that stopped part way or a release with a
     different set of pictures (such as one picture per section). A new ViiBR
     Vault thread forgets the shelves stored for the old one, so the life loop
-    posts them in it (`cogs.shop.ensure_shelves`). A new Interaction thread
-    forgets the card stored for the old one. Once done, STUDIO_ENSURED is
-    dispatched, so the Interaction post is drawn again with the current Vault
-    link (`cogs.interaction`).
+    posts them in it (`cogs.shop.ensure_shelves`). The old Interaction post
+    is closed the first time (`_retire_interaction`).
 
     Raises:
         StudioError: The Studio forum is not set or is not a forum.
@@ -551,6 +559,9 @@ async def ensure_studio(bot: "WispBot", guild_id: int) -> Settings:
         settings = await bot.settings.get(guild_id)
         forum = _studio_forum(bot, guild_id, settings)
         await _show_as_list(bot, forum)
+        if settings.interaction_thread_id is not None:
+            await _retire_interaction(bot, forum, settings.interaction_thread_id)
+            await bot.settings.update(guild_id, interaction_thread_id=None)
         recreated: list[str] = []
         threads: dict[str, discord.Thread] = {}
         created: set[str] = set()
@@ -574,12 +585,9 @@ async def ensure_studio(bot: "WispBot", guild_id: int) -> Settings:
             await _build_faq(bot, forum.guild, threads[_FAQ_ATTR])
         if _SHOP_ATTR in created:
             await bot.settings.update(guild_id, shop_message_ids=None)
-        if _INTERACTION_ATTR in created:
-            await bot.settings.update(guild_id, interaction_message_id=None)
         settings = await bot.settings.get(guild_id)
     if recreated:
         await _announce(bot, forum.guild, recreated)
-    bot.dispatch(STUDIO_ENSURED, guild_id)
     return settings
 
 
@@ -630,11 +638,12 @@ async def studio_thread(bot: "WispBot", guild_id: int, attr: str) -> discord.Thr
     return thread
 
 
-def post_url(guild_id: int, thread_id: int | None) -> str | None:
-    """A link that jumps to the Studio post `thread_id`, or None before it exists."""
-    if thread_id is None:
+def post_url(guild_id: int, channel_id: int | None) -> str | None:
+    """A link that jumps to the channel or Studio post `channel_id`, or None
+    before it exists."""
+    if channel_id is None:
         return None
-    return f"https://discord.com/channels/{guild_id}/{thread_id}"
+    return f"https://discord.com/channels/{guild_id}/{channel_id}"
 
 
 # ---

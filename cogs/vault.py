@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, Final
 import discord
 
 from cogs.channels import where_of
-from cogs.groups import require_guild, wisp
+from cogs.groups import MENU, require_guild, wisp
 from cogs.headers import (
     HeadedCard,
     repost_headed_in_thread,
@@ -23,7 +23,6 @@ from wisp.rules import LEADERBOARD_SIZE, RHYME_LEADERBOARD_SIZE, STARTER_COINS
 from wisp.text import (
     LAYOUT_TEXT_LIMIT,
     Frame,
-    channel_or,
     count,
     fit,
     frame_of,
@@ -50,17 +49,16 @@ _NO_PING: Final = discord.AllowedMentions.none()
 # ---
 
 
-def _intro(frame: Frame, interaction_thread_id: int | None, private: bool) -> str:
+def _intro(frame: Frame, private: bool) -> str:
     """The card's line under its title, in `frame`.
 
     The posted card says where to shop the Vault; the private one answering
     `/wisp board` has the buttons under it.
     """
-    where = channel_or("the Interaction post", interaction_thread_id)
     shop = (
         "Shop or open your Snack Pack with the buttons below."
         if private
-        else f"Shop the Vault with the button on {where}."
+        else f"Shop the Vault with the button in {MENU}."
     )
     return frame.note(shop)
 
@@ -106,7 +104,6 @@ async def render_leaderboard(
     `/wisp board` sends, whose intro points at its own buttons.
     """
     frame = frame_of(bot.emoji)
-    settings = await bot.settings.get(guild_id)
     history = await bot.lives.history(guild_id)
     current_id = history[0].id if history else None
     this_life = (
@@ -135,7 +132,7 @@ async def render_leaderboard(
     ] or [frame.item("Nobody has dueled him yet")]
     head = [
         frame.title(_TITLE),
-        _intro(frame, settings.interaction_thread_id, private),
+        _intro(frame, private),
         frame.heading("This life", 0),
         *this_life_lines,
         frame.heading("All time", 1),

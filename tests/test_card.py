@@ -146,7 +146,7 @@ def tail(
             f"{facts.viibr_tracks} ViiBR {viibr} and {facts.suno_tracks} Suno {suno}"
         ),
         frame.item(f"Poke {poke} or tag <@{WISP_ID}> in <#{HOUSE_ID}> to say hi!!"),
-        frame.item("feed Wisp, shop the Vault and play: tap Interaction below!"),
+        frame.item(f"Type /wisp menu in <#{HOUSE_ID}> to feed, shop and play!"),
         stage_line(stage, frame),
         frame.footer,
     ]

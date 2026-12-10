@@ -840,7 +840,7 @@ class PokeButton(
     template=re.compile(POKE_ID),
 ):
     """The Poke Wisp button, on the House's new-egg posts and, as Poke, on the
-    Interaction post.
+    menu (`/wisp menu`).
 
     Its custom id is fixed, so the button keeps working after the bot restarts,
     whatever its label.

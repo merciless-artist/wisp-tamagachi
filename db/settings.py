@@ -28,7 +28,8 @@ class Settings:
     each new stage; None keeps the news in his House. `shop_thread_id` is
     the ViiBR Vault post in the Studio and `shop_message_ids` its shelves, in
     order; the column holds them as a JSON list. `interaction_thread_id` is
-    the Interaction post and `interaction_message_id` its card of buttons.
+    the old Interaction post, kept only until setup closes it (`/wisp menu`
+    replaced it).
     `helper_role_id` is the role pinged by the House posts that need a
     member's help: a mess, a tantrum and lights off.
     `beta_role_id` is the Beta Testers role, None while beta testing is
@@ -61,7 +62,6 @@ class Settings:
     shop_thread_id: int | None = None
     shop_message_ids: tuple[int, ...] | None = None
     interaction_thread_id: int | None = None
-    interaction_message_id: int | None = None
     helper_role_id: int | None = None
     beta_role_id: int | None = None
     waiting_room_channel_id: int | None = None

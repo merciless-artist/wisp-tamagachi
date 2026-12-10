@@ -8,6 +8,7 @@ from collections.abc import Iterator
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
+from unittest import mock
 from unittest.mock import AsyncMock, MagicMock
 
 import discord
@@ -55,7 +56,7 @@ JAM = "⚡｜JAM SPACE (ᴡiꜱᴘ'ꜱ ᴍᴜꜱɪᴄ)"
 FAQ = "📙｜WiSP FAQ (ʀᴜʟᴇꜱ | ɪɴꜰᴏ)"
 SHOP = "🛍️ | ViiBR VAULT (ꜱʜᴏᴘ ꜰᴏʀ ᴛᴏʏꜱ | ꜱɴᴀᴄᴋꜱ | ᴇɴᴛᴇʀᴛᴀɪɴᴍᴇɴᴛ)"
 INTERACTION = "🕹️ | INTERACT (ᴘᴏᴋᴇ | ᴘʟᴀʏ | ꜱɴᴀᴄᴋꜱ | ʟᴜɴᴄʜʙᴏx)"
-THREAD_NAMES = (STATUS, MEALTIME, VAULT, JAM, FAQ, SHOP, INTERACTION)
+THREAD_NAMES = (STATUS, MEALTIME, VAULT, JAM, FAQ, SHOP)
 THREAD_TITLES = (
     "Status",
     "Mealtime",
@@ -63,7 +64,6 @@ THREAD_TITLES = (
     "Jam Space",
     "Wisp FAQ",
     "ViiBR Vault",
-    "Interaction",
 )
 OLD_NAMES = (
     "Status",
@@ -72,7 +72,6 @@ OLD_NAMES = (
     "The Jam Space",
     "How Wisp Works",
     "Shop",
-    "Interaction",
 )
 BANNERS = {
     MEALTIME: "wisp-studio-rooms/mealtime.png",
@@ -80,7 +79,6 @@ BANNERS = {
     JAM: "wisp-studio-rooms/jamspace.png",
     FAQ: "wisp-studio-rooms/faq.png",
     SHOP: "wisp-studio-rooms/viibrvault.png",
-    INTERACTION: "wisp-studio-rooms/interaction.png",
 }
 STAND_IN_DIGEST = hashlib.sha256(b"png").hexdigest()[:8]
 """The stand-in banners are all the bytes b"png", so they share one digest."""
@@ -175,7 +173,6 @@ THREAD_ATTRS = (
     "jam_thread_id",
     "rules_thread_id",
     "shop_thread_id",
-    "interaction_thread_id",
 )
 
 
@@ -573,7 +570,7 @@ async def test_setup_creates_seven_threads_with_the_vault(
     assert settings.status_message_id == server.messages[status.id].id
     assert settings.vault_message_id == server.messages[vault.id].id
     server.messages[status.id].pin.assert_awaited_once()
-    for name in (VAULT, MEALTIME, JAM, FAQ, SHOP, INTERACTION):
+    for name in (VAULT, MEALTIME, JAM, FAQ, SHOP):
         thread = server.thread_named(name)
         server.messages[thread.id].pin.assert_not_awaited()
 
@@ -594,44 +591,96 @@ async def test_setup_creates_seven_threads_with_the_vault(
     assert house_posts(server) == []
 
 
-async def test_the_interaction_post_is_open_for_its_buttons(
+async def old_interaction_post(bot: app.WispBot, server: FakeServer) -> MagicMock:
+    """The INTERACT post an older Wisp left in the Studio, pinned on top."""
+    await run_setup(bot, server)
+    old = server.add_thread(INTERACTION, "♪ Interaction")
+    old.flags.pinned = True
+    await bot.settings.update(GUILD_ID, interaction_thread_id=old.id)
+    return old
+
+
+async def test_the_old_interaction_post_is_unpinned_locked_and_archived(
     bot: app.WispBot, server: FakeServer
 ) -> None:
-    await run_setup(bot, server)
-
-    interaction = server.thread_named(INTERACTION)
-    assert interaction.locked is False
-    assert server.messages[interaction.id].content == (
-        "♪ Interaction\n・Feed, poke, shop and play with Wisp with the buttons below."
-    )
-    settings = await bot.settings.get(GUILD_ID)
-    assert settings.interaction_thread_id == interaction.id
-    assert settings.interaction_message_id is None
-
-
-async def test_ensuring_the_studio_tells_the_interaction_post_to_draw(
-    bot: app.WispBot, server: FakeServer, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    dispatched = MagicMock()
-    monkeypatch.setattr(bot, "dispatch", dispatched)
-
-    await run_setup(bot, server)
-    await ensure_studio(bot, GUILD_ID)
-
-    assert dispatched.call_args_list == [((studio.STUDIO_ENSURED, GUILD_ID),)] * 2
-
-
-async def test_a_new_interaction_thread_forgets_the_old_card(
-    bot: app.WispBot, server: FakeServer
-) -> None:
-    await run_setup(bot, server)
-    await bot.settings.update(GUILD_ID, interaction_message_id=4321)
-    del server.threads[server.thread_named(INTERACTION).id]
+    old = await old_interaction_post(bot, server)
 
     settings = await ensure_studio(bot, GUILD_ID)
 
-    assert settings.interaction_message_id is None
+    assert old.edit.await_args_list == [
+        mock.call(pinned=False),
+        mock.call(locked=True, archived=True),
+    ]
+    assert (old.flags.pinned, old.locked, old.archived) == (False, True, True)
+    assert settings.interaction_thread_id is None
     assert server.created_names == [*THREAD_NAMES, INTERACTION]
+    assert house_posts(server) == []
+
+
+async def test_the_old_interaction_post_is_closed_only_once(
+    bot: app.WispBot, server: FakeServer
+) -> None:
+    old = await old_interaction_post(bot, server)
+    await ensure_studio(bot, GUILD_ID)
+
+    await ensure_studio(bot, GUILD_ID)
+
+    assert old.edit.await_count == 2
+
+
+async def test_the_old_interaction_post_loses_its_pin_before_status_gets_it(
+    bot: app.WispBot, server: FakeServer
+) -> None:
+    old = await old_interaction_post(bot, server)
+    status = server.thread_named(STATUS)
+    status.flags.pinned = False
+    order: list[str] = []
+    for name, thread in (("interaction", old), ("status", status)):
+        edit = thread.edit.side_effect
+
+        def noted(name: str = name, edit: Any = edit, **fields: Any) -> MagicMock:
+            if "pinned" in fields:
+                order.append(f"{name}={fields['pinned']}")
+            edited: MagicMock = edit(**fields)
+            return edited
+
+        thread.edit.side_effect = noted
+
+    await ensure_studio(bot, GUILD_ID)
+
+    assert order == ["interaction=False", "status=True"]
+    assert status.flags.pinned
+
+
+async def test_an_old_interaction_post_already_deleted_is_forgotten(
+    bot: app.WispBot, server: FakeServer
+) -> None:
+    old = await old_interaction_post(bot, server)
+    del server.threads[old.id]
+
+    settings = await ensure_studio(bot, GUILD_ID)
+
+    old.edit.assert_not_awaited()
+    assert settings.interaction_thread_id is None
+    assert house_posts(server) == []
+
+
+async def test_an_old_interaction_post_that_cannot_be_closed_is_reported_once(
+    bot: app.WispBot, server: FakeServer
+) -> None:
+    old = await old_interaction_post(bot, server)
+    old.edit.side_effect = discord.Forbidden(
+        MagicMock(status=403), "Missing Permissions"
+    )
+
+    settings = await ensure_studio(bot, GUILD_ID)
+    await ensure_studio(bot, GUILD_ID)
+
+    (report,) = house_posts(server)
+    assert report.args[0].startswith(
+        "Error in closing the old Interaction post: Forbidden"
+    )
+    assert settings.interaction_thread_id is None
 
 
 async def test_a_new_rules_post_shows_the_current_food_values(
@@ -778,7 +827,7 @@ async def test_setup_is_idempotent(bot: app.WispBot, server: FakeServer) -> None
 
     assert server.created_names == list(THREAD_NAMES)
     assert await bot.settings.get(GUILD_ID) == first
-    assert "Studio threads: all seven already exist" in sent_text(ctx)
+    assert "Studio threads: all six already exist" in sent_text(ctx)
     assert server.thread_named(FAQ).edit.await_count == 1
     assert server.messages[server.thread_named(STATUS).id].pin.await_count == 1
     assert house_posts(server) == []
@@ -904,49 +953,19 @@ async def test_setup_makes_no_lockers_while_the_house_lacks_permissions(
     assert "storage lockers" not in sent_text(ctx)
 
 
-async def test_setup_pins_the_interaction_post_to_the_top_once(
+async def test_setup_pins_the_status_post_to_the_top_once(
     bot: app.WispBot, server: FakeServer
 ) -> None:
     await run_setup(bot, server)
     await run_setup(bot, server)
 
-    interaction = server.thread_named(INTERACTION)
-    assert interaction.flags.pinned
-    interaction.edit.assert_any_await(pinned=True)
-    pins = [
-        call for call in interaction.edit.await_args_list if "pinned" in call.kwargs
-    ]
-    assert len(pins) == 1
-    for name in THREAD_NAMES:
-        if name != INTERACTION:
-            assert not server.thread_named(name).flags.pinned
-
-
-async def test_setup_unpins_the_old_status_pin_before_pinning_interaction(
-    bot: app.WispBot, server: FakeServer
-) -> None:
-    await run_setup(bot, server)
     status = server.thread_named(STATUS)
-    interaction = server.thread_named(INTERACTION)
-    status.flags.pinned = True
-    interaction.flags.pinned = False
-    order: list[str] = []
-    for name, thread in (("status", status), ("interaction", interaction)):
-        edit = thread.edit.side_effect
-
-        def noted(name: str = name, edit: Any = edit, **fields: Any) -> MagicMock:
-            if "pinned" in fields:
-                order.append(f"{name}={fields['pinned']}")
-            edited: MagicMock = edit(**fields)
-            return edited
-
-        thread.edit.side_effect = noted
-
-    await run_setup(bot, server)
-
-    assert order == ["status=False", "interaction=True"]
-    assert not status.flags.pinned
-    assert interaction.flags.pinned
+    assert status.flags.pinned
+    pins = [made for made in status.edit.await_args_list if "pinned" in made.kwargs]
+    assert pins == [mock.call(pinned=True)]
+    for name in THREAD_NAMES:
+        if name != STATUS:
+            assert not server.thread_named(name).flags.pinned
 
 
 async def test_a_failed_post_pin_is_posted_in_its_thread_and_setup_carries_on(
@@ -972,9 +991,10 @@ async def test_a_failed_post_pin_is_posted_in_its_thread_and_setup_carries_on(
 
     ctx = await run_setup(bot, server)
 
-    interaction = server.thread_named(INTERACTION)
-    (line,) = [call.args[0] for call in interaction.send.await_args_list]
-    assert line.startswith("Error in pinning the Interaction post: Forbidden")
+    status = server.thread_named(STATUS)
+    lines = [sent.args[0] for sent in status.send.await_args_list if sent.args]
+    (line,) = [line for line in lines if line.startswith("Error in")]
+    assert line.startswith("Error in pinning the Status post: Forbidden")
     assert server.created_names == list(THREAD_NAMES)
     assert sent_text(ctx).startswith("♪ Wisp is set up.")
 
@@ -1147,7 +1167,7 @@ async def test_rerun_unlocks_the_status_and_vault_posts_so_their_buttons_work(
     bot: app.WispBot, server: FakeServer
 ) -> None:
     await run_setup(bot, server)
-    boards = [server.thread_named(name) for name in (STATUS, VAULT, INTERACTION)]
+    boards = [server.thread_named(name) for name in (STATUS, VAULT)]
     for thread in boards:
         assert thread.locked is False
         thread.locked = True
@@ -1431,7 +1451,6 @@ async def test_an_old_how_wisp_works_thread_is_renamed_and_filled(
         VAULT,
         JAM,
         SHOP,
-        INTERACTION,
     ]
     assert old.name == FAQ
     *sections, rules_post = assert_faq_built(server.live_posts(old))

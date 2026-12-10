@@ -293,7 +293,7 @@ async def show_status_card(
 
     The banner is his stage's (`status_banner`), so the Studio's gallery shows
     how far he has grown. While he goes on the card is his live card with its
-    Interaction button (`status_buttons`). Once his life is over the banner
+    WiSP's House button (`status_buttons`). Once his life is over the banner
     stays his last stage's and the card says Wisp is waiting for staff to begin again
     and carries only the Begin again button, so staff always have one to press
     even when the House's question was never posted or is gone. With the
@@ -306,8 +306,8 @@ async def show_status_card(
         rows = [[begin_button()]]
     else:
         content = await status_text(bot, guild_id, life, now)
-        interaction_id = (await bot.settings.get(guild_id)).interaction_thread_id
-        rows = status_buttons(post_url(guild_id, interaction_id))
+        house_id = (await bot.settings.get(guild_id)).house_channel_id
+        rows = status_buttons(post_url(guild_id, house_id))
     await show_status(
         bot, guild_id, content, rows, image, clear_image=image is None and is_over(life)
     )

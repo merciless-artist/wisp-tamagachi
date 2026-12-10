@@ -1,5 +1,43 @@
 # Changelog
 
+## 2026-12-09 (/wisp menu replaces the INTERACT post)
+
+- **Asked:** Myra found it awkward to feed, poke, shop and play in a Studio
+  post away from the chat. She asked for a slash command that drops the
+  buttons right in the channel, and for the INTERACT post to go.
+- New member command `/wisp menu` (`cogs/interaction.py`): it posts Myra's
+  six lines, each with its button (Feed, Poke, ViiBR Vault, Snack Pack,
+  Games, Lunchbox), as one Components V2 message where it was typed. It
+  pings nobody. Every button keeps its old custom id, so menus already
+  posted and presses after a restart still work, and each press is still
+  answered only to the presser.
+- Where it shows is shared with `/wisp lunchbox` (`show_where_asked` in
+  `cogs/channels.py`, one helper for both): in the channel where it was
+  asked; only to the member inside a Studio post; in the House (with a
+  private "Wisp's menu is open in #house") when asked in the track drop.
+- The INTERACT post is retired. The first `/wispadmin setup` or Studio
+  check after this release unpins it, then locks and archives it, so its
+  old buttons stop and it sinks out of sight. Staff may delete it by hand.
+  The `interaction_thread_id` setting is cleared after that, so it is done
+  once; a failure is reported in the House once. The
+  `interaction_message_id` column stays in the database, unread.
+- The Status post takes the forum's one pin back (`pinned_post=True`). The
+  old post loses its pin first, since Discord pins one post per forum.
+- Everything that said "the Interaction post" now says `/wisp menu`: the
+  meters-dropped notice, the TV wish, the Vault card's intro, the "menu
+  closed when Wisp restarted" line and the docstrings. The status card line
+  is now "Type /wisp menu in #house to feed, shop and play!", and its
+  button is **WiSP's House**, a link to the House (no button before staff
+  set a House).
+- The boards no longer watch the old post. The `studio_ensured` event and
+  the code that drew the INTERACT card are gone.
+- FAQ: the join and check-on-him answers, the Vault, Snack Pack and Rhyme
+  Duel answers and the sample card point to `/wisp menu`.
+- Tests: new `/wisp menu` tests (posted where asked, House from the track
+  drop, private in the Studio); five tests for closing the old post (unpin,
+  lock and archive; once only; unpinned before Status is pinned; already
+  deleted; failure reported once); pin tests now check Status.
+
 ## 2026-12-09 (Race board: the turn on top, and who is still picking)
 
 - **Asked:** players found the race confusing: the countdown was hard to

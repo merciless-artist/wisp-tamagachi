@@ -57,7 +57,6 @@ FORUM_ID = 10
 HOUSE_ID = 20
 GENERAL_ID = 21
 STATUS_ID = 60
-INTERACTION_ID = 64
 TRACKS_ID = 22
 BOARD_ID = 61
 STATUS_MESSAGE_ID = 777
@@ -159,7 +158,6 @@ async def configured(bot: app.WispBot) -> None:
         status_message_id=STATUS_MESSAGE_ID,
         vault_thread_id=BOARD_ID,
         vault_message_id=BOARD_MESSAGE_ID,
-        interaction_thread_id=INTERACTION_ID,
     )
 
 
@@ -1622,7 +1620,7 @@ def begs_for(text: str, number: int, show: str) -> bool:
     line, how = text.split("\n")
     return said(line, Moment.EPISODE_WISH) and how == (
         f"♪ Wisp wants episode {number} of {show}. Give him TV Shows with the "
-        f"Vault button on <#{INTERACTION_ID}> to play it."
+        "Vault button in `/wisp menu` to play it."
     )
 
 
@@ -1712,8 +1710,8 @@ async def test_a_tv_kept_in_an_earlier_life_gets_him_asking_for_the_tv_again(
 
 
 TV_WISH = (
-    "♪ Wisp wants TV Shows. Give them to him with the Vault button on "
-    f"<#{INTERACTION_ID}> and he keeps them for sure."
+    "♪ Wisp wants TV Shows. Give them to him with the Vault button "
+    "in `/wisp menu` and he keeps them for sure."
 )
 
 
@@ -2039,7 +2037,7 @@ async def test_one_tick_with_two_drops_makes_one_house_post_with_two_lines(
         "・Health -8 (now 42): nobody fed him a track for 6 hours. "
         f"Drop a track in <#{TRACKS_ID}>.\n"
         "・Wellbeing -10 (now 40): nobody chatted, played or poked him, or gave him "
-        f"a snack or gift, for 6 hours. Talk to him here or use <#{INTERACTION_ID}>."
+        "a snack or gift, for 6 hours. Talk to him here or use `/wisp menu`."
     )
     assert sends_without_pinging(post.kwargs)
 
@@ -2087,14 +2085,13 @@ async def test_a_stretch_is_worded_with_the_right_plural_and_minutes(
 async def test_a_drop_without_channels_set_uses_plain_words(
     bot: app.WispBot, server: FakeServer
 ) -> None:
-    await bot.settings.update(GUILD_ID, interaction_thread_id=None)
     await growing_life(bot)
 
     await post_events(bot, GUILD_ID, [health_drop(), wellbeing_drop()])
 
     text = server.house.send.await_args.args[0]
     assert "Drop a track in the track drop." in text
-    assert "or use the Interaction post." in text
+    assert "or use `/wisp menu`." in text
 
 
 async def test_the_sick_multiplier_shows_in_the_post(

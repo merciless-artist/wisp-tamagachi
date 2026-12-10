@@ -1334,7 +1334,7 @@ class ShopButton(
 ):
     """The Shop the Vault button, which opens the shop for whoever presses it.
 
-    The Interaction post shows it as ViiBR Vault before there is a ViiBR Vault
+    `/wisp menu` shows it as ViiBR Vault before there is a ViiBR Vault
     post to jump to. Its custom id is fixed, so the button keeps working after
     the bot restarts, whatever its label.
     """
@@ -1370,7 +1370,7 @@ class SnackPackButton(
 ):
     """The Open my Snack Pack button, which shows the presser their own Snack Pack.
 
-    The Interaction post shows it as Snack Pack. Its custom id is fixed, so the
+    `/wisp menu` shows it as Snack Pack. Its custom id is fixed, so the
     button keeps working after the bot restarts, whatever its label.
     """
 
@@ -1613,7 +1613,7 @@ class FeedButton(
     discord.ui.DynamicItem[discord.ui.Button["discord.ui.View"]],
     template=re.compile(_FEED_ID),
 ):
-    """The Feed WiSP button on the Interaction post, for every member who can
+    """The Feed WiSP button in `/wisp menu`, for every member who can
     feed Wisp.
 
     Its custom id is fixed, so the button keeps working after the bot restarts.

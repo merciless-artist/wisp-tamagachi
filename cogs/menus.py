@@ -15,10 +15,10 @@ from typing import Any, Final
 
 import discord
 
+from cogs.groups import MENU
+
 RUN: Final = secrets.token_hex(4)
-CLOSED: Final = (
-    "♪ This menu closed when Wisp restarted. Open it again from the Interaction post."
-)
+CLOSED: Final = f"♪ This menu closed when Wisp restarted. Open it again with {MENU}."
 
 
 class Lasting:

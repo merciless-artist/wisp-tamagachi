@@ -27,6 +27,7 @@ from cogs.chores import ChoreButton
 from cogs.life_loop import BeginButton, LifeLoop
 from cogs.pictures import status_banner
 from cogs.staff import staff_check
+from cogs.status_card import status_buttons
 from cogs.studio import HOUSE_PANEL
 from db.activity import ActivityRepo, InteractionKind
 from db.badges import BadgeRepo
@@ -63,8 +64,7 @@ VAULT_POSTED_ID = 9000
 VAULT_MESSAGE_ID = 778
 RULES_ID = 63
 RULES_MESSAGE_ID = 779
-INTERACTION_ID = 64
-INTERACTION_URL = f"https://discord.com/channels/{GUILD_ID}/{INTERACTION_ID}"
+HOUSE_URL = f"https://discord.com/channels/{GUILD_ID}/{HOUSE_ID}"
 REPOSTED_CARD_ID = 888
 TITLE_ID = 889
 PANEL_ID = 999
@@ -208,7 +208,6 @@ async def configure(bot: app.WispBot, *, frozen: bool = False) -> None:
         vault_thread_id=VAULT_ID,
         vault_message_id=VAULT_MESSAGE_ID,
         mealtime_thread_id=MEALTIME_ID,
-        interaction_thread_id=INTERACTION_ID,
         frozen=frozen,
     )
 
@@ -770,7 +769,7 @@ async def test_the_status_post_shows_only_the_banner_for_his_stage(
     assert server.starter_edit.await_args.kwargs["content"] is None
 
 
-async def test_edited_status_keeps_its_interaction_button(
+async def test_edited_status_keeps_its_house_button(
     cog: LifeLoop, bot: app.WispBot, server: FakeServer
 ) -> None:
     await configure(bot)
@@ -779,23 +778,15 @@ async def test_edited_status_keeps_its_interaction_button(
     await cog.run_tick(NOW)
 
     kwargs = server.card_edit.await_args.kwargs
-    assert_interaction_button(kwargs["view"])
+    assert_house_button(kwargs["view"])
     assert kwargs["view"].timeout is None
 
 
-async def test_before_the_interaction_post_the_status_card_has_no_button(
-    cog: LifeLoop, bot: app.WispBot, server: FakeServer
-) -> None:
-    await configure(bot)
-    await bot.settings.update(GUILD_ID, interaction_thread_id=None)
-    await lay(bot)
-
-    await cog.run_tick(NOW)
-
-    assert card_buttons(server.card_edit.await_args.kwargs) == []
+def test_before_the_house_is_set_the_status_card_has_no_button() -> None:
+    assert status_buttons(None) == []
 
 
-async def test_reposted_status_keeps_its_interaction_button(
+async def test_reposted_status_keeps_its_house_button(
     cog: LifeLoop, bot: app.WispBot, server: FakeServer
 ) -> None:
     await configure(bot)
@@ -807,7 +798,7 @@ async def test_reposted_status_keeps_its_interaction_button(
     await cog.run_tick(NOW)
 
     kwargs = server.status.send.await_args.kwargs
-    assert_interaction_button(kwargs["view"])
+    assert_house_button(kwargs["view"])
     assert kwargs["view"].timeout is None
 
 
@@ -1192,7 +1183,7 @@ async def test_an_ending_whose_question_never_came_can_still_begin_from_the_card
     card.edit.assert_not_awaited()
     shown = server.card_edit.await_args.kwargs
     assert "LIFE STAGE ・ EGG" in card_text(shown)
-    assert_interaction_button(shown["view"])
+    assert_house_button(shown["view"])
 
 
 async def test_a_waiting_card_keeps_the_banner_of_his_last_stage(
@@ -1864,11 +1855,11 @@ def retired(question: MagicMock) -> bool:
     return bool(edits)
 
 
-def assert_interaction_button(view: discord.ui.LayoutView) -> None:
-    """The live status card's only button jumps to the Interaction post."""
+def assert_house_button(view: discord.ui.LayoutView) -> None:
+    """The live status card's only button jumps to Wisp's House."""
     (button,) = card_buttons({"view": view})
     assert isinstance(button, discord.ui.Button)
-    assert (button.label, button.url) == ("Interaction", INTERACTION_URL)
+    assert (button.label, button.url) == ("WiSP's House", HOUSE_URL)
     assert button.style is discord.ButtonStyle.link
 
 
@@ -1915,7 +1906,7 @@ async def test_a_staff_press_after_a_farewell_lays_the_coal_egg_halfway_hatched(
     assert private_reply(pressed) == "♪ A new egg is on its way."
     card = server.card_edit.await_args.kwargs
     assert "LIFE STAGE ・ EGG" in card_text(card)
-    assert_interaction_button(card["view"])
+    assert_house_button(card["view"])
     assert post_pictures(server) == []
     assert panel_pictures(panel) == [["egg.png"]]
     assert house_reports(server) == []
@@ -2111,7 +2102,7 @@ async def test_typing_begin_lays_the_next_egg(
     }
     assert answer == "♪ A new egg is on its way."
     card = server.card_edit.await_args.kwargs
-    assert_interaction_button(card["view"])
+    assert_house_button(card["view"])
 
 
 async def test_typing_begin_while_he_lives_lays_nothing(
