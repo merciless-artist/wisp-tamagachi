@@ -45,6 +45,7 @@ from wisp.rules import (
     RACE_JOIN_TIME,
     RACE_LAST_CALL,
     RACE_MAX_PLAYERS,
+    RACE_MAX_TURNS,
     RACE_STAFF_COVERS,
     RACE_TEST_JOIN_TIME,
     RACE_TEST_MIN_PLAYERS,
@@ -602,12 +603,12 @@ async def test_start_now_answers_in_the_pressers_language(db: Database) -> None:
 # ---
 
 
-def test_the_board_embed_shows_the_turn_and_its_gif() -> None:
+def test_the_board_embed_shows_the_board_and_its_gif() -> None:
     race = racing(A, B)
     embed = board_embed(race, NOW + timedelta(minutes=1), "", "rat.gif")
     assert embed.description is not None
     assert game.board(race) in embed.description
-    assert "**Turn 1** ends <t:" in embed.description
+    assert "Turn 1" not in embed.description
     assert embed.footer.text
     assert embed.image.url == "attachment://rat.gif"
 
@@ -619,6 +620,88 @@ def test_a_finished_board_has_no_turn_or_legend() -> None:
     assert "Turn" not in embed.description
     assert embed.footer.text is None
     assert embed.image.url is None
+
+
+# ---
+# The turn header above the board
+# ---
+
+
+def test_the_header_shows_the_turn_its_end_and_who_still_picks() -> None:
+    race = racing(A, B, C)
+    deadline = NOW + timedelta(minutes=1)
+    heading, status = race_cog.turn_header(race, deadline).split("\n")
+    assert heading == (
+        f"### Turn 1 of {RACE_MAX_TURNS} ・ everyone picks a move ・ ends "
+        f"<t:{int(deadline.timestamp())}:R>"
+    )
+    assert status == (
+        f"・Still picking: {LANES[0].circle} <@{A}> {LANES[1].circle} <@{B}> "
+        f"{LANES[2].circle} <@{C}>"
+    )
+
+
+def test_a_racer_who_picked_leaves_the_still_picking_line() -> None:
+    race = racing(A, B)
+    race.moves[A] = Move.FORWARD
+    status = race_cog.turn_header(race, NOW).split("\n")[1]
+    assert status == f"・Still picking: {LANES[1].circle} <@{B}>"
+
+
+def test_racers_who_cant_move_are_never_waited_on() -> None:
+    race = racing(A, B, C)
+    race.racers[0].lost_turns = 1
+    race.racers[1].waiting = True
+    race.racers[2].out = True
+    assert race_cog.turn_header(race, NOW).endswith("\n・Everyone has picked!")
+
+
+def test_the_header_speaks_the_race_languages() -> None:
+    race = racing(A, B)
+    race.languages = [Language.ES]
+    race.moves = {A: Move.FORWARD, B: Move.WAIT}
+    heading, spanish, status = race_cog.turn_header(race, NOW).split("\n")
+    assert heading.startswith("### Turn 1 of")
+    assert spanish.startswith(f"-# Turno 1 de {RACE_MAX_TURNS} ・ todos eligen")
+    assert status == "・Everyone has picked! / ¡Todos eligieron!"
+
+
+def _board_thread() -> tuple[discord.Guild, AsyncMock]:
+    """A guild whose race thread holds a board message; return its edit."""
+    edit = AsyncMock()
+    thread = MagicMock(spec=discord.Thread)
+    thread.get_partial_message = lambda _message_id: SimpleNamespace(edit=edit)
+    guild = cast(discord.Guild, SimpleNamespace(get_thread=lambda _id: thread))
+    return guild, edit
+
+
+async def test_a_pick_redraws_only_the_header_and_pings_nobody(
+    db: Database,
+) -> None:
+    races = RaceRepo(db)
+    race_id = await races.start_now(GUILD, NOW, is_test=True)
+    deadline = NOW + timedelta(minutes=1)
+    await races.update(
+        race_id,
+        phase=RacePhase.RACING,
+        thread_id=5,
+        board_message_id=6,
+        deadline=deadline,
+    )
+    row = await races.get(race_id)
+    assert row is not None
+    race = racing(A, B)
+    race.moves[A] = Move.GAMBLE
+    guild, edit = _board_thread()
+
+    await race_cog._refresh_header(guild, row, race)
+
+    edit.assert_awaited_once()
+    call = edit.await_args
+    assert call is not None
+    assert call.kwargs["content"] == race_cog.turn_header(race, deadline)
+    assert call.kwargs["allowed_mentions"].to_dict()["parse"] == []
+    assert set(call.kwargs) == {"content", "allowed_mentions"}
 
 
 def _buttons(view: discord.ui.View) -> list[discord.ui.Button[discord.ui.View]]:
@@ -1022,17 +1105,18 @@ def _busy_board(events: int) -> str:
 def test_a_busy_turn_in_three_languages_fits_the_board() -> None:
     board = _busy_board(12)
     assert "**Last turn**\n-# **Turno anterior**\n-# **Tour précédent**" in board
-    assert "-# **Turno 1**" in board
+    assert "-# ・Se saltan el turno:" in board
 
 
 def test_a_board_too_long_keeps_the_turn_and_writes_the_news_in_english() -> None:
     board = _busy_board(16)
     assert "**Last turn**\n-#" not in board
-    assert "-# **Turno 1**" in board and "-# **Tour 1**" in board
+    assert "-# ・Se saltan el turno:" in board
+    assert "-# ・Passent leur tour :" in board
 
 
 def test_a_board_too_long_even_then_is_english() -> None:
-    board = _busy_board(40)
+    board = _busy_board(48)
     assert "-# " not in board
-    embed = board_embed(_busy_race(40), NOW + timedelta(minutes=1), "", None)
+    embed = board_embed(_busy_race(48), NOW + timedelta(minutes=1), "", None)
     assert embed.footer.text is not None and "\n" not in embed.footer.text

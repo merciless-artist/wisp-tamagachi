@@ -63,6 +63,7 @@ from wisp.rules import (
     RACE_LAST_CALL,
     RACE_MAX_FAILURES,
     RACE_MAX_PLAYERS,
+    RACE_MAX_TURNS,
     RACE_MIN_PLAYERS,
     RACE_SONG_CREDITS,
     RACE_STAFF_COVERS,
@@ -884,8 +885,37 @@ def _news_line(race: Race, event: game.Event, languages: list[Language]) -> str:
     return in_languages(languages, lambda text: f"・{game.describe(race, event, text)}")
 
 
-def _turn_lines(race: Race, deadline: datetime, languages: list[Language]) -> list[str]:
-    """What is going on in the turn being played, in `languages`."""
+def turn_header(race: Race, deadline: datetime) -> str:
+    """The board message's text above the board: the turn, when it ends, and
+    who still has to pick a move.
+
+    Everyone picks at the same time, so this is what racers look for first.
+    """
+    languages = race.languages
+    when = countdown(deadline)
+    heading = in_languages(
+        languages,
+        lambda text: text.turn_header.format(
+            turn=race.turn, turns=RACE_MAX_TURNS, when=when
+        ),
+    )
+    picking = " ".join(
+        game.tag(race, racer.user_id)
+        for racer in race.racers
+        if game.can_move(racer) and racer.user_id not in race.moves
+    )
+    if picking:
+        words = " / ".join(every_language(languages, lambda text: text.still_picking))
+        status = f"・{words}: {picking}"
+    else:
+        status = "・" + " / ".join(
+            every_language(languages, lambda text: text.all_picked)
+        )
+    return f"### {heading}\n{status}"
+
+
+def _turn_lines(race: Race, languages: list[Language]) -> list[str]:
+    """What else is going on in the turn being played, in `languages`."""
     playing = game.in_play(race)
     sitting = " ".join(
         game.tag(race, racer.user_id) for racer in playing if racer.lost_turns
@@ -894,10 +924,7 @@ def _turn_lines(race: Race, deadline: datetime, languages: list[Language]) -> li
         game.tag(race, racer.user_id) for racer in playing if racer.waiting
     )
     out = " ".join(game.tag(race, racer.user_id) for racer in race.racers if racer.out)
-    when = countdown(deadline)
-    lines: list[Callable[[RaceText], str]] = [
-        lambda text: text.turn_ends.format(turn=race.turn, when=when)
-    ]
+    lines: list[Callable[[RaceText], str]] = []
     if out:
         lines.append(lambda text: text.knocked_out.format(tags=out))
     if sitting:
@@ -935,8 +962,9 @@ def _board_text(
         news = [_news_line(race, event, news_languages) for event in race.events]
         heading = in_languages(news_languages, lambda text: text.last_turn)
         parts.append("\n".join([heading, *news]))
-    if deadline is not None:
-        parts.append("\n".join(_turn_lines(race, deadline, turn_languages)))
+    turn = [] if deadline is None else _turn_lines(race, turn_languages)
+    if turn:
+        parts.append("\n".join(turn))
     return "\n\n".join(parts)
 
 
@@ -990,21 +1018,45 @@ async def _show_board(
         None if picture is None else picture.filename,
     )
     files = [] if picture is None else [picture]
+    header = None if deadline is None else turn_header(race, deadline)
     view = None if deadline is None else _turn_view(row.id, race)
     if row.board_message_id is not None:
         try:
             await thread.get_partial_message(row.board_message_id).edit(
-                embed=embed, attachments=files, view=view
+                content=header,
+                embed=embed,
+                attachments=files,
+                view=view,
+                allowed_mentions=_NO_PING,
             )
             return
         except discord.NotFound:
             pass
     message = (
-        await thread.send(embed=embed, files=files)
+        await thread.send(embed=embed, files=files, allowed_mentions=_NO_PING)
         if view is None
-        else await thread.send(embed=embed, files=files, view=view)
+        else await thread.send(
+            header,
+            embed=embed,
+            files=files,
+            view=view,
+            allowed_mentions=_NO_PING,
+        )
     )
     await bot.races.update(row.id, board_message_id=message.id)
+
+
+async def _refresh_header(guild: discord.Guild, row: RaceRow, race: Race) -> None:
+    """Redraw only the text above the board, as when a racer picks a move."""
+    thread = await _thread_of(guild, row.thread_id)
+    if thread is None or row.board_message_id is None or row.deadline is None:
+        return
+    try:
+        await thread.get_partial_message(row.board_message_id).edit(
+            content=turn_header(race, row.deadline), allowed_mentions=_NO_PING
+        )
+    except discord.NotFound:
+        return
 
 
 async def _refresh_buttons(guild: discord.Guild, row: RaceRow, race: Race) -> None:
@@ -1201,6 +1253,8 @@ async def _act(
             outcome = apply_press(race_id, race, user_id, action, target, name_of, text)
             if outcome.changed:
                 await bot.races.update(race_id, state=game.to_json(race))
+                if action in _MOVES and guild is not None:
+                    await _refresh_header(guild, row, race)
     if row is not None and race is not None and guild is not None:
         if outcome.redraw:
             await _refresh_buttons(guild, row, race)

@@ -51,7 +51,9 @@ class RaceText:
     racing: str
 
     last_turn: str
-    turn_ends: str
+    turn_header: str
+    still_picking: str
+    all_picked: str
     sitting_out: str
     knocked_out: str
     waiting_shot: str
@@ -145,7 +147,9 @@ RACE_TEXT: Final[dict[Language, RaceText]] = {
         starting="♪ The race is starting!",
         racing="♪ {tags} you're racing! Pick your move on the board.",
         last_turn="**Last turn**",
-        turn_ends="**Turn {turn}** ends {when}",
+        turn_header="Turn {turn} of {turns} ・ everyone picks a move ・ ends {when}",
+        still_picking="Still picking",
+        all_picked="Everyone has picked!",
         sitting_out="・Sitting out: {tags}",
         knocked_out="・Out of the race, Sabotage only: {tags}",
         waiting_shot="・Waiting on their shot: {tags}",
@@ -252,7 +256,11 @@ RACE_TEXT: Final[dict[Language, RaceText]] = {
         starting="♪ ¡La carrera empieza!",
         racing="♪ {tags} ¡están en la carrera! Elige tu jugada en el tablero.",
         last_turn="**Turno anterior**",
-        turn_ends="**Turno {turn}**: termina {when}",
+        turn_header=(
+            "Turno {turn} de {turns} ・ todos eligen una jugada ・ termina {when}"
+        ),
+        still_picking="Faltan por elegir",
+        all_picked="¡Todos eligieron!",
         sitting_out="・Se saltan el turno: {tags}",
         knocked_out="・Fuera de la carrera, solo sabotaje: {tags}",
         waiting_shot="・Esperando su oportunidad: {tags}",
@@ -373,7 +381,11 @@ RACE_TEXT: Final[dict[Language, RaceText]] = {
             "plateau."
         ),
         last_turn="**Tour précédent**",
-        turn_ends="**Tour {turn}** : se termine {when}",
+        turn_header=(
+            "Tour {turn} sur {turns} ・ chacun choisit son coup ・ se termine {when}"
+        ),
+        still_picking="Doivent encore choisir",
+        all_picked="Tout le monde a choisi !",
         sitting_out="・Passent leur tour : {tags}",
         knocked_out="・Hors course, sabotage seulement : {tags}",
         waiting_shot="・Attendent leur chance : {tags}",

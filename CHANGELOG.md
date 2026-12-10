@@ -1,5 +1,28 @@
 # Changelog
 
+## 2026-12-09 (Race board: the turn on top, and who is still picking)
+
+- **Asked:** players found the race confusing: the countdown was hard to
+  find, and nobody could tell whose turn it was or whether it was turn
+  based. Myra OK'd putting the turn on top with a list of who still has to
+  pick.
+- The board message now has text above the board (`turn_header`):
+  "### Turn 3 of 20 ・ everyone picks a move ・ ends <countdown>" in big
+  heading text, with the race's other languages as small lines, then
+  "・Still picking:" and the racers who haven't picked, in their colors. Once
+  all have picked it says "・Everyone has picked!". Racers sitting out,
+  waiting on their shot or out of the race are never listed, matching who
+  the turn waits for (`game.can_move`).
+- The line updates each time a racer picks a move (`_refresh_header` edits
+  only the text, inside the race lock so edits land in order). It pings
+  nobody. When the race ends the text goes and only the final board stays.
+- The old "**Turn N** ends ..." line is gone from the embed
+  (`turn_ends` replaced by `turn_header`, `still_picking`, `all_picked` in
+  English, Spanish and French).
+- Tests: 5 header tests; the board-length tests now look for the sitting
+  out line instead of the old turn line, and the all-English fallback test
+  uses 48 news lines (the shorter board fits 40 now). Race tests: 173 passed.
+
 ## 2026-12-08 (Race joining is 5 minutes; a Start now button)
 
 - **Asked:** Myra asked for 5 minutes to join every race (was 10, her

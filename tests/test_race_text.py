@@ -82,7 +82,9 @@ def test_english_race_text_reads_as_it_always_has() -> None:
     assert en.racing.format(tags="T") == (
         "♪ T you're racing! Pick your move on the board."
     )
-    assert en.turn_ends.format(turn=3, when="W") == "**Turn 3** ends W"
+    assert en.turn_header.format(turn=3, turns=20, when="W") == (
+        "Turn 3 of 20 ・ everyone picks a move ・ ends W"
+    )
     assert en.deal_ping.format(partner="P", who="W", button=en.snitch_deal) == (
         "♪ P, W pulled you into a snitch deal! Press **Snitch deal** on the board "
         "before the turn ends."
