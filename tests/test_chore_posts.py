@@ -1105,8 +1105,9 @@ async def test_without_a_helper_role_a_chore_post_pings_nobody(
     (sent,) = server.house.send.await_args_list
     assert "<@&" not in sent.args[0]
     assert sent.kwargs["allowed_mentions"].to_dict() == NO_PING
-    (chore_button,) = sent.kwargs["view"].children
-    assert isinstance(chore_button, ChoreButton)
+    view = sent.kwargs["view"]
+    assert isinstance(view.children[0], ChoreButton)
+    assert button_ids(view)[1:] == (["wisp:poke"] if chore is Chore.NAP else [])
 
 
 async def test_a_deleted_helper_role_pings_nobody(
