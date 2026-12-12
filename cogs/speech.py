@@ -146,7 +146,7 @@ def poke_button(label: str = "Poke Wisp") -> "discord.ui.Button[discord.ui.View]
 
 
 def poke_view() -> discord.ui.View:
-    """A view with just the Poke Wisp button, for the House's new-egg posts."""
+    """A view with just the Poke Wisp button, for posts in Wisp's House."""
     view = discord.ui.View(timeout=None)
     view.add_item(poke_button())
     return view

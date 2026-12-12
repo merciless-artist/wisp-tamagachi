@@ -247,6 +247,18 @@ def only_button(view: discord.ui.View) -> discord.ui.Button[discord.ui.View]:
     return child.item
 
 
+def button_ids(view: discord.ui.View | None) -> list[str | None]:
+    """The custom id of each button of a post, in order; none without a view."""
+    if view is None:
+        return []
+    buttons = [
+        child.item if isinstance(child, ChoreButton) else child
+        for child in view.children
+    ]
+    assert all(isinstance(button, discord.ui.Button) for button in buttons)
+    return [getattr(button, "custom_id") for button in buttons]
+
+
 def filename(kwargs: dict[str, Any]) -> str | None:
     if "file" not in kwargs:
         return None
@@ -427,11 +439,10 @@ async def test_a_nap_post_shows_his_stages_sleeping_gif(
     assert sent.args[0] in lines(Moment.NAP)
     assert filename(sent.kwargs) == picture
     assert sent.kwargs["allowed_mentions"].to_dict() == NO_PING
-    button = only_button(sent.kwargs["view"])
-    assert (button.label, button.custom_id) == (
-        "Lights off",
+    assert button_ids(sent.kwargs["view"]) == [
         f"wisp:chore:nap:{life.id}",
-    )
+        "wisp:poke",
+    ]
     assert (await current_life(bot)).nap_message_id == FIRST_POST_ID
 
 
@@ -473,7 +484,7 @@ async def test_a_poke_right_after_the_nap_post_keeps_its_button(
     assert is_open(woken, Chore.NAP)
 
 
-async def test_lights_off_right_after_the_nap_post_leaves_no_button(
+async def test_lights_off_right_after_the_nap_post_leaves_only_poke(
     bot: app.WispBot, server: FakeServer
 ) -> None:
     life = await lay(bot)
@@ -495,7 +506,7 @@ async def test_lights_off_right_after_the_nap_post_leaves_no_button(
     post = server.posts[FIRST_POST_ID]
     post.edit.assert_awaited_once()
     assert post.edit.await_args.kwargs["content"] == post.content
-    assert post.edit.await_args.kwargs["view"] is None
+    assert button_ids(post.edit.await_args.kwargs["view"]) == ["wisp:poke"]
     assert (await current_life(bot)).nap_message_id is None
 
 
@@ -510,7 +521,7 @@ async def test_a_late_post_never_replaces_the_stored_post_id(
     assert (await current_life(bot)).nap_message_id == older_id
     late = server.posts[FIRST_POST_ID]
     late.edit.assert_awaited_once()
-    assert late.edit.await_args.kwargs["view"] is None
+    assert button_ids(late.edit.await_args.kwargs["view"]) == ["wisp:poke"]
 
 
 @pytest.mark.parametrize(
@@ -647,14 +658,18 @@ async def test_a_mess_left_while_he_has_monster_pox_promises_no_cold(
 
 
 @pytest.mark.parametrize(
-    ("kind", "moment"),
+    ("kind", "moment", "left"),
     [
-        (ChoreEventKind.TANTRUM_MISSED, Moment.TANTRUM_MISSED),
-        (ChoreEventKind.LIGHTS_MISSED, Moment.LIGHTS_MISSED),
+        (ChoreEventKind.TANTRUM_MISSED, Moment.TANTRUM_MISSED, []),
+        (ChoreEventKind.LIGHTS_MISSED, Moment.LIGHTS_MISSED, ["wisp:poke"]),
     ],
 )
 async def test_a_missed_tantrum_and_missed_lights_edit_their_posts(
-    bot: app.WispBot, server: FakeServer, kind: ChoreEventKind, moment: Moment
+    bot: app.WispBot,
+    server: FakeServer,
+    kind: ChoreEventKind,
+    moment: Moment,
+    left: list[str],
 ) -> None:
     life = await lay(bot)
     post = make_post(FIRST_POST_ID - 1)
@@ -664,7 +679,7 @@ async def test_a_missed_tantrum_and_missed_lights_edit_their_posts(
 
     edit = post.edit.await_args.kwargs
     assert edit["content"] in lines(moment)
-    assert edit["view"] is None
+    assert button_ids(edit["view"]) == left
     assert edit["allowed_mentions"].to_dict() == NO_PING
     server.house.send.assert_not_awaited()
 
@@ -754,11 +769,14 @@ async def test_a_cleanup_without_its_happy_gif_keeps_the_mess_picture(
 
 
 @pytest.mark.parametrize(
-    ("chore", "did"),
-    [(Chore.TANTRUM, "scolded Wisp"), (Chore.NAP, "turned off the lights")],
+    ("chore", "did", "left"),
+    [
+        (Chore.TANTRUM, "scolded Wisp", []),
+        (Chore.NAP, "turned off the lights", ["wisp:poke"]),
+    ],
 )
 async def test_the_other_chores_say_what_they_did(
-    bot: app.WispBot, chore: Chore, did: str
+    bot: app.WispBot, chore: Chore, did: str, left: list[str]
 ) -> None:
     life = await open_chore(bot, chore)
     assert life.id is not None
@@ -770,6 +788,7 @@ async def test_the_other_chores_say_what_they_did(
     done = f"♪ <@{USER_ID}> {did} ・ +{CHORE_POINTS[chore]} WC"
     assert done in post.edit.await_args.kwargs["content"].split("\n")
     assert "attachments" not in post.edit.await_args.kwargs
+    assert button_ids(post.edit.await_args.kwargs["view"]) == left
 
 
 async def test_the_done_line_calls_the_member_by_the_name_wisp_knows(
@@ -1046,10 +1065,12 @@ async def test_a_chore_post_starts_with_the_helper_role_and_pings_only_it(
     assert mention == f"<@&{HELPER_ROLE}>"
     assert "<@&" not in rest
     assert sent.kwargs["allowed_mentions"].to_dict() == HELP_PING
-    chore_button, switch = sent.kwargs["view"].children
-    assert isinstance(chore_button, ChoreButton)
-    assert isinstance(switch, discord.ui.Button)
-    assert switch.custom_id == "wisp:caretakerpings"
+    poke = ["wisp:poke"] if chore is Chore.NAP else []
+    assert button_ids(sent.kwargs["view"]) == [
+        f"wisp:chore:{chore.value}:{life.id}",
+        *poke,
+        "wisp:caretakerpings",
+    ]
     assert message_id(await current_life(bot), chore) == FIRST_POST_ID
 
 

@@ -41,6 +41,7 @@ from cogs.players import (
     test_press,
 )
 from cogs.shop import ensure_shelves
+from cogs.speech import poke_view
 from cogs.staff import StaffContext, guild_of, is_staff, reply
 from cogs.status_card import show_status, status_buttons
 from cogs.studio import post_url, refresh_house_panel
@@ -260,7 +261,8 @@ class LifeLoop(commands.Cog):
         The House is quiet once QUIET_AFTER has passed with no member talking
         there or poking him. Until a member does after a restart, the quiet is
         counted from this run's first tick, so a restart never makes him say
-        it at once. He says nothing while frozen, napping or not alive.
+        it at once. The post shows him dozing, with Poke Wisp to wake him. He
+        says nothing while frozen, napping or not alive.
         """
         quiet_for = self.bot.talk.quiet_for(guild_id, now)
         if quiet_for is None:
@@ -277,7 +279,12 @@ class LifeLoop(commands.Cog):
             return
         self._quiet_announced.add(guild_id)
         await say_in_house(
-            self.bot, guild_id, Moment.QUIET, life, image=nap_image(life.stage)
+            self.bot,
+            guild_id,
+            Moment.QUIET,
+            life,
+            image=nap_image(life.stage),
+            view=poke_view(),
         )
 
 

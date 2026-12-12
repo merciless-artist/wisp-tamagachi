@@ -636,6 +636,7 @@ GIFT_COLLECTIONS: tuple[GiftCollection, ...] = (
             ("tetris_handheld", "Tetris Handheld"),
             ("tech_arcade", "Arcade"),
             ("teen_dontwakethedragon", "Don't Wake the Dragon Game"),
+            ("tech_margydont", "Margy Don't Game"),
         ),
         named_by_item=False,
     ),

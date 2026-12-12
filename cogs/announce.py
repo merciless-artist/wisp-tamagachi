@@ -236,8 +236,10 @@ class _House:
             if art is not None:
                 art.close()
 
-    async def edit(self, message_id: int, text: str) -> None:
-        """Replace a House post's words and take its buttons away, pinging nobody.
+    async def edit(
+        self, message_id: int, text: str, view: discord.ui.View | None
+    ) -> None:
+        """Replace a House post's words and its buttons, pinging nobody.
 
         A failure, a missing post included, is reported.
         """
@@ -245,7 +247,7 @@ class _House:
             return
         try:
             message = await self._channel.fetch_message(message_id)
-            await message.edit(content=text, view=None, allowed_mentions=_NO_PING)
+            await message.edit(content=text, view=view, allowed_mentions=_NO_PING)
         except discord.DiscordException as error:
             await self._bot.report_error(self._guild, _EDITING, error)
 
@@ -360,16 +362,20 @@ async def post_in_house(
 
 
 async def edit_in_house(
-    bot: "WispBot", guild_id: int, message_id: int, text: str
+    bot: "WispBot",
+    guild_id: int,
+    message_id: int,
+    text: str,
+    view: discord.ui.View | None = None,
 ) -> None:
-    """Replace the words of a House post and take its buttons away.
+    """Replace the words of a House post, and its buttons with those of `view`.
 
-    Nobody is pinged. A failure, a missing post included, is reported, never
-    raised.
+    Without a view the buttons go. Nobody is pinged. A failure, a missing post
+    included, is reported, never raised.
     """
     house = _House(bot, guild_id)
     await house.open()
-    await house.edit(message_id, text)
+    await house.edit(message_id, text, view)
 
 
 async def remember(

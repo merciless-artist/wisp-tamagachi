@@ -396,13 +396,18 @@ def test_each_stage_has_its_collection_and_tv_shows_are_always_sold() -> None:
         (
             "Games",
             Stage.TEEN,
-            ["tetris_handheld", "tech_arcade", "teen_dontwakethedragon"],
+            [
+                "tetris_handheld",
+                "tech_arcade",
+                "teen_dontwakethedragon",
+                "tech_margydont",
+            ],
         ),
         ("Books", Stage.ADULT, ["book_blue", "book_green", "book_orange", "book_red"]),
         ("Pastimes", Stage.OLD_FOGEY, ["old_bingo", "old_crossword", "old_newspaper"]),
         ("TV Shows", None, ["tech_tv"]),
     ]
-    assert len(GIFT_BY_KEY) == 19
+    assert len(GIFT_BY_KEY) == 20
 
 
 @pytest.mark.parametrize(
@@ -417,6 +422,7 @@ def test_each_stage_has_its_collection_and_tv_shows_are_always_sold() -> None:
         ("tetris_handheld", "Tetris Handheld"),
         ("tech_arcade", "Arcade"),
         ("teen_dontwakethedragon", "Don't Wake the Dragon Game"),
+        ("tech_margydont", "Margy Don't Game"),
         ("old_bingo", "Bingo Card"),
         ("old_crossword", "Crossword"),
         ("old_newspaper", "ViiBR Times"),
@@ -1400,7 +1406,7 @@ async def test_the_last_game_completes_games(
     life = await lay(bot, stage=Stage.TEEN)
     assert life.id is not None
     yesterday = discord.utils.utcnow() - timedelta(days=1)
-    for key in ("tetris_handheld", "teen_dontwakethedragon"):
+    for key in ("tetris_handheld", "teen_dontwakethedragon", "tech_margydont"):
         await bot.gifts.record(
             GUILD_ID, life.id, OTHER_USER_ID, key, True, yesterday, stage=Stage.TEEN
         )
@@ -1419,11 +1425,16 @@ async def test_the_last_game_completes_games(
     assert text == f"{head}\n[gift_kept]\n[collection_done]"
     assert kwargs["file"].filename == "tech_arcade.gif"
     vault_text, _ = await open_vault(bot)
-    assert FRAME.item("He has all 3 gifts!") in vault_text
+    assert FRAME.item("He has all 4 gifts!") in vault_text
     lunchbox = await lunchbox_text(bot, GUILD_ID)
     assert favorite_gifts(lunchbox) == "### ・" + "・".join(
         GIFT_BY_KEY[key].name
-        for key in ("tetris_handheld", "teen_dontwakethedragon", "tech_arcade")
+        for key in (
+            "tetris_handheld",
+            "teen_dontwakethedragon",
+            "tech_margydont",
+            "tech_arcade",
+        )
     )
 
 
@@ -1675,7 +1686,12 @@ async def test_retired_tech_toys_kept_before_are_left_out(bot: app.WispBot) -> N
 
     assert favorite_gifts(lunchbox) == "### ・" + GIFT_BY_KEY["tetris_handheld"].name
     assert "Game Controller" not in lunchbox
-    assert await offered(bot) == ["tech_arcade", "teen_dontwakethedragon", "tech_tv"]
+    assert await offered(bot) == [
+        "tech_arcade",
+        "teen_dontwakethedragon",
+        "tech_margydont",
+        "tech_tv",
+    ]
 
 
 async def test_retired_collections_kept_before_are_left_out(

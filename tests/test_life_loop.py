@@ -1378,8 +1378,9 @@ async def test_the_tick_posts_a_due_nap(
     (nap_post,) = [
         call for call in server.house.send.await_args_list if "view" in call.kwargs
     ]
-    (button,) = nap_post.kwargs["view"].children
+    button, poke = nap_post.kwargs["view"].children
     assert isinstance(button, ChoreButton)
+    assert (poke.label, poke.custom_id) == ("Poke Wisp", "wisp:poke")
     assert (button.item.label, button.item.custom_id) == (
         "Lights off",
         f"wisp:chore:nap:{life.id}",
@@ -1475,6 +1476,8 @@ async def test_the_quiet_post_shows_his_stages_sleeping_gif(
     (post,) = server.house.send.await_args_list
     shown = post.kwargs["file"].filename if "file" in post.kwargs else None
     assert shown == picture
+    (poke,) = post.kwargs["view"].children
+    assert (poke.label, poke.custom_id) == ("Poke Wisp", "wisp:poke")
 
 
 async def test_no_quiet_line_before_the_quiet_time(

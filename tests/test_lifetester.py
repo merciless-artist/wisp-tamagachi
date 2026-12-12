@@ -354,9 +354,9 @@ def make_interaction(
 async def press(
     bot: app.WispBot, server: FakeServer, sent: Sent, member: MagicMock
 ) -> MagicMock:
-    """Press the one button on a House post as `member`; return the interaction."""
+    """Press a House post's own button, its first, as `member`."""
     interaction = make_interaction(bot, server, member, sent.post)
-    (child,) = sent.kwargs["view"].children
+    child, *_ = sent.kwargs["view"].children
     if isinstance(child, ChoreButton):
         await child.callback(interaction)
     else:

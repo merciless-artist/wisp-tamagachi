@@ -136,7 +136,8 @@ Wisp learning a member's name, but not toward bond, growth, caretakers, the
 
 ## His chores
 
-Each chore is a post in Wisp's House with one button. When staff set a helper
+Each chore is a post in Wisp's House with its button; the nap post has
+**Poke Wisp** too. When staff set a helper
 role (`!wisp helperrole @role`), the mess, tantrum and lights off posts start
 with that role and ping it, and nobody else; with none set, or during a staff
 test life, they ping nobody. No other House post ever pings it. The
@@ -737,8 +738,10 @@ Talking earns no bond. A member's first mention or poke of the UTC
 day also earns 1 Vault point, and the first 3 chats of the day fill his Wellbeing
 (see His two meters).
 
-Poking: the Poke Wisp button on the status card and on the House's new-egg
-posts pokes him at every stage. The House sees who poked him and his AI
+Poking: the Poke Wisp button pokes him at every stage. It is on the House's
+pinned panel, on its new-egg posts, on its nap and quiet posts (where he is
+shown asleep; the nap post keeps it after the lights go off) and on
+`/wisp menu`. The House sees who poked him and his AI
 reaction (a pre-written line if the AI is down), which is usually a giggle,
 now and then a startle or a curious look; a House that has been quiet for
 2 hours (counted from real talk there) wakes him up, and a flurry of pokes
@@ -879,7 +882,7 @@ keeps it apart from older art of the same file name (`mealtime.png`), and the
 digits change when Myra redraws a banner, so setup swaps the new one in. Setup renames a
 thread whose name differs, makes the banner a first post's only picture
 (replacing what else is there), and fills a Wisp FAQ whose stored pictures are not the
-current set (43), such as an older How Wisp Works thread or the earlier
+current set (46), such as an older How Wisp Works thread or the earlier
 one-picture-per-section FAQ.
 
 ## Errors
@@ -946,7 +949,7 @@ posts text only.
   question: `00_how_wisp_works_1`, `01_basics_1` to `_4`, `02_feeding_1` to
   `_4`, `03_vault_1` to `_5`, `04_lunchbox_1` to `_3`, `05_bond_1` to `_3`,
   `06_growing_1` to `_4`, `07_chores_1` to `_6`, `08_talking_1` to `_6`,
-  `09_games_1` and `_2`, `10_ending_1` to `_3`, `11_fair_1` and `_2` (43 in
+  `09_games_1` to `_5`, `10_ending_1` to `_3`, `11_fair_1` and `_2` (46 in
   all). These are required: without all of them the FAQ is not built and the
   error is posted in its thread. `tools/render_faq.py` renders them all from
   `DOCS/wisp_faq.html` (run it with a Python that has Playwright), so edit

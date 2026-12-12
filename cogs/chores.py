@@ -28,6 +28,7 @@ from cogs.players import (
     say_privately,
     test_press,
 )
+from cogs.speech import poke_button, poke_view
 from cogs.studio import help_ping_role, with_caretaker_pings
 from wisp.chores import (
     ChoreEvent,
@@ -68,13 +69,11 @@ _POSTED: Final = {
     ChoreEventKind.TANTRUM: Chore.TANTRUM,
     ChoreEventKind.NAP: Chore.NAP,
 }
-_ENDED: Final = frozenset(
-    {
-        ChoreEventKind.MESS_LEFT,
-        ChoreEventKind.TANTRUM_MISSED,
-        ChoreEventKind.LIGHTS_MISSED,
-    }
-)
+_ENDED: Final = {
+    ChoreEventKind.MESS_LEFT: Chore.MESS,
+    ChoreEventKind.TANTRUM_MISSED: Chore.TANTRUM,
+    ChoreEventKind.LIGHTS_MISSED: Chore.NAP,
+}
 _DONE: Final = {
     Chore.MESS: ("cleaned up the mess", Moment.MESS_CLEANED),
     Chore.TANTRUM: ("scolded Wisp", Moment.SCOLDED),
@@ -97,7 +96,7 @@ class ChoreButton(
     discord.ui.DynamicItem[discord.ui.Button["discord.ui.View"]],
     template=re.compile(CHORE_ID),
 ):
-    """The one button on a chore post, which the first eligible member wins.
+    """The button that does a chore, which the first eligible member wins.
 
     The chore and the life are in its custom id, so the button keeps working
     after the bot restarts.
@@ -137,10 +136,23 @@ class ChoreButton(
 
 
 def chore_view(chore: Chore, life_id: int, stage: Stage) -> discord.ui.View:
-    """A view with just the chore's button, for a life at `stage`."""
+    """A chore post's buttons, for a life at `stage`.
+
+    A nap has Poke Wisp after its Lights off, to wake him right there.
+    """
     view = discord.ui.View(timeout=None)
     view.add_item(ChoreButton(chore, life_id, chore_label(chore, stage)))
+    if chore is Chore.NAP:
+        view.add_item(poke_button())
     return view
+
+
+def _ended_view(chore: Chore) -> discord.ui.View | None:
+    """What a chore's post keeps once the chore is over, or None for no buttons.
+
+    A nap post keeps Poke Wisp: he sleeps on with the lights off.
+    """
+    return poke_view() if chore is Chore.NAP else None
 
 
 # ---
@@ -178,8 +190,9 @@ async def post_chores(
     one; every other post pings nobody. A chore whose
     post failed is dropped, so it never waits where nobody can press it. A
     mess left too long, a missed tantrum and missed lights edit their own post
-    with his line and take its button away. Catching a cold is posted with
-    his sick picture and saved to his story.
+    with his line and take its button away; a nap post keeps Poke Wisp, as it
+    does when the lights go off. Catching a cold is posted with his sick
+    picture and saved to his story.
     """
     if life.id is None:
         return
@@ -207,7 +220,9 @@ async def post_chores(
                 await _remember(bot, guild_id, life.id, chore, posted)
         elif event.kind in _ENDED and event.message_id is not None:
             line = bot.lines.pick(moment, mood(life))
-            await edit_in_house(bot, guild_id, event.message_id, line)
+            await edit_in_house(
+                bot, guild_id, event.message_id, line, _ended_view(_ENDED[event.kind])
+            )
         elif event.kind is ChoreEventKind.SNIFFLES:
             caught = Entry(
                 EntryKind.COLD_CAUGHT, life.stage, None, discord.utils.utcnow()
@@ -229,7 +244,7 @@ async def _remember(
 
     A first presser may have stored it already. A post nobody can win any
     more (the life changed, the chore closed or a newer post is already
-    stored) keeps its words and loses its button.
+    stored) keeps its words and loses the chore's button.
     """
     async with bot.guild_lock(guild_id):
         life = await bot.lives.current(guild_id)
@@ -240,7 +255,7 @@ async def _remember(
                 set_message_id(life, chore, posted.id)
                 await bot.lives.save(guild_id, life)
                 return
-    await edit_in_house(bot, guild_id, posted.id, posted.content)
+    await edit_in_house(bot, guild_id, posted.id, posted.content, _ended_view(chore))
 
 
 async def _drop(bot: "WispBot", guild_id: int, life_id: int, chore: Chore) -> None:
@@ -294,9 +309,9 @@ async def _do_chore(
 
     A member who cannot earn, or who comes too late, is told why privately and
     nothing changes. The winner's post says who did it and what it earned, for
-    the whole House to see, and loses its button, edited after the guild lock
-    is released. A cleaned mess swaps its picture for his happy gif when it
-    is on disk.
+    the whole House to see, and loses the chore's button, edited after the
+    guild lock is released. A cleaned mess swaps its picture for his happy gif
+    when it is on disk.
     """
     bot = bot_of(interaction)
     user = interaction.user
@@ -325,7 +340,9 @@ async def _do_chore(
     content = f"{post.content}\n♪ <@{user.id}> {done} ・ {earned}\n{line}"
     happy = cleaned_gif(life.stage) if chore is Chore.MESS else None
     if happy is None:
-        await post.edit(content=content, view=None, allowed_mentions=_NO_PING)
+        await post.edit(
+            content=content, view=_ended_view(chore), allowed_mentions=_NO_PING
+        )
         return
     art = discord.File(happy)
     try:

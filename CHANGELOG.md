@@ -1,5 +1,27 @@
 # Changelog
 
+## 2026-12-12 (Poke Wisp where he sleeps; Margy Don't)
+
+- **Asked:** Myra: people won't go hunting for the buttons, so poke must be
+  out in the main channel when he sleeps. She also said her Margy art is a
+  Teen game.
+- **Nap post:** it now has **Poke Wisp** next to **Lights off**. When someone
+  turns the lights off, or nobody does in time, Lights off goes and Poke Wisp
+  stays, since he is still asleep (`_ended_view` in `cogs/chores.py`).
+- **"The House has gone quiet" post:** it shows him dozing too, so it carries
+  Poke Wisp.
+- The button is the same one as everywhere else (custom id `wisp:poke`), so it
+  works after a restart. Poke rules did not change.
+- **New Teen game:** Margy Don't Game (`tech_margydont`), so the Teen's Games
+  are a set of 4. Until its app emoji `gift_tech_margydont` is uploaded it
+  shows by name. A Teen who had already finished Games has one more to find.
+- **FAQ fixes:** the chores answers were out of date. Naps are 4 and a half
+  hours (it said one), Lights off and Scold are open for 4 hours (it said 55
+  minutes and an hour), and chore posts do tag the Caretakers. The nap answer
+  says where to poke him. **Staff: run `/wispadmin faq` to post them.**
+- Tests: the nap, missed-lights, lights-off and quiet posts check for Poke
+  Wisp; the Games tests know the fourth game.
+
 ## 2026-12-12 (Fewer drawings)
 
 - **Asked:** Myra wants WiSP to make pictures less often.
