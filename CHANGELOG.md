@@ -1,5 +1,19 @@
 # Changelog
 
+## 2026-12-12 (Wisp stops parroting people back)
+
+- **Asked:** Myra: adjany wrote "pides más que Hacienda, sabes?" and Wisp
+  answered "Jon: pides más que Hacienda, sabes?", a copy of their line with
+  their name in front.
+- **Cause:** the AI wrote the member's line back like a chat log line. The
+  prompt already says no name labels; nothing in code checked for a copy.
+- **Fix:** an AI line that only repeats a line from the chat (ignoring a
+  "Name:" label, case and punctuation) is asked for once more, then dropped
+  for his canned line (`echoes` in `wisp/voice.py`, `ai_reply` in
+  `cogs/speech.py`). Answers, chime-ins and pokes all check. Lines under 3
+  words never count, so "hola" can still answer "hola".
+- "Jon" is the name adjany saved with Wisp, not a mix-up.
+
 ## 2026-12-12 (Poke Wisp where he sleeps; Margy Don't)
 
 - **Asked:** Myra: people won't go hunting for the buttons, so poke must be

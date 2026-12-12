@@ -46,6 +46,7 @@ from wisp.voice import (
     Talk,
     build_prompt,
     chimes_in,
+    echoes,
     egg_prompt,
     feelings_of,
     goodbye_prompt,
@@ -1707,3 +1708,21 @@ def test_other_stages_use_their_skeptical_face_freely(stage: Stage) -> None:
     ).system
 
     assert "truly confused" not in system
+
+
+# ---
+# Echoes
+# ---
+
+
+def test_a_labeled_copy_of_a_message_echoes_it() -> None:
+    said = "pides más que Hacienda, sabes?"
+
+    assert echoes("Jon: pides más que Hacienda, sabes?", [said])
+    assert echoes("PIDES más que hacienda sabes", ["hi", said])
+
+
+def test_a_real_answer_or_a_short_one_does_not_echo() -> None:
+    assert not echoes("¿yo? solo pido canciones, Jon", ["pides más que Hacienda"])
+    assert not echoes("hola!", ["hola"])
+    assert not echoes("pides más que Hacienda, sabes?", [])

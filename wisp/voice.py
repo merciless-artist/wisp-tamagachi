@@ -1548,6 +1548,33 @@ def parse_reply(raw: str, emoji_text: Callable[[str], str]) -> Reply:
     return Reply(_cap(_tidy(text)).strip(), note or None, stance, tuple(converted))
 
 
+ECHO_MIN_WORDS: Final = 3
+# A "Name:" label a model put in front of a line, as in the recent chat.
+_LABEL: Final = re.compile(r"^[^:\n]{1,40}:\s*")
+_NOT_WORDS: Final = re.compile(r"[\W_]+")
+
+
+def _gist(text: str) -> str:
+    """`text` without a leading label, case, punctuation or spacing."""
+    return " ".join(
+        _NOT_WORDS.sub(" ", _LABEL.sub("", text.strip())).casefold().split()
+    )
+
+
+def echoes(reply: str, heard: Iterable[str]) -> bool:
+    """Whether `reply` only repeats one of the `heard` lines back.
+
+    A "Name:" label in front of either side and differences in case,
+    punctuation and spacing don't count, so "Jon: pides más que Hacienda,
+    sabes?" echoes "pides más que Hacienda, sabes?". A line under
+    ECHO_MIN_WORDS words never echoes, so "hola" can answer "hola".
+    """
+    said = _gist(reply)
+    if len(said.split()) < ECHO_MIN_WORDS:
+        return False
+    return any(said == _gist(line) for line in heard)
+
+
 def link_track_drop(text: str, mention: str | None) -> str:
     """Turn each #track-drop Wisp wrote into `mention`, the channel's link.
 

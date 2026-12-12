@@ -3042,6 +3042,35 @@ async def test_what_was_said_to_him_comes_back_in_a_later_prompt(
     assert 'Aria said: "my dog is sick" You said: "poor pup"' in prompts(ai)[-1].system
 
 
+async def test_a_parroted_answer_is_asked_for_again(
+    cog: Conversation, bot: app.WispBot, ai: AsyncMock, message: MessageFactory
+) -> None:
+    await lay(bot)
+    ai.side_effect = [
+        "Member1: pides más que Hacienda, sabes?",
+        "yo solo pido canciones",
+    ]
+    said = message.to_wisp("pides más que Hacienda, sabes?")
+
+    await cog.on_message(said)
+
+    assert reply_text(said) == "yo solo pido canciones"
+    assert ai.await_count == 2
+
+
+async def test_an_answer_that_keeps_parroting_gets_a_canned_line(
+    cog: Conversation, bot: app.WispBot, ai: AsyncMock, message: MessageFactory
+) -> None:
+    await lay(bot)
+    ai.return_value = "pides más que Hacienda, sabes?"
+    said = message.to_wisp("pides más que Hacienda, sabes?")
+
+    await cog.on_message(said)
+
+    assert reply_text(said) != "pides más que Hacienda, sabes?"
+    assert ai.await_count == 2
+
+
 async def test_a_canned_fallback_is_not_kept(
     cog: Conversation,
     bot: app.WispBot,

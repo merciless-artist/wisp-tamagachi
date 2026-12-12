@@ -560,7 +560,8 @@ class Conversation(commands.Cog):
                     sight=None if level is Talk.EGG else await _sight(bot, message),
                     moody_phrase=None if drawn is None else drawn.phrase.text,
                 )
-                reply = await ai_reply(bot, guild, prompt)
+                heard = [text, *(line.text for line in earlier)]
+                reply = await ai_reply(bot, guild, prompt, heard)
             if reply is None:
                 moment = _sick_moment(life, level) or _FALLBACK[level]
                 line = bot.lines.pick(moment, mood(life))
@@ -646,7 +647,9 @@ class Conversation(commands.Cog):
                 ),
                 moody_phrase=None if drawn is None else drawn.phrase.text,
             )
-            reply = await ai_reply(self.bot, guild, prompt)
+            reply = await ai_reply(
+                self.bot, guild, prompt, [line.text for line in chat]
+            )
             if reply is None:
                 return
 
@@ -823,7 +826,7 @@ async def _reaction(
         poked=flavor,
         track_drop=track_drop is not None,
     )
-    reply = await ai_reply(bot, interaction.guild, prompt)
+    reply = await ai_reply(bot, interaction.guild, prompt, [line.text for line in chat])
     if reply is not None:
         if level is not Talk.EGG:
             await bot.wisp_lunchbox.record_expressions(guild_id, reply.expressions)

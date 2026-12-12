@@ -1,7 +1,9 @@
 """Wisp's AI voice in Discord: the provider chain, outages and talk in his House."""
 
+import logging
 import random
 from collections import deque
+from collections.abc import Sequence
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Final
 
@@ -20,15 +22,20 @@ from wisp.voice import (
     STAGE_FACES,
     ChatLine,
     Reply,
+    echoes,
     parse_reply,
 )
 
 if TYPE_CHECKING:
     from app import WispBot
 
+log = logging.getLogger("wisp")
+
 POKE_ID: Final = "wisp:poke"
 _OUTAGE_STREAK: Final = "ai"
 _CONTEXT: Final = "Wisp's AI voice"
+# Tries for a line that doesn't just parrot the chat back.
+_ECHO_TRIES: Final = 2
 
 # ---
 # Asking the AI
@@ -46,23 +53,34 @@ def dances(bot: "WispBot", stage: Stage) -> list[str]:
 
 
 async def ai_reply(
-    bot: "WispBot", guild: discord.Guild | None, prompt: Prompt
+    bot: "WispBot",
+    guild: discord.Guild | None,
+    prompt: Prompt,
+    heard: Sequence[str] = (),
 ) -> Reply | None:
     """Ask Wisp's AI voice for a line, cleaned for posting.
 
+    A line that only parrots one of the `heard` lines back (see
+    `wisp.voice.echoes`) is asked for once more, then dropped.
     Returns None when every provider failed or no words were left after
     cleaning. An outage is reported in Wisp's House once per streak per guild,
     and the next answer ends the streak.
     """
-    try:
-        raw = await bot.ai.complete(prompt)
-    except AllProvidersFailed as error:
-        await _report_outage(bot, guild, error)
-        return None
-    if guild is not None:
-        bot.failing_displays.discard((guild.id, _OUTAGE_STREAK))
-    reply = parse_reply(raw, bot.emoji)
-    return reply if reply.text else None
+    for _ in range(_ECHO_TRIES):
+        try:
+            raw = await bot.ai.complete(prompt)
+        except AllProvidersFailed as error:
+            await _report_outage(bot, guild, error)
+            return None
+        if guild is not None:
+            bot.failing_displays.discard((guild.id, _OUTAGE_STREAK))
+        reply = parse_reply(raw, bot.emoji)
+        if not reply.text:
+            return None
+        if not echoes(reply.text, heard):
+            return reply
+        log.warning("Dropped an AI line that parroted the chat: %r", reply.text)
+    return None
 
 
 async def _report_outage(
