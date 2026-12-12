@@ -49,6 +49,7 @@ from wisp.life import (
 )
 from wisp.links import Track, TrackKind
 from wisp.rules import (
+    DRAWING_REST,
     DRAWINGS_PER_DAY,
     EGG_FOOD_NEEDED,
     HATCHING_TIME,
@@ -547,8 +548,9 @@ class _TestLife:
             raise StepFailed("Wisp made no drawing; why is posted above.")
         if result is DrawResult.SKIPPED:
             raise StepFailed(
-                f"Wisp made no drawing: {name} can't feed him or already had one "
-                f"today, or the server had its {DRAWINGS_PER_DAY} for today."
+                f"Wisp made no drawing: {name} can't feed him or had one in the "
+                f"last {DRAWING_REST.days} days, or the server had its "
+                f"{DRAWINGS_PER_DAY} for today."
             )
 
     async def _farewell(self) -> None:

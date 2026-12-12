@@ -26,7 +26,7 @@ class Settings:
     card, `vault_message_id`.
     `general_channel_id` is the server's general chat, where Wisp shares
     each new stage; None keeps the news in his House. `shop_thread_id` is
-    the ViiBR Vault post in the Studio and `shop_message_ids` its shelves, in
+    the ViiBR Vault post in the Studio and `shop_message_ids` its pictures, in
     order; the column holds them as a JSON list. `interaction_thread_id` is
     the old Interaction post, kept only until setup closes it (`/wisp menu`
     replaced it).

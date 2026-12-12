@@ -71,7 +71,6 @@ EXTENSIONS: tuple[str, ...] = (
     "cogs.vault",
     "cogs.help_pings",
     "cogs.beta",
-    "cogs.shop",
     "cogs.wisp_lunchbox",
     "cogs.craving",
     "cogs.race",

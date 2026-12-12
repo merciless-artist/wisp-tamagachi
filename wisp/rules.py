@@ -550,11 +550,16 @@ class Gift:
 
 @dataclass(frozen=True)
 class GiftCollection:
-    """A set of gifts; `item` names one of them, such as "Alien Doll"."""
+    """A set of gifts; `item` names one of them, such as "Alien Doll".
+
+    The Vault sells it while Wisp is at `stage`, or at every stage when that
+    is None.
+    """
 
     key: str
     name: str
     item: str
+    stage: Stage | None
     gifts: tuple[Gift, ...]
 
 
@@ -562,6 +567,7 @@ def _collection(
     key: str,
     name: str,
     item: str,
+    stage: Stage | None,
     gifts: tuple[tuple[str, str], ...],
     *,
     named_by_item: bool = True,
@@ -578,6 +584,7 @@ def _collection(
         key,
         name,
         item,
+        stage,
         tuple(
             Gift(
                 gift_key,
@@ -592,11 +599,14 @@ def _collection(
     )
 
 
+# One collection a stage, in his stages' order; a Rockstar has the magazine
+# covers instead. TV Shows are sold at every stage.
 GIFT_COLLECTIONS: tuple[GiftCollection, ...] = (
     _collection(
         "aliens",
         "Alien Dolls",
         "Alien Doll",
+        Stage.BABY,
         (
             ("alien_blue", "Blue"),
             ("alien_green", "Green"),
@@ -605,20 +615,10 @@ GIFT_COLLECTIONS: tuple[GiftCollection, ...] = (
         ),
     ),
     _collection(
-        "books",
-        "Books",
-        "Book",
-        (
-            ("book_blue", "Blue"),
-            ("book_green", "Green"),
-            ("book_orange", "Orange"),
-            ("book_red", "Red"),
-        ),
-    ),
-    _collection(
         "tamagotchis",
         "Tamagotchis",
         "Tamagotchi",
+        Stage.CHILD,
         (
             ("tama_hawaikotchi", "Hawaikotchi"),
             ("tama_mimitchi", "Mimitchi"),
@@ -628,14 +628,47 @@ GIFT_COLLECTIONS: tuple[GiftCollection, ...] = (
         named_by_item=False,
     ),
     _collection(
-        "tech",
-        "Tech",
-        "Tech Toy",
+        "games",
+        "Games",
+        "Game",
+        Stage.TEEN,
         (
             ("tetris_handheld", "Tetris Handheld"),
             ("tech_arcade", "Arcade"),
-            ("tech_tv", "TV Shows"),
+            ("teen_dontwakethedragon", "Don't Wake the Dragon Game"),
         ),
+        named_by_item=False,
+    ),
+    _collection(
+        "books",
+        "Books",
+        "Book",
+        Stage.ADULT,
+        (
+            ("book_blue", "Blue"),
+            ("book_green", "Green"),
+            ("book_orange", "Orange"),
+            ("book_red", "Red"),
+        ),
+    ),
+    _collection(
+        "pastimes",
+        "Pastimes",
+        "Pastime",
+        Stage.OLD_FOGEY,
+        (
+            ("old_bingo", "Bingo Card"),
+            ("old_crossword", "Crossword"),
+            ("old_newspaper", "ViiBR Times"),
+        ),
+        named_by_item=False,
+    ),
+    _collection(
+        "tv",
+        "TV Shows",
+        "TV Show",
+        None,
+        (("tech_tv", "TV Shows"),),
         named_by_item=False,
         growing=frozenset({"tech_tv"}),
         plural=frozenset({"tech_tv"}),
@@ -813,11 +846,12 @@ IMAGE_RECONNECT_DELAY = timedelta(seconds=5)
 IMAGE_PROMPT_MAX_CHARS = 1000
 DRAWING_SCENE_MAX_CHARS = 400
 # What he gives a member for a gift he loves, a new bond tier, the day's most
-# tracks and "I like you": at most this many per member and per server each
-# UTC day. "I like you" picks from the members who fed, chatted or played in
-# the last DRAWING_LIKE_WINDOW.
-DRAWINGS_PER_MEMBER_PER_DAY = 1
-DRAWINGS_PER_DAY = 6
+# tracks and "I like you": at most DRAWINGS_PER_DAY for the server each UTC
+# day, and none for a member who got one in the last DRAWING_REST. "I like you"
+# picks from the members who fed, chatted or played in the last
+# DRAWING_LIKE_WINDOW.
+DRAWINGS_PER_DAY = 2
+DRAWING_REST = timedelta(days=3)
 DRAWING_LIKE_WINDOW = timedelta(hours=24)
 DRAWING_FILE_NAME = "wisp_drawing.jpg"
 

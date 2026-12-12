@@ -33,13 +33,14 @@ from tests.layout import (
     STYLE_EMOJIS,
     assert_is_a_menu,
     layout_order,
+    layout_selects,
     layout_text,
 )
 from tests.layout import section as menu_section
-from tests.layout import vault_opened, vault_parts
+from tests.layout import turn_page, vault_opened
 from wisp.life import Life, Mood, Phase, new_egg
 from wisp.lines import LINES, Moment
-from wisp.rules import BADGE_BY_KEY, BADGES, BOND_TIERS, GIFT_BY_KEY, SNACKS, Stage
+from wisp.rules import BADGE_BY_KEY, BADGES, BOND_TIERS, Stage
 from wisp.text import LAYOUT_TEXT_LIMIT, UNICODE_FRAME, frame_of, text_length
 
 # Without the style's emojis uploaded, every menu is plain text.
@@ -236,13 +237,25 @@ def make_interaction(
     return interaction
 
 
-async def open_vault(
+async def open_page(
     bot: app.WispBot, server: FakeServer, user_id: int = USER_ID
-) -> tuple[str, list[discord.ui.Select[Any]]]:
+) -> discord.ui.LayoutView:
+    """The Vault's Merch Table, opened from its front page."""
     interaction = make_interaction(bot, server, user_id)
     command: Any = snacks.wisp_vault
     await command.callback(interaction)
-    return vault_opened(interaction.followup.send)
+    return await turn_page(
+        vault_opened(interaction.followup.send),
+        "Merch Table",
+        make_interaction(bot, server, user_id),
+    )
+
+
+async def open_vault(
+    bot: app.WispBot, server: FakeServer, user_id: int = USER_ID
+) -> tuple[str, list[discord.ui.Select[Any]]]:
+    page = await open_page(bot, server, user_id)
+    return layout_text(page), layout_selects(page)
 
 
 def badge_select(
@@ -617,57 +630,14 @@ async def test_the_badge_select_sits_under_the_badges(
 ) -> None:
     await lay(bot)
     await set_up_roles(bot, server)
-    interaction = make_interaction(bot, server)
-    command: Any = snacks.wisp_vault
 
-    await command.callback(interaction)
-
-    first, second, third = vault_parts(interaction.followup.send)
-    assert layout_order(first) == ["text", "Buy a snack"]
-    assert layout_order(second) == ["text", "Get a badge"]
-    assert layout_order(third) == ["text", "Pick a collection", "text"]
-
-
-async def test_the_fullest_vault_stays_within_the_layout_text_limit(
-    bot: app.WispBot, server: FakeServer
-) -> None:
-    await lay(bot)
-    await set_up_roles(bot, server)
-    names = [
-        *STYLE_EMOJIS,
-        "wisp_coin",
-        "wisp_coin_mini",
-        "viibr_logo",
-        *(badge.emoji_name for badge in BADGES),
-        *(snack.emoji_name for snack in SNACKS),
-        *(gift.emoji_name(Stage.TEEN) for gift in GIFT_BY_KEY.values()),
+    assert layout_order(await open_page(bot, server)) == [
+        "text",
+        "text",
+        "Get a badge",
+        "text",
+        "Back to the Vault",
     ]
-    bot.emojis_by_name = {
-        name: cast(
-            discord.Emoji,
-            discord.PartialEmoji(name=name, id=2**64 - 1 - index, animated=True),
-        )
-        for index, name in enumerate(names)
-    }
-    await rich(bot, points=10**9)
-
-    interaction = make_interaction(bot, server)
-    command: Any = snacks.wisp_vault
-    await command.callback(interaction)
-
-    text, selects = vault_opened(interaction.followup.send)
-    parts = vault_parts(interaction.followup.send)
-    for part in parts:
-        assert text_length(layout_text(part)) <= LAYOUT_TEXT_LIMIT
-    frame = frame_of(bot.emoji)
-    assert frame.title_bar.count("<a:") == 3
-    assert_is_a_menu(text, frame, "ViiBR Vault")
-    assert layout_text(parts[2]).splitlines()[-1] == frame.footer
-    assert frame.footer not in layout_text(parts[0]) + layout_text(parts[1])
-    assert all(len(select.options) <= 25 for select in selects)
-    assert len(selects) <= 4
-    for gift in GIFT_BY_KEY.values():
-        assert f"<a:{gift.emoji_name(Stage.TEEN)}:" in text, gift.key
 
 
 # ---

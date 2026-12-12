@@ -16,7 +16,6 @@ from cogs.conversation import PokeButton
 from cogs.groups import require_guild, wisp
 from cogs.rhyme_duel import PlayButton
 from cogs.snacks import FeedButton, ShopButton, SnackPackButton
-from cogs.studio import post_url
 from cogs.wisp_lunchbox import LunchboxButton
 
 if TYPE_CHECKING:
@@ -30,23 +29,15 @@ _VAULT_LABEL: Final = "ViiBR Vault"
 # ---
 
 
-def interaction_lines(vault_link: str | None) -> list[tuple[str, discord.ui.Item[Any]]]:
-    """Myra's lines, in order, each with the button under it.
-
-    ViiBR Vault jumps to `vault_link`, the ViiBR Vault post; before there is
-    one it opens the Vault privately.
-    """
-    vault: discord.ui.Item[Any] = (
-        ShopButton(_VAULT_LABEL)
-        if vault_link is None
-        else discord.ui.Button(
-            label=_VAULT_LABEL, style=discord.ButtonStyle.link, url=vault_link
-        )
-    )
+def interaction_lines() -> list[tuple[str, discord.ui.Item[Any]]]:
+    """Myra's lines, in order, each with the button under it."""
     return [
         ("Feed Wisp a treat other than a music track!", FeedButton()),
         ("Poke Wisp to earn engagement points and Wisp Coins!", PokeButton("Poke")),
-        ("Visit the ViiBR Vault to buy presents and vanity roles!", vault),
+        (
+            "Visit the ViiBR Vault to buy presents and vanity roles!",
+            ShopButton(_VAULT_LABEL),
+        ),
         (
             "Check your Snack Pack items here or check your personal storage locker",
             SnackPackButton("Snack Pack"),
@@ -59,10 +50,10 @@ def interaction_lines(vault_link: str | None) -> list[tuple[str, discord.ui.Item
     ]
 
 
-def interaction_layout(vault_link: str | None) -> discord.ui.LayoutView:
+def interaction_layout() -> discord.ui.LayoutView:
     """The menu: each of Myra's lines, then its button on a row of its own."""
     layout = discord.ui.LayoutView(timeout=None)
-    for text, button in interaction_lines(vault_link):
+    for text, button in interaction_lines():
         layout.add_item(discord.ui.TextDisplay(text))
         layout.add_item(discord.ui.ActionRow(button))
     return layout
@@ -85,8 +76,7 @@ async def wisp_menu(interaction: discord.Interaction["WispBot"]) -> None:
     guild_id = require_guild(interaction)
     await interaction.response.defer(ephemeral=True)
     settings = await interaction.client.settings.get(guild_id)
-    layout = interaction_layout(post_url(guild_id, settings.shop_thread_id))
-    await show_where_asked(interaction, settings, layout, "Wisp's menu")
+    await show_where_asked(interaction, settings, interaction_layout(), "Wisp's menu")
 
 
 async def setup(bot: "WispBot") -> None:

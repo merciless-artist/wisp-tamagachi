@@ -16,7 +16,6 @@ import discord
 from cogs.announce import post_in_house, remember, say_in_house
 from cogs.assets import ASSETS_DIR, moment_image
 from cogs.badges import (
-    Offer,
     badge_offers,
     badge_options,
     badge_pack_lines,
@@ -28,16 +27,15 @@ from cogs.conversation import PokeButton
 from cogs.drawings import draw_for
 from cogs.gifts import (
     announce_gift,
-    closed_reason,
-    collection_options,
     gift_note,
     gift_options,
     gift_rng,
-    gift_section,
     give_gift,
+    stage_lines,
     todays_gifts,
+    wishes,
 )
-from cogs.groups import require_guild, wisp
+from cogs.groups import MENU, require_guild, wisp
 from cogs.headers import gallery, gallery_files, send_framed
 from cogs.magazines import (
     cover_art,
@@ -47,7 +45,7 @@ from cogs.magazines import (
     magazines_owned,
     on_the_shelf,
 )
-from cogs.menus import ClosedMenu, Lasting, menu_id
+from cogs.menus import ClosedMenu, ClosedPage, Lasting, menu_id, page_id
 from cogs.players import (
     EXPECTED_FAILURES,
     NOT_TAKING,
@@ -76,7 +74,7 @@ from wisp.bond import (
     tier_for,
 )
 from wisp.chores import is_napping
-from wisp.gifts import GiftState, Outcome
+from wisp.gifts import Outcome
 from wisp.life import (
     Life,
     Meter,
@@ -93,7 +91,6 @@ from wisp.lines import Moment
 from wisp.rules import (
     BADGE_BY_KEY,
     BOND_PER_SNACK,
-    COLLECTION_BY_KEY,
     DAILY_SNACK_CAP,
     FANCY_SNACK_COST,
     GIFT_BY_KEY,
@@ -109,7 +106,6 @@ from wisp.rules import (
     WELLBEING_PER_SNACK,
     Badge,
     Gift,
-    GiftCollection,
     Magazine,
     Snack,
 )
@@ -132,11 +128,9 @@ _NO_PING: Final = discord.AllowedMentions.none()
 _FEED_ID: Final = "wisp:feed"
 _VAULT_ID: Final = "wisp:vault"
 _SNACK_PACK_ID: Final = "wisp:snackpack"
-SHELF_ID_PREFIX: Final = "wisp:shelf:"
-"""Every ViiBR Vault post menu's custom id starts with this."""
 
 _NO_SNACKS: Final = (
-    "♪ You have no snacks. Buy some in the ViiBR Vault post in Wisp's Studio."
+    f"♪ You have no snacks. Buy some at the Snack Bar: press ViiBR Vault in {MENU}."
 )
 _SINE_USED: Final = "♪ You've had today's free Sine Wave. A new one comes tomorrow."
 _NO_WISP: Final = "♪ There's no Wisp to wear a badge for right now."
@@ -151,12 +145,9 @@ _VAULT_HEADER: Final = "vault_title.png"
 _PACK_HEADER: Final = "snack_pack_title.png"
 _VAULT_TITLE: Final = "ViiBR Vault"
 _PACK_TITLE: Final = "Snack Pack"
-# Each Vault section's place, across its three parts, for its icon.
-_SNACKS_PLACE: Final = 0
-_MEDICINE_PLACE: Final = 1
-_BADGES_PLACE: Final = 2
-_MAGAZINES_PLACE: Final = 3
-_GIFTS_PLACE: Final = 4
+_SNACK_BAR: Final = "Snack Bar"
+_MERCH_TABLE: Final = "Merch Table"
+_THIS_STAGE: Final = "This Stage"
 _VAULT_CONTEXT: Final = "the ViiBR Vault menu"
 _ROLE_REASON: Final = "Bought in the ViiBR Vault"
 _ROLE_FAILURES: Final = (
@@ -181,7 +172,6 @@ _CONTRARY: Final = {
 
 _SnackChoice = Callable[[discord.Interaction, Snack], Awaitable[None]]
 _GiftChoice = Callable[[discord.Interaction, Gift], Awaitable[None]]
-_CollectionChoice = Callable[[discord.Interaction, GiftCollection], Awaitable[None]]
 _BadgeChoice = Callable[[discord.Interaction, Badge], Awaitable[None]]
 _MagazineChoice = Callable[[discord.Interaction, Magazine], Awaitable[None]]
 
@@ -256,26 +246,8 @@ class SnackSelect(discord.ui.Select[Any]):
         await self._on_choice(interaction, SNACK_BY_KEY[self.values[0]])
 
 
-class CollectionSelect(discord.ui.Select[Any]):
-    """The Vault's select of gift collections; hands the chosen one on."""
-
-    def __init__(
-        self, options: list[discord.SelectOption], on_choice: _CollectionChoice
-    ) -> None:
-        super().__init__(
-            placeholder="Pick a collection",
-            options=options,
-            custom_id=menu_id("collections"),
-        )
-        self._on_choice = on_choice
-
-    async def callback(self, interaction: discord.Interaction) -> None:
-        """Pass the chosen collection on."""
-        await self._on_choice(interaction, COLLECTION_BY_KEY[self.values[0]])
-
-
 class GiftSelect(discord.ui.Select[Any]):
-    """The Vault's select of one collection's gifts; hands the chosen one on."""
+    """The Vault's select of the gifts on sale now; hands the chosen one on."""
 
     def __init__(
         self, options: list[discord.SelectOption], on_choice: _GiftChoice
@@ -383,18 +355,22 @@ class _VaultPiece:
 
 
 class VaultLayout(Lasting, discord.ui.LayoutView):
-    """One part of the Vault as a Components V2 message, with no container.
+    """One page of the Vault as a Components V2 message, with no container.
 
-    The Vault is three messages, one right under the other, so a menu redraws
-    only its own part: with every emoji uploaded one message would run close
-    to its limit, and the Gifts need room for their emojis. Each piece's lines
-    are one text display, followed by an action row for each of its menus; a
-    picture piece is a media gallery of its attached picture, left out when
-    the picture is missing. A failure is reported as the ViiBR Vault menu. It
-    never times out; see `cogs.menus` for a press after a restart.
+    The Vault is one private message that turns its pages in place: the front
+    page, whose buttons open the sections, and a page for each section. Each
+    piece's lines are one text display, followed by an action row for each of
+    its menus; a picture piece is a media gallery of its attached picture, left
+    out when the picture is missing. `buttons` are one row at the bottom. A
+    failure is reported as the ViiBR Vault menu. It never times out; see
+    `cogs.menus` for a press after a restart.
     """
 
-    def __init__(self, pieces: Sequence[_VaultPiece]) -> None:
+    def __init__(
+        self,
+        pieces: Sequence[_VaultPiece],
+        buttons: Sequence[discord.ui.Button[Any]] = (),
+    ) -> None:
         super().__init__(timeout=None)
         for piece in pieces:
             if piece.picture is not None:
@@ -404,6 +380,8 @@ class VaultLayout(Lasting, discord.ui.LayoutView):
             self.add_item(discord.ui.TextDisplay("\n".join(piece.lines)))
             for select in piece.selects:
                 self.add_item(discord.ui.ActionRow(select))
+        if buttons:
+            self.add_item(discord.ui.ActionRow(*buttons))
 
     async def on_error(
         self,
@@ -415,284 +393,196 @@ class VaultLayout(Lasting, discord.ui.LayoutView):
         await report_failure(interaction, _VAULT_CONTEXT, error)
 
 
-@dataclass(frozen=True)
-class _SnackMenus:
-    """The selects of the Vault's first part: snacks, then any medicine."""
-
-    snacks: discord.ui.Select[Any]
-    medicine: discord.ui.Select[Any] | None
+VaultPage = Callable[["WispBot", int, int, str | None], Awaitable[VaultLayout]]
+"""Builds one page of the Vault for a guild and member, under an optional note."""
 
 
-@dataclass(frozen=True)
-class _ExtraMenus:
-    """The selects of the Vault's second part: any badges and magazines."""
+class PageButton(discord.ui.Button[Any]):
+    """A Vault button that turns the message to `page`, such as Snack Bar."""
 
-    badges: discord.ui.Select[Any] | None
-    magazines: discord.ui.Select[Any] | None
+    def __init__(
+        self,
+        label: str,
+        slot: str,
+        page: VaultPage,
+        style: discord.ButtonStyle = discord.ButtonStyle.primary,
+    ) -> None:
+        super().__init__(label=label, style=style, custom_id=page_id(slot))
+        self._page = page
+
+    async def callback(self, interaction: discord.Interaction) -> None:
+        """Show the page in place of the one the button is on."""
+        await interaction.response.defer()
+        await _confirm(
+            interaction,
+            self._page,
+            None,
+            f"opening {self.label} in the ViiBR Vault",
+            tell_member=True,
+        )
 
 
-@dataclass(frozen=True)
-class _GiftMenus:
-    """The selects of the Vault's third part: any collections and their gifts."""
+def _page(
+    bot: "WispBot",
+    title: str,
+    balance: int,
+    note: str | None,
+    sections: Sequence[_VaultPiece],
+    buttons: Sequence[discord.ui.Button[Any]],
+) -> VaultLayout:
+    """One page: `note`, Myra's header picture, `title` and the member's wisp
+    coins, `sections`, the footer, then `buttons`.
 
-    collections: discord.ui.Select[Any] | None
-    gifts: discord.ui.Select[Any] | None
-
-
-VaultPart = Callable[["WispBot", int, int, str | None], Awaitable[VaultLayout]]
-"""Builds one part of the Vault for a guild and member, under an optional note."""
-
-
-def _vault_snack(bot: "WispBot", frame: Frame, snack: Snack, price: str) -> str:
-    """A Vault item: the snack's emoji when uploaded, its name, then `price`."""
-    return frame.item(
-        f"{with_emoji(bot.emoji(snack.emoji_name), snack.name)} ・ {price}"
+    Every page shows the header picture, so the message keeps it attached from
+    page to page.
+    """
+    frame = frame_of(bot.emoji)
+    coins = with_emoji(bot.emoji(COIN_EMOJI), str(balance))
+    return VaultLayout(
+        [
+            *([_VaultPiece([note])] if note else []),
+            _VaultPiece(picture=_VAULT_HEADER),
+            _VaultPiece([frame.title(title), frame.note(f"wisp coins: {coins}")]),
+            *sections,
+            _VaultPiece([frame.footer]),
+        ],
+        buttons,
     )
 
 
-def _coins_line(bot: "WispBot", frame: Frame, balance: int) -> str:
-    return frame.note(f"wisp coins: {with_emoji(bot.emoji(COIN_EMOJI), str(balance))}")
-
-
-def _snack_pieces(
-    bot: "WispBot",
-    frame: Frame,
-    balance: int,
-    note: str | None,
-    menus: _SnackMenus,
-) -> list[_VaultPiece]:
-    """The Vault's first part in `frame`, in pieces, each followed by its menus.
-
-    An optional note comes before Myra's header picture, then the Vault's
-    title, the member's wisp coins, the snacks and, while he has a cold, the
-    medicine. There is no footer: the other parts sit right under this one and
-    the last closes the Vault.
-    """
-    told = [note] if note else []
-    snacks = [
-        frame.title(_VAULT_TITLE),
-        _coins_line(bot, frame, balance),
-        frame.heading("Snacks", _SNACKS_PLACE),
-        _vault_snack(bot, frame, _FREE, "free once a day"),
-        *(
-            _vault_snack(bot, frame, snack, _coins(bot, f"{snack.cost} WC"))
-            for snack in _MENU
-        ),
-    ]
-    medicine_name = with_emoji(bot.emoji(MEDICINE_EMOJI), "cures his cold")
-    return [
-        *([_VaultPiece(told)] if told else []),
-        _VaultPiece(picture=_VAULT_HEADER),
-        _VaultPiece(snacks, [menus.snacks]),
-        *(
-            []
-            if menus.medicine is None
-            else [
-                _VaultPiece(
-                    [
-                        frame.heading("Medicine", _MEDICINE_PLACE),
-                        frame.item(
-                            f"{medicine_name} ・ "
-                            f"{_coins(bot, f'{MEDICINE_COST} WC')}"
-                        ),
-                    ],
-                    [menus.medicine],
-                )
-            ]
-        ),
-    ]
-
-
-def _extra_pieces(
-    bot: "WispBot",
-    frame: Frame,
-    balance: int,
-    offers: list[Offer],
-    magazines: set[str] | None,
-    note: str | None,
-    menus: _ExtraMenus,
-) -> list[_VaultPiece]:
-    """The Vault's second part in `frame`, in pieces, each followed by its menus.
-
-    The badges, then the Magazines when `magazines`, the covers the member
-    owns this life, is not None. There is no footer: the Gifts part sits
-    right under this one and closes the Vault. Under a note the member's wisp
-    coins come first, since the first part's cannot be updated from here.
-    """
-    told = [note] if note else []
-    coins = [_coins_line(bot, frame, balance)] if note else []
-    badges = [*coins, *badge_section(bot, frame, offers, _BADGES_PLACE)]
-    covers = (
-        []
-        if magazines is None
-        else magazine_section(bot, frame, magazines, _MAGAZINES_PLACE)
+def _back() -> PageButton:
+    """The button under every section, back to the front page."""
+    return PageButton(
+        "Back to the Vault", "front", _front_page, discord.ButtonStyle.secondary
     )
-    cover_menus = [] if menus.magazines is None else [menus.magazines]
-    return [
-        *([_VaultPiece(told)] if told else []),
-        _VaultPiece(badges, [] if menus.badges is None else [menus.badges]),
-        *([_VaultPiece(covers, cover_menus)] if covers else []),
-    ]
 
 
-def _gift_pieces(
-    bot: "WispBot",
-    frame: Frame,
-    balance: int,
-    gifts: GiftState | None,
-    note: str | None,
-    menus: _GiftMenus,
-) -> list[_VaultPiece]:
-    """The Vault's third part in `frame`, in pieces, each followed by its menus.
-
-    The Gifts, then the footer line under their menus closes the Vault. Under
-    a note the member's wisp coins come first, since the first part's cannot
-    be updated from here. The Gifts take whatever room the rest leaves of the
-    layout's text limit.
-    """
-    told = [note] if note else []
-    close = [frame.footer]
-    coins = [_coins_line(bot, frame, balance)] if note else []
-    # Joined as one text, so the newlines between the text displays are
-    # counted too: a small safety margin on purpose.
-    rest = "\n".join([*told, *coins, *close])
-    room = LAYOUT_TEXT_LIMIT - text_length(rest) - 1
-    gift_menus = [menu for menu in (menus.collections, menus.gifts) if menu is not None]
-    gift_lines = [*coins, *gift_section(bot, frame, gifts, room, _GIFTS_PLACE)]
-    return [
-        *([_VaultPiece(told)] if told else []),
-        _VaultPiece(gift_lines, gift_menus),
-        _VaultPiece(close),
-    ]
-
-
-async def _snack_part(
+async def _front_page(
     bot: "WispBot", guild_id: int, user_id: int, note: str | None = None
 ) -> VaultLayout:
-    """The Vault's first part, after an optional note.
+    """What Wisp wants right now, then the sections, each with its button."""
+    frame = frame_of(bot.emoji)
+    player = await bot.players.get(guild_id, user_id)
+    life = await bot.lives.current(guild_id)
+    gifts = await todays_gifts(bot, guild_id, discord.utils.utcnow())
+    sick = life is not None and has_sniffles(life)
+    star = life is not None and on_the_shelf(life)
+    shelves = {
+        _SNACK_BAR: "Snacks, and medicine for his cold" if sick else "Snacks",
+        _MERCH_TABLE: "Badges and his magazine covers" if star else "Badges",
+        _THIS_STAGE: (
+            "TV Shows"
+            if gifts is None or gifts.collection is None
+            else f"{gifts.collection.name} and TV Shows"
+        ),
+    }
+    lines = [frame.heading("Wisp wants", 0), *wishes(frame, life, gifts)]
+    for place, (name, sold) in enumerate(shelves.items(), start=1):
+        lines += [frame.heading(name, place), frame.item(sold)]
+    buttons = [
+        PageButton(_SNACK_BAR, "snackbar", _snack_bar),
+        PageButton(_MERCH_TABLE, "merch", _merch_table),
+        PageButton(_THIS_STAGE, "stage", _this_stage),
+    ]
+    return _page(bot, _VAULT_TITLE, player.balance, note, [_VaultPiece(lines)], buttons)
 
-    The snack select follows the snacks, and the medicine select the medicine
-    while Wisp has a cold.
-    """
-    snack_options = [
+
+async def _snack_bar(
+    bot: "WispBot", guild_id: int, user_id: int, note: str | None = None
+) -> VaultLayout:
+    """The snacks and their menu, then the medicine while Wisp has a cold."""
+    frame = frame_of(bot.emoji)
+    player = await bot.players.get(guild_id, user_id)
+    life = await bot.lives.current(guild_id)
+
+    def line(snack: Snack, price: str) -> str:
+        name = with_emoji(bot.emoji(snack.emoji_name), snack.name)
+        return frame.item(f"{name} ・ {price}")
+
+    options = [
         _option(bot, snack, snack.name, f"{snack.cost} WC ・ {_wellbeing_gain()}")
         for snack in _MENU
     ]
-    player = await bot.players.get(guild_id, user_id)
-    life = await bot.lives.current(guild_id)
-    menus = _SnackMenus(
-        snacks=SnackSelect(snack_options, "Buy a snack", buy_snack, "snacks"),
-        medicine=(
-            MedicineSelect(bot) if life is not None and has_sniffles(life) else None
-        ),
-    )
-    return VaultLayout(
-        _snack_pieces(bot, frame_of(bot.emoji), player.balance, note, menus)
-    )
+    snacks = [
+        frame.heading("Snacks", 0),
+        line(_FREE, "free once a day"),
+        *(line(snack, _coins(bot, f"{snack.cost} WC")) for snack in _MENU),
+    ]
+    sections = [
+        _VaultPiece(snacks, [SnackSelect(options, "Buy a snack", buy_snack, "snacks")])
+    ]
+    if life is not None and has_sniffles(life):
+        cure = with_emoji(bot.emoji(MEDICINE_EMOJI), "cures his cold")
+        price = _coins(bot, f"{MEDICINE_COST} WC")
+        medicine = [frame.heading("Medicine", 1), frame.item(f"{cure} ・ {price}")]
+        sections.append(_VaultPiece(medicine, [MedicineSelect(bot)]))
+    return _page(bot, _SNACK_BAR, player.balance, note, sections, [_back()])
 
 
-async def _extra_part(
+async def _merch_table(
     bot: "WispBot", guild_id: int, user_id: int, note: str | None = None
 ) -> VaultLayout:
-    """The Vault's second part, after an optional note.
+    """The badges, then the magazine covers while Wisp is a Rockstar.
 
-    The badge select follows the badges when the member can get a badge now,
-    and the magazine select the magazines while Wisp is a Rockstar and the
-    member lacks a cover.
+    Each has its menu while there is one the member can get now.
     """
+    frame = frame_of(bot.emoji)
     player = await bot.players.get(guild_id, user_id)
     offers = await badge_offers(bot, guild_id, user_id, player.bond)
-    badge_choices = badge_options(bot, offers)
-    magazines = await magazines_owned(bot, guild_id, user_id)
-    magazine_choices = [] if magazines is None else magazine_options(magazines)
-    menus = _ExtraMenus(
-        badges=BadgeSelect(badge_choices, get_badge) if badge_choices else None,
-        magazines=(
-            MagazineSelect(magazine_choices, get_magazine) if magazine_choices else None
-        ),
-    )
-    return VaultLayout(
-        _extra_pieces(
-            bot, frame_of(bot.emoji), player.balance, offers, magazines, note, menus
+    badges = badge_options(bot, offers)
+    sections = [
+        _VaultPiece(
+            badge_section(bot, frame, offers, 0),
+            [BadgeSelect(badges, get_badge)] if badges else [],
         )
-    )
+    ]
+    owned = await magazines_owned(bot, guild_id, user_id)
+    if owned is not None:
+        covers = magazine_options(owned)
+        sections.append(
+            _VaultPiece(
+                magazine_section(bot, frame, owned, 1),
+                [MagazineSelect(covers, get_magazine)] if covers else [],
+            )
+        )
+    return _page(bot, _MERCH_TABLE, player.balance, note, sections, [_back()])
 
 
-async def _gift_part(
-    bot: "WispBot",
-    guild_id: int,
-    user_id: int,
-    note: str | None = None,
-    collection: GiftCollection | None = None,
+async def _this_stage(
+    bot: "WispBot", guild_id: int, user_id: int, note: str | None = None
 ) -> VaultLayout:
-    """The Vault's third part, after an optional note.
-
-    The collection select follows the gifts when a gift can be given today.
-    With a picked `collection` that can still be given from, that
-    collection's gift select follows it.
-    """
-    gifts = await todays_gifts(bot, guild_id, discord.utils.utcnow())
+    """The gifts for the stage Wisp is at and his TV Shows, with their menu."""
+    frame = frame_of(bot.emoji)
     player = await bot.players.get(guild_id, user_id)
-    collection_choices = collection_options(bot, gifts)
-    gift_choices = [] if collection is None else gift_options(bot, gifts, collection)
-    menus = _GiftMenus(
-        collections=(
-            CollectionSelect(collection_choices, _pick_collection)
-            if collection_choices
-            else None
-        ),
-        gifts=GiftSelect(gift_choices, give_from_vault) if gift_choices else None,
+    life = await bot.lives.current(guild_id)
+    gifts = await todays_gifts(bot, guild_id, discord.utils.utcnow())
+    options = gift_options(bot, gifts)
+    section = _VaultPiece(
+        stage_lines(bot, frame, life, gifts),
+        [GiftSelect(options, give_from_vault)] if options else [],
     )
-    return VaultLayout(
-        _gift_pieces(bot, frame_of(bot.emoji), player.balance, gifts, note, menus)
-    )
-
-
-def from_shelf(interaction: discord.Interaction) -> bool:
-    """Whether the interaction is a pick from a ViiBR Vault post menu."""
-    if interaction.data is None:
-        return False
-    return str(interaction.data.get("custom_id", "")).startswith(SHELF_ID_PREFIX)
-
-
-async def _acknowledge(interaction: discord.Interaction) -> None:
-    """Acknowledge a purchase before any slow work.
-
-    A pick from the ViiBR Vault post is answered privately, so the post
-    itself never changes. A pick from a private Vault keeps its menu, which
-    is shown again under the result.
-    """
-    if from_shelf(interaction):
-        await interaction.response.defer(ephemeral=True, thinking=True)
-    else:
-        await interaction.response.defer()
+    return _page(bot, _THIS_STAGE, player.balance, note, [section], [_back()])
 
 
 async def _confirm(
     interaction: discord.Interaction,
-    part: VaultPart,
+    page: VaultPage,
     note: str | None,
     context: str,
     *,
     tell_member: bool = False,
 ) -> None:
-    """Show the Vault's `part` the menu was in again under `note`.
+    """Show the Vault's `page` in place of the one pressed, under `note`.
 
-    A pick from the ViiBR Vault post gets `note` and the member's wisp coins
-    privately instead. A failure is reported as `context` and never reaches
-    the caller, so whatever follows the confirmation, such as announcing a
-    gift, still happens. With `tell_member`, the member is also told it
-    failed, for when nothing else would answer them.
+    A failure is reported as `context` and never reaches the caller, so
+    whatever follows the confirmation, such as announcing a gift, still
+    happens. With `tell_member`, the member is also told it failed, for when
+    nothing else would answer them.
     """
     bot = bot_of(interaction)
     guild_id = require_guild(interaction)
     try:
-        if from_shelf(interaction):
-            player = await bot.players.get(guild_id, interaction.user.id)
-            coins = f"♪ You have {_coins(bot, f'{player.balance} WC')}."
-            await say_privately(interaction, "\n".join(filter(None, [note, coins])))
-            return
-        vault = await part(bot, guild_id, interaction.user.id, note)
+        vault = await page(bot, guild_id, interaction.user.id, note)
         await interaction.edit_original_response(view=vault, allowed_mentions=_NO_PING)
     except EXPECTED_FAILURES as error:
         if tell_member:
@@ -804,7 +694,7 @@ async def buy_snack(interaction: discord.Interaction, snack: Snack) -> None:
     bot = bot_of(interaction)
     guild_id = require_guild(interaction)
     user = interaction.user
-    await _acknowledge(interaction)
+    await interaction.response.defer()
     player = await bot.players.get(guild_id, user.id)
     if player.is_banned(discord.utils.utcnow()):
         await say_privately(interaction, NOT_TAKING)
@@ -821,7 +711,7 @@ async def buy_snack(interaction: discord.Interaction, snack: Snack) -> None:
         await bot.activity_log.add_snack(guild_id, user.id, snack.key)
         await _confirm(
             interaction,
-            _snack_part,
+            _snack_bar,
             f"♪ Bought {snack.name} for {snack.cost} WC.",
             "confirming a snack purchase (the purchase went through)",
         )
@@ -857,11 +747,11 @@ async def get_badge(interaction: discord.Interaction, badge: Badge) -> None:
     guild_id = require_guild(interaction)
     user = interaction.user
     guild = interaction.guild
-    await _acknowledge(interaction)
+    await interaction.response.defer()
     if not isinstance(user, discord.Member) or guild is None:
         await _confirm(
             interaction,
-            _extra_part,
+            _merch_table,
             await refusal_text(bot, guild_id, Blocker.NO_ROLE),
             "showing a refused badge",
         )
@@ -869,7 +759,7 @@ async def get_badge(interaction: discord.Interaction, badge: Badge) -> None:
     role = await badge_role(bot, guild, badge)
     if role is None:
         await _confirm(
-            interaction, _extra_part, _BADGE_NOT_READY, "showing a badge not ready"
+            interaction, _merch_table, _BADGE_NOT_READY, "showing a badge not ready"
         )
         return
     try:
@@ -879,7 +769,7 @@ async def get_badge(interaction: discord.Interaction, badge: Badge) -> None:
             )
     except Refusal as refusal:
         await _confirm(
-            interaction, _extra_part, str(refusal), "showing a refused badge"
+            interaction, _merch_table, str(refusal), "showing a refused badge"
         )
         return
     try:
@@ -895,14 +785,14 @@ async def get_badge(interaction: discord.Interaction, badge: Badge) -> None:
         )
         await _confirm(
             interaction,
-            _extra_part,
+            _merch_table,
             f"♪ Your {badge.name} badge didn't go through. Your WC are back.",
             "showing a badge that did not go through",
         )
         return
     await _confirm(
         interaction,
-        _extra_part,
+        _merch_table,
         f"♪ You got the {badge.name} badge ・ bond +{badge.bond}",
         "confirming a badge (the badge went through)",
     )
@@ -975,7 +865,7 @@ async def get_magazine(interaction: discord.Interaction, magazine: Magazine) -> 
     """
     bot = bot_of(interaction)
     guild_id = require_guild(interaction)
-    await _acknowledge(interaction)
+    await interaction.response.defer()
     try:
         async with bot.guild_lock(guild_id):
             await _take_magazine(
@@ -983,12 +873,12 @@ async def get_magazine(interaction: discord.Interaction, magazine: Magazine) -> 
             )
     except Refusal as refusal:
         await _confirm(
-            interaction, _extra_part, str(refusal), "showing a refused magazine"
+            interaction, _merch_table, str(refusal), "showing a refused magazine"
         )
         return
     await _confirm(
         interaction,
-        _extra_part,
+        _merch_table,
         f"♪ You got the {magazine.name}.",
         "confirming a magazine (the purchase went through)",
     )
@@ -1052,7 +942,7 @@ async def give_medicine(interaction: discord.Interaction) -> None:
     bot = bot_of(interaction)
     guild_id = require_guild(interaction)
     user = interaction.user
-    await _acknowledge(interaction)
+    await interaction.response.defer()
     try:
         async with bot.guild_lock(guild_id):
             life, player = await _take_medicine(
@@ -1060,12 +950,12 @@ async def give_medicine(interaction: discord.Interaction) -> None:
             )
     except Refusal as refusal:
         await _confirm(
-            interaction, _snack_part, str(refusal), "showing refused medicine"
+            interaction, _snack_bar, str(refusal), "showing refused medicine"
         )
         return
     await _confirm(
         interaction,
-        _snack_part,
+        _snack_bar,
         f"♪ You gave Wisp his medicine ・ +{MEDICINE_POINTS} WC",
         "confirming medicine (the medicine went through)",
     )
@@ -1124,37 +1014,6 @@ async def _take_medicine(
     return life, player
 
 
-async def _pick_collection(
-    interaction: discord.Interaction, collection: GiftCollection
-) -> None:
-    """Show the Vault again with the picked collection's gifts to choose from.
-
-    A collection nobody can give from any more, such as one someone gave
-    from a moment ago, is refused with the reason and the Vault as it is now.
-    """
-    bot = bot_of(interaction)
-    await interaction.response.defer()
-    guild_id = require_guild(interaction)
-    state = await todays_gifts(bot, guild_id, discord.utils.utcnow())
-    reason = closed_reason(await bot.lives.current(guild_id), state, collection)
-    if reason is not None:
-        await _confirm(
-            interaction,
-            _gift_part,
-            reason,
-            "showing a closed gift collection",
-            tell_member=True,
-        )
-        return
-    await _confirm(
-        interaction,
-        functools.partial(_gift_part, collection=collection),
-        None,
-        "showing a gift collection",
-        tell_member=True,
-    )
-
-
 async def give_from_vault(interaction: discord.Interaction, gift: Gift) -> None:
     """Spend the member's points on a gift for Wisp, then show what he did with it.
 
@@ -1165,18 +1024,18 @@ async def give_from_vault(interaction: discord.Interaction, gift: Gift) -> None:
     bot = bot_of(interaction)
     guild_id = require_guild(interaction)
     user = interaction.user
-    await _acknowledge(interaction)
+    await interaction.response.defer()
     try:
         async with bot.guild_lock(guild_id):
             given = await give_gift(
                 bot, gift_rng(bot), guild_id, user, gift, discord.utils.utcnow()
             )
     except Refusal as refusal:
-        await _confirm(interaction, _gift_part, str(refusal), "showing a refused gift")
+        await _confirm(interaction, _this_stage, str(refusal), "showing a refused gift")
         return
     await _confirm(
         interaction,
-        _gift_part,
+        _this_stage,
         gift_note(given),
         "confirming a gift (the gift went through)",
     )
@@ -1192,51 +1051,30 @@ async def give_from_vault(interaction: discord.Interaction, gift: Gift) -> None:
 
 
 async def _open_vault(interaction: discord.Interaction) -> None:
-    """Show the Vault with its menus to buy from, only to the member.
+    """Show the Vault's front page, only to the member."""
+    await _open_page(interaction, _front_page)
 
-    The Vault is three messages, its parts in order, all built before any is
-    sent. Every private menu is a follow-up sent with `wait`,
-    so discord.py files its view under the menu's own message id, never under
-    the key it shares with the persistent buttons. The header file is closed
-    once the first part is sent or has failed.
+
+async def _open_page(interaction: discord.Interaction, page: VaultPage) -> None:
+    """Show a page of the Vault with its menus to buy from, only to the member.
+
+    Every private menu is a follow-up sent with `wait`, so discord.py files its
+    view under the menu's own message id, never under the key it shares with
+    the persistent buttons. The header file is closed once the page is sent or
+    has failed.
     """
     if not await _admit(interaction):
         return
-    bot = bot_of(interaction)
     guild_id = require_guild(interaction)
-    parts = [
-        await part(bot, guild_id, interaction.user.id, None)
-        for part in (_snack_part, _extra_part, _gift_part)
-    ]
+    layout = await page(bot_of(interaction), guild_id, interaction.user.id, None)
     with gallery_files(_VAULT_HEADER) as pictures:
         await interaction.followup.send(
-            view=parts[0],
+            view=layout,
             files=pictures,
             ephemeral=True,
             allowed_mentions=_NO_PING,
             wait=True,
         )
-    for part in parts[1:]:
-        await interaction.followup.send(
-            view=part, ephemeral=True, allowed_mentions=_NO_PING, wait=True
-        )
-
-
-async def _open_gifts(interaction: discord.Interaction) -> None:
-    """Show only the Vault's Gifts with their menus, only to the member.
-
-    It is the Vault's third part on its own, sent as a follow-up with `wait`
-    like the full Vault's parts, so a pick redraws it in place.
-    """
-    if not await _admit(interaction):
-        return
-    bot = bot_of(interaction)
-    await interaction.followup.send(
-        view=await _gift_part(bot, require_guild(interaction), interaction.user.id),
-        ephemeral=True,
-        allowed_mentions=_NO_PING,
-        wait=True,
-    )
 
 
 async def _open_snack_pack(interaction: discord.Interaction) -> None:
@@ -1306,14 +1144,14 @@ async def show_pack_in_room(
     name="vault", description="Buy snacks and gifts for Wisp in the ViiBR Vault."
 )
 async def wisp_vault(interaction: discord.Interaction["WispBot"]) -> None:
-    """Show the Vault shop, only to the member."""
+    """Show the Vault's front page, only to the member."""
     await _open_vault(interaction)
 
 
 @wisp.command(name="gift", description="Give Wisp a gift from the ViiBR Vault.")
 async def wisp_gift(interaction: discord.Interaction["WispBot"]) -> None:
-    """Show only the Vault's Gifts, only to the member."""
-    await _open_gifts(interaction)
+    """Show the Vault's This Stage page, only to the member."""
+    await _open_page(interaction, _this_stage)
 
 
 @wisp.command(name="snackpack", description="See your snacks and keepsakes.")
@@ -1334,9 +1172,8 @@ class ShopButton(
 ):
     """The Shop the Vault button, which opens the shop for whoever presses it.
 
-    `/wisp menu` shows it as ViiBR Vault before there is a ViiBR Vault
-    post to jump to. Its custom id is fixed, so the button keeps working after
-    the bot restarts, whatever its label.
+    `/wisp menu` shows it as ViiBR Vault. Its custom id is fixed, so the
+    button keeps working after the bot restarts, whatever its label.
     """
 
     def __init__(self, label: str = "Shop the Vault") -> None:
@@ -1650,5 +1487,5 @@ async def setup(bot: "WispBot") -> None:
     `ClosedMenu` answers a press on a menu sent before the restart.
     """
     bot.add_dynamic_items(
-        FeedButton, PokeButton, ShopButton, SnackPackButton, ClosedMenu
+        FeedButton, PokeButton, ShopButton, SnackPackButton, ClosedMenu, ClosedPage
     )

@@ -38,15 +38,15 @@ class Outcome(StrEnum):
 class GiftState:
     """The gifts of one life on one UTC day.
 
-    `kept` holds the keys of the gifts he kept this life, `given_today` the keys
-    of the collections someone gave from today, `kept_today` how many gifts
-    he kept today, and `stage` the stage he is at, which a growing gift's
-    look follows. `tv_stages` are the stages he was at each time he kept his
+    `kept` holds the keys of the gifts he kept this life, `passed_today` and
+    `kept_today` how many gifts he passed on and kept today, and `stage` the
+    stage he is at, which decides what the Vault sells and how a growing gift
+    looks. `tv_stages` are the stages he was at each time he kept his
     `WANTED_GIFT` TV Shows this life, one per episode he watched.
     """
 
     kept: frozenset[str]
-    given_today: frozenset[str]
+    passed_today: int
     kept_today: int
     stage: Stage
     tv_stages: tuple[Stage, ...] = ()
@@ -61,43 +61,48 @@ class GiftState:
         return gift.emoji_name(self.stage)
 
     def in_stock(self, gift: Gift) -> bool:
-        """Whether the Vault still has this gift: he has not kept it this life.
+        """Whether the Vault sells this gift now.
 
-        TV Shows come back for every episode: they are in stock while one is
-        due at his stage (`due_episode`).
+        It does at the gift's own stage until he keeps it. TV Shows come back
+        for every episode: they are in stock while one is due at his stage
+        (`due_episode`).
         """
         if gift.key == WANTED_GIFT:
             return self.due_episode is not None
-        return gift.key not in self.kept
+        at_its_stage = collection_of(gift).stage is self.stage
+        return at_its_stage and gift.key not in self.kept
 
     @property
     def due_episode(self) -> "Episode | None":
         """The episode TV Shows would play now; see `due_episode`."""
         return due_episode(self.stage, self.tv_stages)
 
-    def is_open(self, collection: GiftCollection) -> bool:
-        """Whether nobody has given from this collection today."""
-        return collection.key not in self.given_today
+    @property
+    def collection(self) -> GiftCollection | None:
+        """The collection of his stage, or None when it has none of its own."""
+        return next(
+            (group for group in GIFT_COLLECTIONS if group.stage is self.stage), None
+        )
 
-    def can_give(self, gift: Gift) -> bool:
-        """Whether a member can give this gift now."""
-        return self.in_stock(gift) and self.is_open(collection_of(gift))
-
-    def offered_from(self, collection: GiftCollection) -> list[Gift]:
-        """The collection's gifts that can be given now, in catalog order."""
-        return [gift for gift in collection.gifts if self.can_give(gift)]
+    def on_sale(self) -> list[Gift]:
+        """Every gift the Vault sells now, in catalog order."""
+        return [
+            gift
+            for collection in GIFT_COLLECTIONS
+            for gift in collection.gifts
+            if self.in_stock(gift)
+        ]
 
     def completes(self, gift: Gift) -> bool:
         """Whether keeping this gift would finish its collection.
 
-        Only a gift he has not kept yet can: a second TV Shows finishes nothing.
+        TV Shows never do: he watches them, he does not collect them.
         """
-        if gift.key in self.kept:
+        if gift.key == WANTED_GIFT or gift.key in self.kept:
             return False
-        collection = collection_of(gift)
         return all(
             other.key == gift.key or other.key in self.kept
-            for other in collection.gifts
+            for other in collection_of(gift).gifts
         )
 
 
@@ -109,11 +114,10 @@ def collection_of(gift: Gift) -> GiftCollection:
 def like_chance(state: GiftState) -> float:
     """His chance of keeping the next gift on a day he is not full yet.
 
-    Every gift given today, one per collection, was kept or passed on; each
-    one passed on makes him `GIFT_LIKE_RISE` more open to the next.
+    Each gift he passed on today makes him `GIFT_LIKE_RISE` more open to the
+    next.
     """
-    passed_today = len(state.given_today) - state.kept_today
-    return min(1.0, GIFT_LIKE_CHANCE + GIFT_LIKE_RISE * passed_today)
+    return min(1.0, GIFT_LIKE_CHANCE + GIFT_LIKE_RISE * state.passed_today)
 
 
 def decide(state: GiftState, gift: Gift, rng: random.Random) -> Outcome:

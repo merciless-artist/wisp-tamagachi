@@ -3,13 +3,13 @@
 from datetime import datetime
 
 from db.activity import utc_day
-from db.database import Database, to_db_time
+from db.database import Database, from_db_time, to_db_time
 
 
 class DrawingRepo:
     """Reads and writes the drawings Wisp made. Every guild has its own.
 
-    The daily caps and the "once a day" reasons are worked out from these rows,
+    The limits and the "once a day" reasons are worked out from these rows,
     so they survive a restart.
     """
 
@@ -37,9 +37,16 @@ class DrawingRepo:
         """Drawings made for the whole server on the UTC day of `now`."""
         return await self._count_on_day("", now, guild_id)
 
-    async def count_today_for(self, guild_id: int, user_id: int, now: datetime) -> int:
-        """Drawings made for one member on the UTC day of `now`."""
-        return await self._count_on_day("AND user_id = %s ", now, guild_id, user_id)
+    async def last_for(self, guild_id: int, user_id: int) -> datetime | None:
+        """When a member last got a drawing, or None when they never did."""
+        row = await self._db.fetchone(
+            f"SELECT MAX(at) AS at FROM {self._db.t('drawings')} "
+            "WHERE guild_id = %s AND user_id = %s",
+            (guild_id, user_id),
+        )
+        if row is None or row["at"] is None:
+            return None
+        return from_db_time(row["at"])
 
     async def reason_made_today(
         self, guild_id: int, reason: str, now: datetime

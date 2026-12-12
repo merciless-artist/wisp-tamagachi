@@ -21,7 +21,7 @@ import app
 from cogs import groups, snacks
 from cogs.conversation import PokeButton
 from cogs.interaction import interaction_lines
-from cogs.menus import ClosedMenu, menu_id
+from cogs.menus import ClosedMenu, ClosedPage, menu_id, page_id
 from cogs.snacks import (
     FeedButton,
     ShopButton,
@@ -46,11 +46,12 @@ from db.story import LifeStoryRepo
 from tests.layout import (
     STYLE_EMOJIS,
     assert_is_a_menu,
+    layout_buttons,
     layout_order,
     layout_selects,
     layout_text,
+    turn_page,
     vault_opened,
-    vault_parts,
 )
 from wisp import rules
 from wisp.bond import PickleStance
@@ -266,21 +267,33 @@ async def run(command: Any, *args: Any) -> None:
     await command.callback(*args)
 
 
-async def open_vault(
-    bot: app.WispBot, user_id: int = USER_ID
-) -> tuple[MagicMock, discord.ui.Select[Any]]:
+async def open_vault(bot: app.WispBot, user_id: int = USER_ID) -> MagicMock:
+    """The interaction answered with the Vault's front page."""
     interaction = make_interaction(bot, user_id)
     await run(snacks.wisp_vault, interaction)
-    _, selects = vault_opened(interaction.followup.send)
-    return interaction, selects[0]
+    return interaction
+
+
+async def open_page(
+    bot: app.WispBot, label: str = "Snack Bar", user_id: int = USER_ID
+) -> discord.ui.LayoutView:
+    """The Vault's page behind the `label` button of its front page."""
+    front = vault_opened((await open_vault(bot, user_id)).followup.send)
+    return await turn_page(front, label, make_interaction(bot, user_id))
+
+
+async def snack_select(
+    bot: app.WispBot, user_id: int = USER_ID
+) -> discord.ui.Select[Any]:
+    """The Snack Bar's select of snacks to buy."""
+    return layout_selects(await open_page(bot, user_id=user_id))[0]
 
 
 def vault_text(interaction: MagicMock) -> str:
-    """The text of the Vault the interaction was first answered with: every part."""
-    parts = vault_parts(interaction.followup.send)
-    assert all(isinstance(part, snacks.VaultLayout) for part in parts)
-    text, _ = vault_opened(interaction.followup.send)
-    return text
+    """The text of the Vault page the interaction was first answered with."""
+    page = vault_opened(interaction.followup.send)
+    assert isinstance(page, snacks.VaultLayout)
+    return layout_text(page)
 
 
 async def open_my_snack_pack(
@@ -323,7 +336,7 @@ async def choose(
 
 
 async def buy(bot: app.WispBot, key: str, user_id: int = USER_ID) -> MagicMock:
-    _, select = await open_vault(bot, user_id)
+    select = await snack_select(bot, user_id)
     return await choose(bot, select, key, user_id)
 
 
@@ -432,27 +445,83 @@ def vault_snack(key: str, emoji: str, price: str) -> str:
     return FRAME.item(f"{emoji} {name} ・ {price}" if emoji else f"{name} ・ {price}")
 
 
-async def test_vault_is_three_layouts_in_the_house_frame(bot: app.WispBot) -> None:
+async def test_the_vault_opens_on_one_page_with_a_button_per_section(
+    bot: app.WispBot,
+) -> None:
+    interaction = await open_vault(bot)
+
+    interaction.response.defer.assert_awaited_once_with(ephemeral=True, thinking=True)
+    (call,) = interaction.followup.send.await_args_list
+    assert not call.args and "content" not in call.kwargs
+    assert call.kwargs["ephemeral"] is True
+    assert call.kwargs["wait"] is True
+    assert call.kwargs["allowed_mentions"].to_dict() == NO_PING
+    front = vault_opened(interaction.followup.send)
+    assert layout_selects(front) == []
+    assert layout_order(front) == [
+        "text",
+        "text",
+        "text",
+        "Snack Bar | Merch Table | This Stage",
+    ]
+    assert [button.custom_id for button in layout_buttons(front)] == [
+        page_id(slot) for slot in ("snackbar", "merch", "stage")
+    ]
+    assert_is_a_menu(layout_text(front), FRAME, "ViiBR Vault")
+
+
+@pytest.mark.parametrize("label", ["Snack Bar", "Merch Table", "This Stage"])
+async def test_a_section_turns_the_same_message_and_leads_back(
+    bot: app.WispBot, label: str
+) -> None:
+    await lay(bot)
+    front = vault_opened((await open_vault(bot)).followup.send)
+    pressed = make_interaction(bot)
+
+    page = await turn_page(front, label, pressed)
+
+    pressed.response.defer.assert_awaited_once_with()
+    pressed.followup.send.assert_not_awaited()
+    assert isinstance(page.children[0], discord.ui.MediaGallery)
+    assert_is_a_menu(layout_text(page), FRAME, label)
+    (back,) = layout_buttons(page)
+    assert (back.label, back.custom_id) == ("Back to the Vault", page_id("front"))
+    again = await turn_page(page, "Back to the Vault", make_interaction(bot))
+    assert layout_text(again) == layout_text(front)
+
+
+async def test_a_page_that_cannot_be_shown_tells_the_member(bot: app.WispBot) -> None:
+    front = vault_opened((await open_vault(bot)).followup.send)
+    interaction = make_interaction(bot)
+    bot.report_error = AsyncMock()  # type: ignore[method-assign]
+    error = discord.HTTPException(MagicMock(status=500), "Server Error")
+    interaction.edit_original_response.side_effect = error
+
+    await layout_buttons(front)[0].callback(interaction)
+
+    bot.report_error.assert_awaited_once_with(
+        interaction.guild,
+        "opening Snack Bar in the ViiBR Vault",
+        error,
+        where=interaction.channel,
+    )
+    interaction.followup.send.assert_awaited_once_with(USER_ERROR, ephemeral=True)
+
+
+async def test_the_snack_bar_lists_every_snack_over_its_select(
+    bot: app.WispBot,
+) -> None:
     give_emojis(bot, "wisp_coin", "snack_cloudwave", "snack_sinewave", "wisp_coin_mini")
     await bot.players.add_points(GUILD_ID, USER_ID, 12)
     await bot.activity_log.add_snack(GUILD_ID, USER_ID, "cloudwave", 2)
 
-    interaction, select = await open_vault(bot)
+    page = await open_page(bot)
 
-    interaction.response.defer.assert_awaited_once_with(ephemeral=True, thinking=True)
-    calls = interaction.followup.send.await_args_list
-    assert len(calls) == 3
-    for call in calls:
-        assert not call.args and "content" not in call.kwargs
-        assert call.kwargs["ephemeral"] is True
-        assert call.kwargs["wait"] is True
-        assert call.kwargs["allowed_mentions"].to_dict() == NO_PING
-    text = vault_text(interaction)
-    lines = text.splitlines()
+    text = layout_text(page)
     mini = emoji_text("wisp_coin_mini", 4)
     paid = [snack for snack in SNACKS if snack.cost > 0]
-    assert lines[: 5 + len(paid)] == [
-        FRAME.title("ViiBR Vault"),
+    assert text.splitlines() == [
+        FRAME.title("Snack Bar"),
         FRAME.note(f"wisp coins: {emoji_text('wisp_coin')} 12"),
         FRAME.heading("Snacks", 0),
         vault_snack("sinewave", emoji_text("snack_sinewave", 3), "free once a day"),
@@ -464,12 +533,10 @@ async def test_vault_is_three_layouts_in_the_house_frame(bot: app.WispBot) -> No
             )
             for snack in paid
         ),
-        FRAME.heading("Badges", 2),
+        FRAME.footer,
     ]
-    assert lines[-1] == FRAME.footer
-    assert_is_a_menu(text, FRAME, "ViiBR Vault")
-    assert "x2" not in text
     assert not re.search("[🀀-🿿☀-♩♫-➿️]", text)
+    (select,) = layout_selects(page)
     assert option_values(select) == [snack.key for snack in paid]
     assert [option.description for option in select.options][:2] == [
         "6 WC ・ wellbeing +8",
@@ -483,44 +550,19 @@ async def test_the_vault_is_in_the_favorites_style_once_its_emojis_are_up(
     give_emojis(bot, *STYLE_EMOJIS)
     frame = frame_of(bot.emoji)
 
-    interaction, _ = await open_vault(bot)
+    text = vault_text(await open_vault(bot))
 
-    text = vault_text(interaction)
     lines = text.splitlines()
     bar = "".join(bot.emoji(name) for name in TITLE_BAR)
     assert lines[:3] == [
         f"# {bar} **ViiBR VAULT** {bar}",
         frame.note("wisp coins: 0"),
-        f"## {bot.emoji('boing_bass')} **SNACKS**",
+        f"## {bot.emoji('boing_bass')} **WiSP WANTS**",
     ]
-    assert f"## {bot.emoji('wisp_pause')} **BADGES**" in lines
     assert lines[-1] == frame.footer
     assert lines[-1].startswith(f"### ・{bot.emoji('headerbarright')}")
     assert_is_a_menu(text, frame, "ViiBR Vault")
     assert not any(mark in text for mark in "║╠═╚│𝄡𝄚𝄂𝄆")
-
-
-async def test_the_vaults_menus_sit_between_its_sections(bot: app.WispBot) -> None:
-    await lay(bot)
-
-    interaction, _ = await open_vault(bot)
-
-    first, second, third = vault_parts(interaction.followup.send)
-    assert layout_order(first) == ["text", "Buy a snack"]
-    assert layout_order(second) == ["text"]
-    assert layout_order(third) == ["text", "Pick a collection", "text"]
-    snacks_part, badges_part, gifts_part, closing = (
-        child.content
-        for part in (first, second, third)
-        for child in part.children
-        if isinstance(child, discord.ui.TextDisplay)
-    )
-    last = SNACKS[-1]
-    assert snacks_part.splitlines()[0] == FRAME.title("ViiBR Vault")
-    assert snacks_part.splitlines()[-1] == vault_snack(last.key, "", f"{last.cost} WC")
-    assert badges_part.splitlines()[0] == FRAME.heading("Badges", 2)
-    assert gifts_part.splitlines()[0] == f"{FRAME.heading('Gifts', 4)} ・ 15 WC each"
-    assert closing.splitlines() == [FRAME.footer]
 
 
 async def test_the_vaults_note_comes_before_the_frame(bot: app.WispBot) -> None:
@@ -531,7 +573,7 @@ async def test_the_vaults_note_comes_before_the_frame(bot: app.WispBot) -> None:
     lines = reply_text(interaction).splitlines()
     assert lines[:3] == [
         "♪ Bought Cheese for 6 WC.",
-        FRAME.title("ViiBR Vault"),
+        FRAME.title("Snack Bar"),
         FRAME.note("wisp coins: 4"),
     ]
     view = interaction.edit_original_response.await_args.kwargs["view"]
@@ -559,25 +601,21 @@ async def test_a_vault_that_cannot_be_sent_still_closes_its_pictures(
 async def test_the_vault_opens_with_myras_header_and_closes_with_the_frame(
     bot: app.WispBot,
 ) -> None:
-    interaction, _ = await open_vault(bot)
+    interaction = await open_vault(bot)
 
-    first, *rest = interaction.followup.send.await_args_list
-    assert len(rest) == 2
-    assert [file.filename for file in first.kwargs["files"]] == ["vault_title.png"]
-    assert all(file.fp.closed for file in first.kwargs["files"])
-    assert all("files" not in call.kwargs for call in rest)
-    header = first.kwargs["view"].children[0]
-    closing = rest[-1].kwargs["view"].children[-1]
+    files = interaction.followup.send.await_args.kwargs["files"]
+    assert [file.filename for file in files] == ["vault_title.png"]
+    assert all(file.fp.closed for file in files)
+    front = vault_opened(interaction.followup.send)
+    header = front.children[0]
     assert isinstance(header, discord.ui.MediaGallery)
     assert [item.media.url for item in header.items] == ["attachment://vault_title.png"]
-    assert isinstance(closing, discord.ui.TextDisplay)
-    assert closing.content.splitlines()[-1] == FRAME.footer
+    assert layout_text(front).splitlines()[-1] == FRAME.footer
 
 
 async def test_vault_without_emojis_stays_tidy(bot: app.WispBot) -> None:
-    interaction, _ = await open_vault(bot)
+    text = layout_text(await open_page(bot))
 
-    text = vault_text(interaction)
     assert FRAME.note("wisp coins: 0") in text.splitlines()
     assert vault_snack("sinewave", "", "free once a day") in text.splitlines()
     assert vault_snack("cheese", "", "6 WC") in text.splitlines()
@@ -1067,7 +1105,7 @@ async def test_buy_spends_balance_not_lifetime(bot: app.WispBot) -> None:
 
 async def test_buying_twice_stacks_the_snack(bot: app.WispBot) -> None:
     await bot.players.add_points(GUILD_ID, USER_ID, 15)
-    _, select = await open_vault(bot)
+    select = await snack_select(bot)
 
     await choose(bot, select, "jellywave")
     await choose(bot, select, "jellywave")
@@ -1105,7 +1143,7 @@ async def test_buy_uses_the_chosen_name(bot: app.WispBot) -> None:
 
 async def test_ban_issued_after_opening_blocks_buying(bot: app.WispBot) -> None:
     await bot.players.add_points(GUILD_ID, USER_ID, 10)
-    _, select = await open_vault(bot)
+    select = await snack_select(bot)
     await bot.players.set_offense(GUILD_ID, USER_ID, 3, None, True)
 
     interaction = await choose(bot, select, "cloudwave")
@@ -1124,7 +1162,7 @@ async def test_the_interaction_vault_button_answers_like_wisp_vault(
     bot: app.WispBot,
 ) -> None:
     await bot.players.add_points(GUILD_ID, USER_ID, 12)
-    _, vault = interaction_lines(None)[2]
+    _, vault = interaction_lines()[2]
     pressed = make_interaction(bot)
     asked = make_interaction(bot)
 
@@ -1140,7 +1178,7 @@ async def test_the_interaction_snack_pack_button_answers_like_wisp_snackpack(
     bot: app.WispBot,
 ) -> None:
     await bot.activity_log.add_snack(GUILD_ID, USER_ID, "cloudwave", 2)
-    _, pack = interaction_lines(None)[3]
+    _, pack = interaction_lines()[3]
     pressed = make_interaction(bot)
     asked = make_interaction(bot)
 
@@ -1159,7 +1197,7 @@ async def test_a_banned_member_pressing_the_interaction_vault_is_told_why(
     await bot.players.set_offense(GUILD_ID, USER_ID, 3, None, True)
     interaction = make_interaction(bot)
 
-    _, vault = interaction_lines(None)[2]
+    _, vault = interaction_lines()[2]
     await vault.callback(interaction)
 
     assert reply_text(interaction) == (
@@ -1180,7 +1218,7 @@ async def test_feed_button_survives_restart(bot: app.WispBot) -> None:
     await snacks.setup(bot)
 
     bot.add_dynamic_items.assert_called_once_with(
-        FeedButton, PokeButton, ShopButton, SnackPackButton, ClosedMenu
+        FeedButton, PokeButton, ShopButton, SnackPackButton, ClosedMenu, ClosedPage
     )
 
 
@@ -1210,17 +1248,12 @@ async def test_every_private_menu_is_filed_under_its_message(
         assert call.kwargs["ephemeral"] is True
 
 
-async def test_the_vaults_selects_carry_this_runs_token(bot: app.WispBot) -> None:
-    life = await lay(bot)
-    life.sniffles_left = 60.0
-    await bot.lives.save(GUILD_ID, life)
-    interaction = make_interaction(bot)
+async def test_the_snack_bars_selects_carry_this_runs_token(bot: app.WispBot) -> None:
+    await lay(bot)
+    await catch_cold(bot)
 
-    await vault_command(interaction)
-
-    _, selects = vault_opened(interaction.followup.send)
-    assert [select.custom_id for select in selects] == [
-        menu_id(slot) for slot in ("snacks", "medicine", "collections")
+    assert [select.custom_id for select in layout_selects(await open_page(bot))] == [
+        menu_id(slot) for slot in ("snacks", "medicine")
     ]
 
 
@@ -1372,7 +1405,7 @@ async def test_buying_the_craved_snack_after_losing_leaves_one_note(
 ) -> None:
     await craving(bot, "jellywave", won=False)
     await bot.players.add_points(GUILD_ID, USER_ID, 20)
-    _, select = await open_vault(bot)
+    select = await snack_select(bot)
 
     await choose(bot, select, "jellywave")
     await choose(bot, select, "jellywave")
@@ -1849,12 +1882,8 @@ async def catch_cold(bot: app.WispBot) -> None:
 async def medicine_select(
     bot: app.WispBot, user_id: int = USER_ID
 ) -> discord.ui.Select[Any]:
-    interaction = make_interaction(bot, user_id)
-    await run(snacks.wisp_vault, interaction)
-    _, selects = vault_opened(interaction.followup.send)
-    (select,) = [
-        found for found in selects if found.placeholder == "Give Wisp medicine"
-    ]
+    _, select = layout_selects(await open_page(bot, user_id=user_id))
+    assert select.placeholder == "Give Wisp medicine"
     return select
 
 
@@ -1862,26 +1891,29 @@ async def test_medicine_shows_in_the_vault_only_while_he_has_a_cold(
     bot: app.WispBot,
 ) -> None:
     await lay(bot)
-    well, _ = await open_vault(bot)
+    well = await open_page(bot)
     await catch_cold(bot)
-    sick, _ = await open_vault(bot)
+    sick = await open_page(bot)
 
-    well_view, *_ = vault_parts(well.followup.send)
-    sick_view, *_ = vault_parts(sick.followup.send)
-    assert "Medicine" not in layout_text(well_view)
-    assert "Give Wisp medicine" not in layout_order(well_view)
-    sections = [
-        line for line in layout_text(sick_view).splitlines() if line.startswith("## ")
+    assert "MEDICINE" not in layout_text(well)
+    assert layout_order(well) == [
+        "text",
+        "text",
+        "Buy a snack",
+        "text",
+        "Back to the Vault",
     ]
-    assert sections.index(FRAME.heading("Medicine", 1)) == 1
-    assert sections[0] == FRAME.heading("Snacks", 0)
-    order = layout_order(sick_view)
-    assert order.index("Buy a snack") + 2 == order.index("Give Wisp medicine")
-    select = next(
-        found
-        for found in layout_selects(sick_view)
-        if found.placeholder == "Give Wisp medicine"
-    )
+    assert FRAME.heading("Medicine", 1) in layout_text(sick).splitlines()
+    assert layout_order(sick) == [
+        "text",
+        "text",
+        "Buy a snack",
+        "text",
+        "Give Wisp medicine",
+        "text",
+        "Back to the Vault",
+    ]
+    select = await medicine_select(bot)
     assert option_values(select) == ["medicine"]
     assert select.options[0].description == "10 WC ・ cures his cold"
 
@@ -2503,7 +2535,7 @@ async def test_the_feed_button_acknowledges_before_touching_storage(
 async def test_buying_acknowledges_before_touching_storage(
     bot: app.WispBot, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    _, select = await open_vault(bot)
+    select = await snack_select(bot)
     interaction = make_interaction(bot)
 
     async def get(guild_id: int, user_id: int) -> Player:
@@ -2522,7 +2554,7 @@ async def test_a_failed_confirmation_says_the_purchase_went_through(
     bot: app.WispBot, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     await bot.players.add_points(GUILD_ID, USER_ID, 10)
-    _, select = await open_vault(bot)
+    select = await snack_select(bot)
     select._values = ["cloudwave"]
     interaction = make_interaction(bot)
     expired = discord.NotFound(MagicMock(status=404), "Unknown interaction")
@@ -2566,7 +2598,7 @@ async def test_a_failing_menu_is_reported_where_it_was_used(
 async def test_a_failing_vault_menu_is_reported_where_it_was_used(
     bot: app.WispBot,
 ) -> None:
-    _, select = await open_vault(bot)
+    select = await snack_select(bot)
     interaction = make_interaction(bot)
     bot.report_error = AsyncMock()  # type: ignore[method-assign]
     error = ValueError("boom")

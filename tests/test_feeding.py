@@ -1365,12 +1365,11 @@ async def test_stage_up_posts_line_with_stage_image(
 
     await post_events(bot, GUILD_ID, [Event(EventKind.STAGE_UP, Stage.CHILD)])
 
-    server.house.send.assert_awaited_once()
-    (text,) = server.house.send.await_args.args
+    stage_post, _tv_wish = server.house.send.await_args_list
+    (text,) = stage_post.args
     assert "child" in text
-    kwargs = server.house.send.await_args.kwargs
-    assert sends_without_pinging(kwargs)
-    assert kwargs["file"].filename == "child.png"
+    assert sends_without_pinging(stage_post.kwargs)
+    assert stage_post.kwargs["file"].filename == "child.png"
 
 
 async def test_missing_image_means_text_only(
@@ -1380,8 +1379,9 @@ async def test_missing_image_means_text_only(
 
     await post_events(bot, GUILD_ID, [Event(EventKind.STAGE_UP, Stage.TEEN)])
 
-    assert "file" not in server.house.send.await_args.kwargs
-    assert sends_without_pinging(server.house.send.await_args.kwargs)
+    stage_post, _tv_wish = server.house.send.await_args_list
+    assert "file" not in stage_post.kwargs
+    assert sends_without_pinging(stage_post.kwargs)
 
 
 @pytest.mark.parametrize(
@@ -1405,7 +1405,8 @@ async def test_hatched_image_falls_back_between_folders(
 
     await post_events(bot, GUILD_ID, [event])
 
-    assert server.house.send.await_args.kwargs["file"].filename == f"{name}.png"
+    hatch_post, _tv_wish = server.house.send.await_args_list
+    assert hatch_post.kwargs["file"].filename == f"{name}.png"
 
 
 def asks_to_begin_again(post: Any) -> bool:

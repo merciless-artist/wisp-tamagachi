@@ -34,10 +34,10 @@ from tests.layout import (
     layout_text,
 )
 from tests.layout import section as menu_section
-from tests.layout import vault_opened, vault_parts
+from tests.layout import turn_page, vault_opened
 from wisp.life import Life, Mood, Phase, new_egg
 from wisp.lines import LINES, Moment
-from wisp.rules import BADGES, GIFT_BY_KEY, MAGAZINE_COST, MAGAZINES, SNACKS, Stage
+from wisp.rules import BADGES, MAGAZINE_COST, MAGAZINES, Stage
 from wisp.text import LAYOUT_TEXT_LIMIT, UNICODE_FRAME, frame_of, text_length
 
 # Without the style's emojis uploaded, every menu is plain text.
@@ -139,14 +139,14 @@ async def lay(
 
 async def open_vault(
     bot: app.WispBot, guild: MagicMock
-) -> tuple[list[discord.ui.LayoutView], str, list[discord.ui.Select[Any]]]:
-    """Open the Vault: its three parts, their text and every select."""
+) -> tuple[discord.ui.LayoutView, str, list[discord.ui.Select[Any]]]:
+    """The Vault's Merch Table, its text and its selects, from the front page."""
     interaction = make_interaction(bot, guild)
     command: Any = snacks.wisp_vault
     await command.callback(interaction)
-    return vault_parts(interaction.followup.send), *vault_opened(
-        interaction.followup.send
-    )
+    front = vault_opened(interaction.followup.send)
+    page = await turn_page(front, "Merch Table", make_interaction(bot, guild))
+    return page, layout_text(page), layout_selects(page)
 
 
 def magazine_select(
@@ -235,7 +235,7 @@ async def test_the_vault_has_no_magazines_unless_wisp_lives_as_a_rockstar(
 
     _, text, selects = await open_vault(bot, guild)
 
-    assert "**Magazines**" not in text
+    assert "MAGAZINES" not in text
     assert magazine_select(selects) is None
 
 
@@ -244,7 +244,7 @@ async def test_a_vault_with_no_wisp_has_no_magazines(
 ) -> None:
     _, text, selects = await open_vault(bot, guild)
 
-    assert "**Magazines**" not in text
+    assert "MAGAZINES" not in text
     assert magazine_select(selects) is None
 
 
@@ -254,7 +254,7 @@ async def test_a_rockstar_vault_sells_both_covers_with_a_select_under_them(
     give_emojis(bot, "wisp_coin_mini")
     await lay(bot)
 
-    parts, text, selects = await open_vault(bot, guild)
+    page, text, selects = await open_vault(bot, guild)
 
     assert section(text, "Magazines") == [
         FRAME.item("VIIBRATIONS cover ・ <:wisp_coin_mini:1> 100 WC"),
@@ -264,13 +264,13 @@ async def test_a_rockstar_vault_sells_both_covers_with_a_select_under_them(
     assert lines.index(FRAME.heading("Badges", 0)) < lines.index(
         FRAME.heading("Magazines", 0)
     )
-    assert lines.index(FRAME.heading("Magazines", 0)) < lines.index(
-        next(line for line in lines if line.startswith(FRAME.heading("Gifts", 0)))
-    )
-    assert [layout_order(part) for part in parts] == [
-        ["text", "Buy a snack"],
-        ["text", "text", "Get a magazine"],
-        ["text", "Pick a collection", "text"],
+    assert layout_order(page) == [
+        "text",
+        "text",
+        "text",
+        "Get a magazine",
+        "text",
+        "Back to the Vault",
     ]
     select = magazine_select(selects)
     assert select is not None
@@ -282,7 +282,7 @@ async def test_a_rockstar_vault_sells_both_covers_with_a_select_under_them(
     ]
 
 
-async def test_the_fullest_rockstar_vault_stays_within_the_layout_text_limit(
+async def test_the_fullest_merch_table_stays_within_the_layout_text_limit(
     bot: app.WispBot, guild: MagicMock
 ) -> None:
     await lay(bot)
@@ -297,8 +297,6 @@ async def test_the_fullest_rockstar_vault_stays_within_the_layout_text_limit(
         "wisp_coin_mini",
         "viibr_logo",
         *(badge.emoji_name for badge in BADGES),
-        *(snack.emoji_name for snack in SNACKS),
-        *(gift.emoji_name(Stage.ROCKSTAR) for gift in GIFT_BY_KEY.values()),
     ]
     bot.emojis_by_name = {
         name: cast(
@@ -309,15 +307,12 @@ async def test_the_fullest_rockstar_vault_stays_within_the_layout_text_limit(
     }
     await rich(bot, points=10**9)
 
-    parts, text, selects = await open_vault(bot, guild)
+    page, text, selects = await open_vault(bot, guild)
 
-    assert all(text_length(layout_text(part)) <= LAYOUT_TEXT_LIMIT for part in parts)
-    assert_is_a_menu(text, frame_of(bot.emoji), "ViiBR Vault")
-    assert "## <a:wisp_stop:" in layout_text(parts[1])
-    assert "Get a badge" in layout_order(parts[1])
+    assert text_length(text) <= LAYOUT_TEXT_LIMIT
+    assert_is_a_menu(text, frame_of(bot.emoji), "Merch Table")
+    assert "Get a badge" in layout_order(page)
     assert magazine_select(selects) is not None
-    for gift in GIFT_BY_KEY.values():
-        assert f"<a:{gift.emoji_name(Stage.ROCKSTAR)}:" in text, gift.key
 
 
 # ---
@@ -363,14 +358,14 @@ async def test_owning_both_covers_leaves_the_section_without_a_select(
         for picture in sent_files(await buy(bot, guild, magazine.key)):
             picture.close()
 
-    parts, text, selects = await open_vault(bot, guild)
+    page, text, selects = await open_vault(bot, guild)
 
     assert section(text, "Magazines") == [
         FRAME.item(f"{magazine.name} ・ {MAGAZINE_COST} WC ・ owned")
         for magazine in MAGAZINES
     ]
     assert magazine_select(selects) is None
-    assert "Get a magazine" not in layout_order(parts[1])
+    assert "Get a magazine" not in layout_order(page)
     assert await balance(bot) == 800
 
 
@@ -437,7 +432,7 @@ async def test_a_select_left_open_after_the_rockstar_days_refuses_cleanly(
 
     text = shown(interaction)
     assert text.splitlines()[0] == GONE
-    assert "**Magazines**" not in text
+    assert "MAGAZINES" not in text
     assert await balance(bot) == 150
     assert sent_files(interaction) == []
     assert life.id is not None

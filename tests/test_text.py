@@ -26,7 +26,6 @@ from wisp.text import (
     frame_of,
     heading_case,
     meter_receipt,
-    richest,
     round_half_up,
     strip_emoji,
     text_length,
@@ -82,22 +81,6 @@ def test_a_receipt_rounds_a_half_up_as_the_status_card_does() -> None:
     assert round_half_up(66.5) == 67
     assert meter_receipt("Health", 66.5, 66.5) == "Health +0 (now 67)"
     assert bar(66.5, "", "") == "67%"
-
-
-def test_richest_swaps_in_rich_lines_while_they_fit() -> None:
-    plain = ["a", "b", "c"]
-    rich = ["a" * 5, "b" * 50, "c" * 5]
-
-    assert richest(plain, rich, 15) == ["aaaaa", "b", "ccccc"]
-    assert richest(plain, rich, 100) == rich
-    assert richest(plain, rich, 1) == plain
-
-
-def test_richest_counts_utf16_units() -> None:
-    clefs = "𝄞" * 5
-
-    assert richest(["a"], [clefs], 9) == ["a"]
-    assert richest(["a"], [clefs], 10) == [clefs]
 
 
 def test_fit_counts_utf16_units() -> None:

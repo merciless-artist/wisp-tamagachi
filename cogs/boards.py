@@ -32,7 +32,7 @@ class Board:
 
 _STATUS: Final = Board("Status", "Wisp's status")
 _LEADERBOARD: Final = Board("Leaderboard", "the leaderboard")
-_VAULT: Final = Board("ViiBR Vault", "shopping")
+_VAULT: Final = Board("ViiBR Vault", "window shopping")
 
 
 def board_for(settings: Settings, channel_id: int) -> Board | None:

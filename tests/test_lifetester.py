@@ -464,7 +464,7 @@ async def test_a_full_run_plays_every_step_in_order_on_the_real_wisp(
         KeepsakeKind.TIME_PIECE,
         KeepsakeKind.LAST_EMBER,
     }
-    assert await bot.drawings.count_today_for(GUILD_ID, RUNNER_ID, NOW) == 1
+    assert await bot.drawings.count_for(GUILD_ID, RUNNER_ID) == 1
     pictures = [picture for sent in server.sent if (picture := sent.picture())]
     for name in ("poop.gif", "wispsick.gif", "medicine.png", "wisp_drawing.jpg"):
         assert name in pictures

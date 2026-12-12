@@ -37,9 +37,9 @@ from wisp.links import Track, TrackKind
 from wisp.rules import (
     DRAWING_FILE_NAME,
     DRAWING_LIKE_WINDOW,
+    DRAWING_REST,
     DRAWING_SCENE_MAX_CHARS,
     DRAWINGS_PER_DAY,
-    DRAWINGS_PER_MEMBER_PER_DAY,
     IMAGE_PROMPT_MAX_CHARS,
     Stage,
 )
@@ -300,7 +300,7 @@ async def test_a_failed_room_post_is_reported_and_the_drawing_still_counts(
     drawing, report = server.posts()
     assert drawing.startswith("♪ ")
     assert report.startswith("Error in showing a drawing in Member1's room: Forbidden")
-    assert await bot.drawings.count_today_for(GUILD_ID, USER_ID, NOW) == 1
+    assert await bot.drawings.count_for(GUILD_ID, USER_ID) == 1
 
 
 async def test_the_worker_draws_him_from_his_stage_picture_with_no_words(
@@ -416,25 +416,24 @@ async def test_a_drawing_is_recorded_for_the_caps_and_the_snack_pack(
 # ---
 
 
-async def test_a_member_gets_one_drawing_a_utc_day(
+async def test_a_member_waits_three_days_for_their_next_drawing(
     bot: app.WispBot, server: FakeServer
 ) -> None:
-    assert DRAWINGS_PER_MEMBER_PER_DAY == 1
-    late = datetime(2026, 11, 6, 23, 59, tzinfo=UTC)
-    assert await draw(bot, server, now=MIDNIGHT) is DrawResult.MADE
-    assert await draw(bot, server, now=late) is DrawResult.SKIPPED
-    assert len(server.posts()) == 1
+    assert DRAWING_REST == timedelta(days=3)
+    rested = NOW + DRAWING_REST
+    assert await draw(bot, server) is DrawResult.MADE
+    too_soon = rested - timedelta(minutes=1)
+    assert await draw(bot, server, now=too_soon) is DrawResult.SKIPPED
+    assert await draw(bot, server, OTHER_ID, now=too_soon) is DrawResult.MADE
 
-    tomorrow = MIDNIGHT + timedelta(days=1)
-    assert await draw(bot, server, now=tomorrow) is DrawResult.MADE
-    assert len(server.posts()) == 2
+    assert await draw(bot, server, now=rested) is DrawResult.MADE
+    assert len(server.posts()) == 3
 
 
-async def test_a_server_gets_six_drawings_a_utc_day(
-    bot: app.WispBot, server: FakeServer, monkeypatch: pytest.MonkeyPatch
+async def test_a_server_gets_two_drawings_a_utc_day(
+    bot: app.WispBot, server: FakeServer
 ) -> None:
-    assert DRAWINGS_PER_DAY == 6
-    monkeypatch.setattr(drawings, "DRAWINGS_PER_DAY", 2)
+    assert DRAWINGS_PER_DAY == 2
     assert await draw(bot, server, USER_ID) is DrawResult.MADE
     assert await draw(bot, server, OTHER_ID) is DrawResult.MADE
     assert await draw(bot, server, THIRD_ID) is DrawResult.SKIPPED

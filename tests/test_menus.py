@@ -15,8 +15,15 @@ from discord.components import ActionRow as RowComponent
 from discord.ui.view import BaseView, ViewStore
 from discord.webhook import async_ as async_webhook
 
-from cogs.menus import CLOSED, RUN, ClosedMenu, menu_id
-from cogs.snacks import Menu, ShopButton, SnackSelect, VaultLayout, _VaultPiece
+from cogs.menus import CLOSED, RUN, ClosedMenu, ClosedPage, menu_id, page_id
+from cogs.snacks import (
+    Menu,
+    PageButton,
+    ShopButton,
+    SnackSelect,
+    VaultLayout,
+    _VaultPiece,
+)
 from wisp.rules import SNACKS
 
 if TYPE_CHECKING:
@@ -214,6 +221,47 @@ async def test_the_closed_menu_turns_away_this_runs_menus_only() -> None:
     interaction = MagicMock(spec=discord.Interaction)
     assert not await ClosedMenu("feed", RUN).interaction_check(interaction)
     assert await ClosedMenu("feed", EARLIER_RUN).interaction_check(interaction)
+
+
+def pressed_page(custom_id: str) -> MagicMock:
+    """A press on the Vault page button `custom_id` of message MESSAGE_ID."""
+    kind = discord.ComponentType.button.value
+    interaction = pressed(custom_id, "")
+    button = {"type": kind, "custom_id": custom_id, "label": "Merch Table", "style": 1}
+    interaction.message.flags = discord.MessageFlags(components_v2=True)
+    interaction.message.components = [
+        RowComponent(cast("ActionRowPayload", {"type": 1, "components": [button]}))
+    ]
+    interaction.data = {"custom_id": custom_id, "component_type": kind}
+    return interaction
+
+
+@pytest.mark.parametrize("run", [RUN, EARLIER_RUN])
+async def test_a_vault_page_button_turns_the_page_until_a_restart_closes_it(
+    monkeypatch: pytest.MonkeyPatch, run: str
+) -> None:
+    turned = AsyncMock()
+    monkeypatch.setattr(PageButton, "callback", turned)
+    store = ViewStore(MagicMock())
+    store.add_dynamic_items(ClosedMenu, ClosedPage)
+    button = PageButton("Merch Table", "merch", AsyncMock())
+    store.add_view(VaultLayout([], [button]), MESSAGE_ID)
+    interaction = pressed_page(page_id("merch", run))
+
+    store.dispatch_view(
+        discord.ComponentType.button.value, page_id("merch", run), interaction
+    )
+    for _ in range(5):
+        await asyncio.sleep(0)
+
+    if run == RUN:
+        turned.assert_awaited_once()
+        interaction.response.send_message.assert_not_awaited()
+    else:
+        turned.assert_not_awaited()
+        interaction.response.send_message.assert_awaited_once_with(
+            CLOSED, ephemeral=True
+        )
 
 
 def test_the_closed_menu_line() -> None:

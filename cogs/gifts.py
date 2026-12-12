@@ -36,13 +36,20 @@ from wisp.gifts import (
     tv_line,
     with_article,
 )
-from wisp.life import Life, Meter, Phase, add_growth, change_meter, mood
+from wisp.life import (
+    Life,
+    Meter,
+    Phase,
+    add_growth,
+    change_meter,
+    has_sniffles,
+    mood,
+)
 from wisp.lines import Moment
 from wisp.rules import (
     BOND_PER_KEPT_GIFT,
     COLLECTION_BOND_BONUS,
     GIFT_BY_KEY,
-    GIFT_COLLECTIONS,
     GIFT_COST,
     GROWTH_PER_BOND_MOMENT,
     WANTED_GIFT,
@@ -50,7 +57,7 @@ from wisp.rules import (
     Gift,
     GiftCollection,
 )
-from wisp.text import Frame, meter_receipt, richest, text_length, with_emoji
+from wisp.text import Frame, count, meter_receipt, with_emoji
 from wisp.voice import MINI_COIN_EMOJI
 
 if TYPE_CHECKING:
@@ -63,6 +70,9 @@ _KEPT_TODAY: Final = (
     "Anything you give him goes back to the Vault."
 )
 _HATCH_FIRST: Final = "He takes gifts once he has hatched"
+_WATCHED: Final = "He watched this stage's episode. The next is for when he grows"
+_COVERS: Final = "He's a star now! His magazine covers are on the Merch Table"
+_CONTENT: Final = "Nothing special right now. A snack is always nice"
 _PIN_TV_CONTEXT: Final = "pinning the episode on Wisp's TV"
 _MOMENTS: Final = {
     Outcome.KEPT: Moment.GIFT_KEPT,
@@ -114,11 +124,7 @@ async def _state(
     today = await bot.gifts.today(guild_id, life_id, now)
     return GiftState(
         frozenset(attempt.gift for attempt in kept),
-        frozenset(
-            GIFT_BY_KEY[attempt.gift].collection
-            for attempt in today
-            if attempt.gift in GIFT_BY_KEY
-        ),
+        sum(not attempt.kept for attempt in today),
         sum(attempt.kept for attempt in today),
         life.stage,
         tv_stages(kept),
@@ -136,87 +142,72 @@ async def todays_gifts(
     return await _state(bot, guild_id, life, life_id, now)
 
 
-def _label(bot: "WispBot", state: GiftState, gift: Gift) -> str:
-    """The gift's emoji now, or its name when the emoji is not uploaded."""
-    return bot.emoji(state.emoji_name(gift)) or gift.name
+def wishes(frame: Frame, life: Life | None, state: GiftState | None) -> list[str]:
+    """What Wisp wants right now, for the Vault's front page, each with the
+    section that sells it.
 
-
-def _stock(
-    bot: "WispBot",
-    frame: Frame,
-    state: GiftState,
-    collection: GiftCollection,
-    *,
-    rich: bool,
-) -> str:
-    """A collection's Vault entry: what is left of it, or why it is shut.
-
-    When `rich`, its gifts follow its name, split by `・`; otherwise the line
-    says how many are left.
+    First medicine for a cold, then his show's next episode, then what his
+    stage's collection still misses.
     """
-    in_stock = [gift for gift in collection.gifts if state.in_stock(gift)]
-    if not in_stock:
-        return frame.item(f"{collection.name}: all kept this life")
-    if not state.is_open(collection):
-        return frame.item(f"{collection.name}: back tomorrow")
-    if not rich:
-        return frame.item(f"{collection.name}: {len(in_stock)} left")
-    gifts = " ・ ".join(_label(bot, state, gift) for gift in in_stock)
-    return frame.item(f"{collection.name}: {gifts}")
-
-
-def gift_section(
-    bot: "WispBot", frame: Frame, state: GiftState | None, room: int, place: int
-) -> list[str]:
-    """The Vault's Gifts lines in `frame`, under its heading of `place`: each
-    collection's stock, or why it is shut.
-
-    Once he has kept all his gifts today, a line says so before anyone pays. The
-    lines take at most `room`, counted by `text_length`: a collection shows
-    each gift while there is room, else how many are left.
-    """
-    price = with_emoji(bot.emoji(MINI_COIN_EMOJI), f"{GIFT_COST} WC each")
-    head = [f"{frame.heading('Gifts', place)} ・ {price}", frame.note(_GAMBLE)]
-    if state is None:
-        return [*head, frame.item(_HATCH_FIRST)]
-    if state.is_full:
-        head.append(frame.note(_KEPT_TODAY))
-
-    def lines(rich: bool) -> list[str]:
-        return [
-            _stock(bot, frame, state, collection, rich=rich)
-            for collection in GIFT_COLLECTIONS
-        ]
-
-    left = room - text_length("\n".join(head)) - 1
-    return [*head, *richest(lines(False), lines(True), left)]
-
-
-def collection_options(
-    bot: "WispBot", state: GiftState | None
-) -> list[discord.SelectOption]:
-    """A select option for every collection that can be given from now.
-
-    Each shows its first gift's emoji and how many of its gifts are left.
-    """
-    if state is None:
-        return []
-    return [
-        discord.SelectOption(
-            label=collection.name,
-            value=collection.key,
-            description=f"{len(gifts)} left",
-            emoji=bot.emojis_by_name.get(state.emoji_name(gifts[0])),
+    if life is None or state is None:
+        return [frame.item(_HATCH_FIRST)]
+    wanted = []
+    if has_sniffles(life):
+        wanted.append("Medicine for his cold! It's at the Snack Bar")
+    if (episode := state.due_episode) is not None:
+        wanted.append(
+            f"He's begging for episode {episode.number} of {episode.show.name}! "
+            "TV Shows are in This Stage"
         )
-        for collection in GIFT_COLLECTIONS
-        if (gifts := state.offered_from(collection))
-    ]
+    collection = state.collection
+    missing = [] if collection is None else _missing(state, collection)
+    if collection is not None and missing:
+        wanted.append(f"{collection.name}! {len(missing)} to go, in This Stage")
+    return [frame.item(wish) for wish in wanted or [_CONTENT]]
 
 
-def gift_options(
-    bot: "WispBot", state: GiftState | None, collection: GiftCollection
-) -> list[discord.SelectOption]:
-    """A select option for every gift of `collection` that can be given now."""
+def _missing(state: GiftState, collection: GiftCollection) -> list[Gift]:
+    """The gifts of `collection` the Vault still sells."""
+    return [gift for gift in collection.gifts if state.in_stock(gift)]
+
+
+def stage_lines(
+    bot: "WispBot", frame: Frame, life: Life | None, state: GiftState | None
+) -> list[str]:
+    """The Vault's This Stage lines in `frame`: the gifts of the stage he is at,
+    one a line, then his TV Shows.
+
+    Once he has kept all his gifts today, a line says so before anyone pays.
+    """
+    if life is None or state is None:
+        return [frame.heading("Gifts", 0), frame.item(_HATCH_FIRST)]
+    price = with_emoji(bot.emoji(MINI_COIN_EMOJI), f"{GIFT_COST} WC")
+    lines = [frame.note(f"Wisp is {with_article(life.stage.label)} right now")]
+    if (collection := state.collection) is None:
+        lines.append(frame.note(_COVERS))
+    else:
+        lines.append(f"{frame.heading(collection.name, 0)} ・ {price} each")
+        lines.append(frame.note(_GAMBLE))
+        if state.is_full:
+            lines.append(frame.note(_KEPT_TODAY))
+        lines += [
+            frame.item(with_emoji(bot.emoji(state.emoji_name(gift)), gift.title))
+            for gift in _missing(state, collection)
+        ] or [frame.item(f"He has all {count(len(collection.gifts), 'gift')}!")]
+    tv = GIFT_BY_KEY[WANTED_GIFT]
+    lines.append(f"{frame.heading(tv.title, 1)} ・ {price}")
+    episode = state.due_episode
+    playing = (
+        _WATCHED
+        if episode is None
+        else f"Episode {episode.number} of {episode.show.name}. He always keeps it"
+    )
+    lines.append(frame.item(with_emoji(bot.emoji(state.emoji_name(tv)), playing)))
+    return lines
+
+
+def gift_options(bot: "WispBot", state: GiftState | None) -> list[discord.SelectOption]:
+    """A select option for every gift that can be given now."""
     if state is None:
         return []
     return [
@@ -226,28 +217,8 @@ def gift_options(
             description=f"{GIFT_COST} WC",
             emoji=bot.emojis_by_name.get(state.emoji_name(gift)),
         )
-        for gift in state.offered_from(collection)
+        for gift in state.on_sale()
     ]
-
-
-def _given_from_today(collection: GiftCollection) -> str:
-    return (
-        f"♪ Someone already gave Wisp {with_article(collection.item)} today. "
-        "Back tomorrow."
-    )
-
-
-def closed_reason(
-    life: Life | None, state: GiftState | None, collection: GiftCollection
-) -> str | None:
-    """Why nothing can be given from `collection` now, or None when it is open."""
-    if state is None:
-        return no_wisp_text(life, "Gifts")
-    if not state.is_open(collection):
-        return _given_from_today(collection)
-    if not state.offered_from(collection):
-        return f"♪ Wisp already kept every gift in {collection.name} this life."
-    return None
 
 
 # ---
@@ -272,14 +243,20 @@ class GiftGiven:
     episode: Episode | None = None
 
 
-def _sold_out(gift: Gift) -> str:
+def _not_on_sale(state: GiftState, gift: Gift) -> str:
     """Why `gift` is not in the Vault now."""
     if gift.key == WANTED_GIFT:
         return (
             "♪ Wisp already watched this stage's episode. "
             "The next one is for when he grows."
         )
-    return f"♪ Wisp already has the {gift.title}."
+    collection = collection_of(gift)
+    if gift.key in state.kept or collection.stage is None:
+        return f"♪ Wisp already has the {gift.title}."
+    return (
+        f"♪ {collection.name} are for when Wisp is "
+        f"{with_article(collection.stage.label)}."
+    )
 
 
 async def give_gift(
@@ -302,8 +279,8 @@ async def give_gift(
 
     Raises:
         Refusal: The member is banned, cannot feed Wisp or is short of points,
-            Wisp is not alive, he already has the gift, or someone gave from
-            its collection today. Nothing is spent then.
+            Wisp is not alive, he already has the gift, or it belongs to
+            another of his stages. Nothing is spent then.
     """
     await require_unfrozen(bot, guild_id)
     player = await check_member(bot, guild_id, member, now)
@@ -312,11 +289,8 @@ async def give_gift(
     if life is None or life_id is None:
         raise Refusal(no_wisp_text(life, "Gifts"))
     state = await _state(bot, guild_id, life, life_id, now)
-    collection = collection_of(gift)
     if not state.in_stock(gift):
-        raise Refusal(_sold_out(gift))
-    if not state.is_open(collection):
-        raise Refusal(_given_from_today(collection))
+        raise Refusal(_not_on_sale(state, gift))
     if not await bot.players.spend(guild_id, member.id, GIFT_COST):
         name = player.name or member.display_name
         line = bot.lines.pick(Moment.NOT_ENOUGH_POINTS, mood(life), name=name)

@@ -38,12 +38,11 @@ from tests.layout import (
     layout_text,
 )
 from tests.layout import section as menu_section
-from tests.layout import vault_opened, vault_parts
+from tests.layout import turn_page, vault_opened
 from wisp import rules
 from wisp.gifts import (
     GiftState,
     Outcome,
-    collection_of,
     decide,
     due_episode,
     like_chance,
@@ -57,7 +56,6 @@ from wisp.rules import GIFT_BY_KEY, GIFT_COLLECTIONS, Stage
 from wisp.text import (
     LAYOUT_TEXT_LIMIT,
     UNICODE_FRAME,
-    USER_ERROR,
     Frame,
     frame_of,
     text_length,
@@ -82,11 +80,11 @@ KEEP = 0.0
 PASS = 0.99
 BOOK = GIFT_BY_KEY["book_red"]
 GIVE = "Give Wisp a gift"
-PICK = "Pick a collection"
 LONG_EMOJI = "<a:" + "e" * 23 + ":" + "1" * 19 + ">"
 # Without the style's emojis uploaded, every menu is plain text.
 FRAME = UNICODE_FRAME
-GIFTS_HEADING = f"{FRAME.heading('Gifts', 4)} ・ 15 WC each"
+DOLLS_HEADING = f"{FRAME.heading('Alien Dolls', 0)} ・ 15 WC each"
+TV_HEADING = f"{FRAME.heading('TV Shows', 1)} ・ 15 WC"
 GAMBLE = FRAME.note("ᵗʰᵉˢᵉ ᵃʳᵉ ᵃ ᵍᵃᵐᵇˡᵉ... ʰᵉ ᵐⁱᵍʰᵗ ⁿᵒᵗ ʷᵃⁿᵗ ⁱᵗ ᵗʰᵃᵗ ᵈᵃʸ")
 
 # ---
@@ -283,27 +281,18 @@ async def current_life(bot: app.WispBot) -> Life:
 async def open_vault(
     bot: app.WispBot, user_id: int = USER_ID
 ) -> tuple[str, list[discord.ui.Select[Any]]]:
+    """The Vault's This Stage page, opened from its front page."""
     interaction = make_interaction(bot, user_id)
     command: Any = snacks.wisp_vault
     await command.callback(interaction)
-    return vault_opened(interaction.followup.send)
-
-
-def placeholder_select(
-    selects: list[discord.ui.Select[Any]], placeholder: str
-) -> discord.ui.Select[Any]:
-    (select,) = [select for select in selects if select.placeholder == placeholder]
-    return select
+    front = vault_opened(interaction.followup.send)
+    page = await turn_page(front, "This Stage", make_interaction(bot, user_id))
+    return layout_text(page), layout_selects(page)
 
 
 def gift_select(selects: list[discord.ui.Select[Any]]) -> discord.ui.Select[Any]:
-    return placeholder_select(selects, GIVE)
-
-
-def collection_select(
-    selects: list[discord.ui.Select[Any]],
-) -> discord.ui.Select[Any]:
-    return placeholder_select(selects, PICK)
+    (select,) = [select for select in selects if select.placeholder == GIVE]
+    return select
 
 
 def shown(interaction: MagicMock) -> tuple[str, list[discord.ui.Select[Any]]]:
@@ -315,40 +304,18 @@ def shown(interaction: MagicMock) -> tuple[str, list[discord.ui.Select[Any]]]:
     return layout_text(view), layout_selects(view)
 
 
-async def pick(
-    bot: app.WispBot,
-    collection_key: str,
-    user_id: int = USER_ID,
-    select: discord.ui.Select[Any] | None = None,
-) -> MagicMock:
-    """Pick a collection in the Vault, opened now unless a select is given."""
-    if select is None:
-        _, selects = await open_vault(bot, user_id)
-        select = collection_select(selects)
-    select._values = [collection_key]
-    interaction = make_interaction(bot, user_id)
-    await select.callback(interaction)
-    return interaction
-
-
-async def item_select(
-    bot: app.WispBot, collection_key: str, user_id: int = USER_ID
+async def open_select(
+    bot: app.WispBot, user_id: int = USER_ID
 ) -> discord.ui.Select[Any]:
-    """The gift select the Vault shows after picking a collection."""
-    _, selects = shown(await pick(bot, collection_key, user_id))
+    """The gift select of the Vault, opened now."""
+    _, selects = await open_vault(bot, user_id)
     return gift_select(selects)
 
 
 async def offered(bot: app.WispBot, user_id: int = USER_ID) -> list[str]:
-    """Every gift the Vault offers now, collection by collection."""
+    """Every gift the Vault offers now."""
     _, selects = await open_vault(bot, user_id)
-    pickers = [select for select in selects if select.placeholder == PICK]
-    keys: list[str] = []
-    for picker in pickers:
-        for option in picker.options:
-            items = await item_select(bot, option.value, user_id)
-            keys.extend(item.value for item in items.options)
-    return keys
+    return [option.value for select in selects for option in select.options]
 
 
 async def give(
@@ -358,9 +325,9 @@ async def give(
     roles: tuple[int, ...] = (QUALIFYING_ROLE,),
     select: discord.ui.Select[Any] | None = None,
 ) -> MagicMock:
-    """Give a gift through the Vault's two selects, picked now unless one is given."""
+    """Give a gift through the Vault's select, opened now unless one is given."""
     if select is None:
-        select = await item_select(bot, GIFT_BY_KEY[key].collection, user_id)
+        select = await open_select(bot, user_id)
     select._values = [key]
     interaction = make_interaction(bot, user_id, roles)
     await select.callback(interaction)
@@ -370,18 +337,6 @@ async def give(
 def edited(interaction: MagicMock) -> str:
     text, _ = shown(interaction)
     return text
-
-
-def lines_under(text: str, heading: str) -> list[str]:
-    """The lines under a section heading, up to the next heading or the footer."""
-    return menu_section(text.splitlines(), FRAME.heading(heading, 0))
-
-
-def gift_lines(text: str) -> list[str]:
-    """The Vault's lines under the Gifts heading, up to the footer."""
-    lines = text.splitlines()
-    start = lines.index(GIFTS_HEADING) + 1
-    return lines[start : lines.index(FRAME.footer)]
 
 
 def house_post(
@@ -423,24 +378,31 @@ def collection(key: str) -> rules.GiftCollection:
 # ---
 
 
-def test_there_are_four_collections_in_order() -> None:
+def test_each_stage_has_its_collection_and_tv_shows_are_always_sold() -> None:
     assert [
-        (group.name, [gift.key for gift in group.gifts]) for group in GIFT_COLLECTIONS
+        (group.name, group.stage, [gift.key for gift in group.gifts])
+        for group in GIFT_COLLECTIONS
     ] == [
-        ("Alien Dolls", ["alien_blue", "alien_green", "alien_purple", "alien_yellow"]),
-        ("Books", ["book_blue", "book_green", "book_orange", "book_red"]),
+        (
+            "Alien Dolls",
+            Stage.BABY,
+            ["alien_blue", "alien_green", "alien_purple", "alien_yellow"],
+        ),
         (
             "Tamagotchis",
+            Stage.CHILD,
             ["tama_hawaikotchi", "tama_mimitchi", "tama_nano", "tama_welcotchi"],
         ),
         (
-            "Tech",
-            ["tetris_handheld", "tech_arcade", "tech_tv"],
+            "Games",
+            Stage.TEEN,
+            ["tetris_handheld", "tech_arcade", "teen_dontwakethedragon"],
         ),
+        ("Books", Stage.ADULT, ["book_blue", "book_green", "book_orange", "book_red"]),
+        ("Pastimes", Stage.OLD_FOGEY, ["old_bingo", "old_crossword", "old_newspaper"]),
+        ("TV Shows", None, ["tech_tv"]),
     ]
-    assert [len(group.gifts) for group in GIFT_COLLECTIONS] == [4, 4, 4, 3]
-    assert all(len(key) <= 30 for key in GIFT_BY_KEY)
-    assert len(GIFT_BY_KEY) == 15
+    assert len(GIFT_BY_KEY) == 19
 
 
 @pytest.mark.parametrize(
@@ -454,6 +416,10 @@ def test_there_are_four_collections_in_order() -> None:
         ("tama_welcotchi", "Welcotchi"),
         ("tetris_handheld", "Tetris Handheld"),
         ("tech_arcade", "Arcade"),
+        ("teen_dontwakethedragon", "Don't Wake the Dragon Game"),
+        ("old_bingo", "Bingo Card"),
+        ("old_crossword", "Crossword"),
+        ("old_newspaper", "ViiBR Times"),
         ("tech_tv", "TV Shows"),
     ],
 )
@@ -533,7 +499,7 @@ def test_no_episode_is_due_after_the_shows_last_one() -> None:
 
 def tv_state(stage: Stage, bought_at: tuple[Stage, ...]) -> GiftState:
     kept = frozenset({"tech_tv"}) if bought_at else frozenset()
-    return GiftState(kept, frozenset(), 0, stage, bought_at)
+    return GiftState(kept, 0, 0, stage, bought_at)
 
 
 def test_tv_shows_stay_in_the_vault_while_an_episode_is_due() -> None:
@@ -544,17 +510,9 @@ def test_tv_shows_stay_in_the_vault_while_an_episode_is_due() -> None:
     assert tv_state(Stage.CHILD, (Stage.BABY,)).in_stock(tv)
 
 
-def test_a_second_tv_shows_finishes_no_collection_again() -> None:
-    tech = collection_of(GIFT_BY_KEY["tech_tv"])
-    state = GiftState(
-        frozenset(gift.key for gift in tech.gifts),
-        frozenset(),
-        0,
-        Stage.CHILD,
-        (Stage.BABY,),
-    )
-
-    assert not state.completes(GIFT_BY_KEY["tech_tv"])
+@pytest.mark.parametrize("bought_at", [(), (Stage.BABY,)])
+def test_tv_shows_never_finish_a_collection(bought_at: tuple[Stage, ...]) -> None:
+    assert not tv_state(Stage.CHILD, bought_at).completes(GIFT_BY_KEY["tech_tv"])
 
 
 def test_the_tv_line_names_the_show_and_episode_over_its_link() -> None:
@@ -623,7 +581,7 @@ def test_a_plural_gift_is_named_with_no_article(key: str, expected: str) -> None
 
 
 def test_the_roll_keeps_under_the_like_chance() -> None:
-    state = GiftState(frozenset(), frozenset(), kept_today=0, stage=Stage.BABY)
+    state = GiftState(frozenset(), 0, 0, Stage.ADULT)
 
     assert (
         decide(state, BOOK, FixedRandom(rules.GIFT_LIKE_CHANCE - 0.01)) is Outcome.KEPT
@@ -631,82 +589,80 @@ def test_the_roll_keeps_under_the_like_chance() -> None:
     assert decide(state, BOOK, FixedRandom(rules.GIFT_LIKE_CHANCE)) is Outcome.PASSED
 
 
-@pytest.mark.parametrize(
-    ("passed_today", "chance"),
-    [((), 1 / 2), (("aliens",), 3 / 4), (("aliens", "books"), 1.0)],
-)
+@pytest.mark.parametrize(("passed_today", "chance"), [(0, 1 / 2), (1, 3 / 4), (2, 1.0)])
 def test_each_gift_he_passes_on_makes_him_more_open(
-    passed_today: tuple[str, ...], chance: float
+    passed_today: int, chance: float
 ) -> None:
-    state = GiftState(
-        frozenset(), frozenset(passed_today), kept_today=0, stage=Stage.BABY
-    )
+    state = GiftState(frozenset(), passed_today, 0, Stage.ADULT)
 
     assert like_chance(state) == pytest.approx(chance)
     assert decide(state, BOOK, FixedRandom(chance - 0.01)) is Outcome.KEPT
 
 
 def test_after_two_passed_gifts_the_next_is_always_kept() -> None:
-    state = GiftState(
-        frozenset(), frozenset({"aliens", "books"}), kept_today=0, stage=Stage.BABY
-    )
+    state = GiftState(frozenset(), 2, 0, Stage.ADULT)
 
     assert decide(state, BOOK, FixedRandom(PASS)) is Outcome.KEPT
-    assert like_chance(
-        GiftState(frozenset(), frozenset({"aliens", "books", "tech"}), 0, Stage.BABY)
-    ) == pytest.approx(1.0)
-
-
-def test_only_passed_gifts_make_him_more_open() -> None:
-    state = GiftState(
-        frozenset(), frozenset({"aliens", "books"}), kept_today=1, stage=Stage.BABY
-    )
-
-    assert like_chance(state) == pytest.approx(
-        rules.GIFT_LIKE_CHANCE + rules.GIFT_LIKE_RISE
-    )
+    assert like_chance(GiftState(frozenset(), 3, 0, Stage.ADULT)) == 1.0
 
 
 def test_after_one_kept_gift_he_still_rolls_for_another() -> None:
     rng = FixedRandom(KEEP)
-    state = GiftState(frozenset(), frozenset({"aliens"}), 1, Stage.BABY)
 
-    assert decide(state, BOOK, rng) is Outcome.KEPT
+    assert decide(GiftState(frozenset(), 0, 1, Stage.ADULT), BOOK, rng) is Outcome.KEPT
     assert rng.rolls == 1
 
 
 def test_after_his_kept_gifts_for_the_day_he_is_full_without_rolling() -> None:
     rng = FixedRandom(KEEP)
-    kept_today = rules.GIFTS_KEPT_PER_DAY
+    full = GiftState(frozenset(), 0, rules.GIFTS_KEPT_PER_DAY, Stage.ADULT)
 
-    outcome = decide(
-        GiftState(frozenset(), frozenset(), kept_today, stage=Stage.BABY), BOOK, rng
-    )
-
-    assert outcome is Outcome.FULL
+    assert decide(full, BOOK, rng) is Outcome.FULL
     assert rng.rolls == 0
 
 
 def test_the_wanted_gift_is_kept_without_a_roll_even_when_full() -> None:
     rng = FixedRandom(PASS)
-    full = GiftState(frozenset(), frozenset(), rules.GIFTS_KEPT_PER_DAY, Stage.BABY)
+    full = GiftState(frozenset(), 0, rules.GIFTS_KEPT_PER_DAY, Stage.BABY)
 
     assert decide(full, GIFT_BY_KEY[rules.WANTED_GIFT], rng) is Outcome.KEPT
     assert rng.rolls == 0
 
 
-def test_the_state_knows_stock_open_collections_and_completion() -> None:
+@pytest.mark.parametrize(
+    ("stage", "key"),
+    [
+        (Stage.BABY, "aliens"),
+        (Stage.CHILD, "tamagotchis"),
+        (Stage.TEEN, "games"),
+        (Stage.ADULT, "books"),
+        (Stage.ROCKSTAR, None),
+        (Stage.OLD_FOGEY, "pastimes"),
+    ],
+)
+def test_the_vault_sells_the_gifts_of_his_stage_and_tv_shows(
+    stage: Stage, key: str | None
+) -> None:
+    state = GiftState(frozenset(), 0, 0, stage)
+    own = None if key is None else collection(key)
+
+    assert state.collection is own
+    assert state.on_sale() == [
+        *(() if own is None else own.gifts),
+        GIFT_BY_KEY["tech_tv"],
+    ]
+
+
+def test_the_state_knows_stock_and_completion() -> None:
     aliens = collection("aliens")
     kept = frozenset(gift.key for gift in aliens.gifts[:3])
-    state = GiftState(kept, frozenset({"books"}), kept_today=0, stage=Stage.BABY)
+    state = GiftState(kept, 0, 0, Stage.BABY)
 
     assert not state.in_stock(aliens.gifts[0])
-    assert state.can_give(aliens.gifts[3])
+    assert state.in_stock(aliens.gifts[3])
     assert state.completes(aliens.gifts[3])
-    assert not state.can_give(collection("books").gifts[0])
-    assert state.offered_from(aliens) == [aliens.gifts[3]]
-    assert state.offered_from(collection("books")) == []
-    assert state.offered_from(collection("tech")) == list(collection("tech").gifts)
+    assert not state.completes(aliens.gifts[0])
+    assert not state.in_stock(collection("books").gifts[0])
 
 
 # ---
@@ -790,7 +746,7 @@ async def test_a_kept_gift_brings_its_art_when_it_exists(
     (tmp_path / "gifts").mkdir()
     (tmp_path / "gifts" / "book_orange.png").write_bytes(b"PNG")
     monkeypatch.setattr(art, "ASSETS_DIR", tmp_path)
-    await lay(bot)
+    await lay(bot, stage=Stage.ADULT)
     say(bot)
 
     await give(bot, "book_orange")
@@ -806,7 +762,7 @@ async def test_a_kept_gift_brings_its_art_when_it_exists(
 async def test_a_passed_gift_stays_in_stock_and_still_costs(
     bot: app.WispBot, server: FakeServer, cog: Gifts
 ) -> None:
-    await lay(bot)
+    await lay(bot, stage=Stage.CHILD)
     cog.rng = FixedRandom(PASS)
     say(bot)
 
@@ -816,6 +772,7 @@ async def test_a_passed_gift_stays_in_stock_and_still_costs(
     assert await bond(bot) == 0
     assert (await current_life(bot)).growth == 0
     assert await kept_keys(bot) == []
+    assert "tama_mimitchi" in await offered(bot)
     text, kwargs = house_post(server)
     head = posted(USER_ID, "a Mimitchi")
     assert text == f"{head}\n[gift_passed]\n♪ It's back in the ViiBR Vault."
@@ -868,11 +825,13 @@ async def test_every_gift_bought_adds_eight_wellbeing_and_ends_its_stretch(
     assert after.wellbeing_stretch == 0.0
 
     cog.rng = FixedRandom(KEEP)
-    await give(bot, "book_red", OTHER_USER_ID)
-    await give(bot, "tama_mimitchi", OTHER_USER_ID)
+    await give(bot, "alien_green", OTHER_USER_ID)
+    await give(bot, "alien_purple", OTHER_USER_ID)
 
     expected_kept = (
-        ["alien_blue", "book_red"] if roll == KEEP else ["book_red", "tama_mimitchi"]
+        ["alien_blue", "alien_green"]
+        if roll == KEEP
+        else ["alien_green", "alien_purple"]
     )
     assert await kept_keys(bot) == expected_kept
     expected = rules.WELLBEING_START + 3 * rules.WELLBEING_PER_GIFT
@@ -903,22 +862,51 @@ async def test_a_refused_gift_adds_no_care(bot: app.WispBot) -> None:
     assert await bot.beta.last_active(GUILD_ID) == {}
 
 
-async def test_a_collection_is_given_from_once_a_day(
+async def test_his_gifts_can_be_given_many_times_a_day(
     bot: app.WispBot, server: FakeServer, cog: Gifts
 ) -> None:
     await lay(bot)
+    say(bot)
     cog.rng = FixedRandom(PASS)
-    before = await item_select(bot, "aliens", OTHER_USER_ID)
+
+    for key in ("alien_blue", "alien_blue", "alien_green"):
+        await give(bot, key)
+
+    assert await balance(bot) == 100 - 3 * rules.GIFT_COST
+    assert await kept_keys(bot) == ["alien_green"]
+    assert server.house.send.await_count == 3
+
+
+async def test_a_gift_from_another_stage_is_refused_and_costs_nothing(
+    bot: app.WispBot, server: FakeServer
+) -> None:
+    """As when he grows while a member has the Vault open."""
+    life = await lay(bot)
+    select = await open_select(bot)
+    life.stage = Stage.CHILD
+    await bot.lives.save(GUILD_ID, life)
+
+    interaction = await give(bot, "alien_blue", select=select)
+
+    text, selects = shown(interaction)
+    assert text.startswith("♪ Alien Dolls are for when Wisp is a Baby.\n")
+    assert "tama_nano" in [option.value for option in gift_select(selects).options]
+    assert await balance(bot) == 100
+    server.house.send.assert_not_awaited()
+
+
+async def test_a_gift_he_kept_meanwhile_is_refused(
+    bot: app.WispBot, server: FakeServer
+) -> None:
+    await lay(bot)
+    select = await open_select(bot, OTHER_USER_ID)
     await give(bot, "alien_blue")
 
-    text, _ = await open_vault(bot, OTHER_USER_ID)
-    assert not any(key.startswith("alien_") for key in await offered(bot))
-    assert FRAME.item("Alien Dolls: back tomorrow") in text
+    interaction = await give(bot, "alien_blue", OTHER_USER_ID, select=select)
 
-    stale = await give(bot, "alien_green", OTHER_USER_ID, select=before)
-
+    text, _ = shown(interaction)
+    assert text.startswith("♪ Wisp already has the Blue Alien Doll.\n")
     assert await balance(bot, OTHER_USER_ID) == 100
-    assert "Alien Doll" in edited(stale) and "tomorrow" in edited(stale)
     assert server.house.send.await_count == 1
 
 
@@ -928,23 +916,23 @@ async def test_after_two_kept_gifts_he_is_full_for_the_day(
     await lay(bot)
     say(bot)
     await give(bot, "alien_blue")
-    await give(bot, "book_red")
+    await give(bot, "alien_green")
 
-    interaction = await give(bot, "tama_mimitchi", OTHER_USER_ID)
+    interaction = await give(bot, "alien_purple", OTHER_USER_ID)
 
     assert await balance(bot, OTHER_USER_ID) == 100 - rules.GIFT_COST
     assert await bond(bot, OTHER_USER_ID) == 0
-    assert await kept_keys(bot) == ["alien_blue", "book_red"]
+    assert await kept_keys(bot) == ["alien_blue", "alien_green"]
     call = server.house.send.await_args
-    head = posted(OTHER_USER_ID, "a Mimitchi", earlier_gifts=2)
+    head = posted(OTHER_USER_ID, "a Purple Alien Doll", earlier_gifts=2)
     assert call.args[0] == f"{head}\n[gift_full]\n♪ It's back in the ViiBR Vault."
     assert call.kwargs["allowed_mentions"].to_dict() == {
         "parse": [],
         "users": [OTHER_USER_ID],
     }
     assert edited(interaction).startswith(
-        f"{gave('a Mimitchi', 2)}\n♪ Wisp already kept his gifts for today. "
-        "Your Mimitchi is back in the Vault."
+        f"{gave('a Purple Alien Doll', 2)}\n♪ Wisp already kept his gifts for today. "
+        "Your Purple Alien Doll is back in the Vault."
     )
     assert cast(FixedRandom, cog.rng).rolls == 2
 
@@ -963,7 +951,7 @@ async def test_he_keeps_another_gift_the_next_day(bot: app.WispBot, cog: Gifts) 
 async def test_the_fourth_item_completes_the_collection_with_a_bonus(
     bot: app.WispBot, server: FakeServer
 ) -> None:
-    life = await lay(bot)
+    life = await lay(bot, stage=Stage.ADULT)
     assert life.id is not None
     yesterday = discord.utils.utcnow() - timedelta(days=1)
     for key in ("book_blue", "book_green", "book_orange"):
@@ -982,26 +970,20 @@ async def test_the_fourth_item_completes_the_collection_with_a_bonus(
     )
     assert "Books" in edited(interaction)
     vault_text, _ = await open_vault(bot)
-    assert FRAME.item("Books: all kept this life") in vault_text
+    assert FRAME.item("He has all 4 gifts!") in vault_text
 
 
 async def test_a_new_life_restocks_the_vault(bot: app.WispBot) -> None:
     old = await lay(bot)
     assert old.id is not None
-    yesterday = discord.utils.utcnow() - timedelta(days=1)
-    for gift in collection("aliens").gifts:
-        await bot.gifts.record(GUILD_ID, old.id, USER_ID, gift.key, True, yesterday)
-    await bot.gifts.record(
-        GUILD_ID, old.id, USER_ID, "book_red", False, discord.utils.utcnow()
-    )
+    dolls = [gift.key for gift in collection("aliens").gifts]
+    for key in dolls:
+        await bot.gifts.record(
+            GUILD_ID, old.id, USER_ID, key, True, discord.utils.utcnow()
+        )
     await lay(bot, version=2)
 
-    text, _ = await open_vault(bot)
-
-    options = await offered(bot)
-    assert options == [gift.key for group in GIFT_COLLECTIONS for gift in group.gifts]
-    assert "back tomorrow" not in text
-    assert "all kept" not in text
+    assert await offered(bot) == [*dolls, "tech_tv"]
 
 
 async def test_short_points_are_refused_and_nothing_is_recorded(
@@ -1027,7 +1009,7 @@ async def test_a_ban_after_opening_the_vault_refuses_the_gift(
     bot: app.WispBot, server: FakeServer
 ) -> None:
     await lay(bot)
-    select = await item_select(bot, "aliens")
+    select = await open_select(bot)
     await bot.players.set_offense(GUILD_ID, USER_ID, 3, None, True)
 
     interaction = await give(bot, "alien_blue", select=select)
@@ -1064,7 +1046,7 @@ async def test_wisp_must_be_alive_for_gifts(
     bot: app.WispBot, server: FakeServer, phase: Phase, reason: str
 ) -> None:
     await lay(bot)
-    select = await item_select(bot, "aliens")
+    select = await open_select(bot)
     await lay(bot, phase=phase, health=0.0, version=2)
 
     interaction = await give(bot, "alien_blue", select=select)
@@ -1078,7 +1060,7 @@ async def test_a_gift_while_frozen_says_he_is_frozen(
     bot: app.WispBot, server: FakeServer
 ) -> None:
     await lay(bot)
-    select = await item_select(bot, "aliens")
+    select = await open_select(bot)
     await bot.settings.update(GUILD_ID, frozen=True)
 
     interaction = await give(bot, "alien_blue", select=select)
@@ -1162,45 +1144,53 @@ async def test_a_gift_from_a_member_who_cannot_feed_him_draws_nothing(
 # ---
 
 
-async def test_the_vault_lists_gifts_under_the_snack_box(bot: app.WispBot) -> None:
+async def test_this_stage_lists_his_stages_gifts_then_tv_shows(
+    bot: app.WispBot,
+) -> None:
     await lay(bot)
-    give_emojis(bot, "wisp_coin", "gift_alien_blue", "gift_alien_green")
+    give_emojis(bot, "gift_alien_blue", "gift_alien_green", "gift_tech_tv_baby")
 
     text, selects = await open_vault(bot)
 
-    lines = text.splitlines()
-    snacks_at = lines.index(FRAME.heading("Snacks", 0))
-    badges_at = lines.index(FRAME.heading("Badges", 0))
-    gifts_at = lines.index(GIFTS_HEADING)
-    assert snacks_at < badges_at < gifts_at
-    alien_emojis = (
-        f"{emoji_text('gift_alien_blue', 2)} ・ {emoji_text('gift_alien_green', 3)}"
-    )
-    stock = {
-        "Alien Dolls": f"{alien_emojis} ・ Purple ・ Yellow",
-        "Books": "Blue ・ Green ・ Orange ・ Red",
-        "Tamagotchis": "Hawaikotchi ・ Mimitchi ・ Tamagotchi Nano ・ Welcotchi",
-        "Tech": "Tetris Handheld ・ Arcade ・ TV Shows",
-    }
-    assert lines[gifts_at + 1 :] == [
+    assert text.splitlines() == [
+        FRAME.title("This Stage"),
+        FRAME.note("wisp coins: 100"),
+        FRAME.note("Wisp is a Baby right now"),
+        DOLLS_HEADING,
         GAMBLE,
-        *(FRAME.item(f"{name}: {gifts}") for name, gifts in stock.items()),
+        FRAME.item(f"{emoji_text('gift_alien_blue', 1)} Blue Alien Doll"),
+        FRAME.item(f"{emoji_text('gift_alien_green', 2)} Green Alien Doll"),
+        FRAME.item("Purple Alien Doll"),
+        FRAME.item("Yellow Alien Doll"),
+        TV_HEADING,
+        FRAME.item(
+            f"{emoji_text('gift_tech_tv_baby', 3)} "
+            "Episode 1 of Llama Brain. He always keeps it"
+        ),
         FRAME.footer,
     ]
-    assert text_length(text) <= LAYOUT_TEXT_LIMIT
-    assert_is_a_menu(text, FRAME)
-    snack_select, collections = selects
-    assert snack_select.placeholder == "Buy a snack"
-    assert collections.placeholder == PICK
-    assert [
-        (option.label, option.value, option.description)
-        for option in collections.options
-    ] == [
-        (group.name, group.key, f"{len(group.gifts)} left")
-        for group in GIFT_COLLECTIONS
+    assert_is_a_menu(text, FRAME, "This Stage")
+    (select,) = selects
+    assert select.placeholder == GIVE
+    assert [(option.label, option.value) for option in select.options] == [
+        ("Blue Alien Doll", "alien_blue"),
+        ("Green Alien Doll", "alien_green"),
+        ("Purple Alien Doll", "alien_purple"),
+        ("Yellow Alien Doll", "alien_yellow"),
+        ("TV Shows", "tech_tv"),
     ]
-    (aliens,) = [o for o in collections.options if o.value == "aliens"]
-    assert str(aliens.emoji) == emoji_text("gift_alien_blue", 2)
+    assert {option.description for option in select.options} == {"15 WC"}
+    assert str(select.options[0].emoji) == emoji_text("gift_alien_blue", 1)
+
+
+async def test_a_rockstars_page_points_to_the_merch_table(bot: app.WispBot) -> None:
+    await lay(bot, stage=Stage.ROCKSTAR)
+
+    text, _ = await open_vault(bot)
+
+    assert "His magazine covers are on the Merch Table" in text
+    assert "Alien" not in text and "Books" not in text
+    assert await offered(bot) == ["tech_tv"]
 
 
 async def gift_command(bot: app.WispBot, user_id: int = USER_ID) -> MagicMock:
@@ -1210,24 +1200,21 @@ async def gift_command(bot: app.WispBot, user_id: int = USER_ID) -> MagicMock:
     return interaction
 
 
-async def test_wisp_gift_shows_only_the_gifts_privately(bot: app.WispBot) -> None:
+async def test_wisp_gift_opens_this_stage_privately(bot: app.WispBot) -> None:
     await lay(bot)
 
     interaction = await gift_command(bot)
 
     interaction.response.defer.assert_awaited_once_with(ephemeral=True, thinking=True)
     call = interaction.followup.send.await_args
-    interaction.followup.send.assert_awaited_once()
     assert call.kwargs["ephemeral"] is True
     assert call.kwargs["wait"] is True
     assert call.kwargs["allowed_mentions"].to_dict() == NO_PING
-    view = call.kwargs["view"]
-    text = layout_text(view)
-    assert text.splitlines()[:2] == [GIFTS_HEADING, GAMBLE]
-    assert text.endswith(FRAME.footer)
-    assert FRAME.heading("Snacks", 0) not in text
-    assert FRAME.heading("Badges", 0) not in text
-    assert [select.placeholder for select in layout_selects(view)] == [PICK]
+    page = vault_opened(interaction.followup.send)
+    assert (layout_text(page), [s.placeholder for s in layout_selects(page)]) == (
+        (await open_vault(bot))[0],
+        [GIVE],
+    )
 
 
 async def test_a_gift_given_through_wisp_gift_goes_through(
@@ -1236,9 +1223,7 @@ async def test_a_gift_given_through_wisp_gift_goes_through(
     await lay(bot)
     view = (await gift_command(bot)).followup.send.await_args.kwargs["view"]
 
-    picked = await pick(bot, "aliens", select=collection_select(layout_selects(view)))
-    _, selects = shown(picked)
-    await give(bot, "alien_blue", select=gift_select(selects))
+    await give(bot, "alien_blue", select=gift_select(layout_selects(view)))
 
     assert await balance(bot) == 100 - rules.GIFT_COST
     life = await current_life(bot)
@@ -1262,119 +1247,23 @@ async def test_a_banned_member_is_turned_away_from_wisp_gift(
     assert "view" not in call.kwargs
 
 
-async def test_picking_a_collection_shows_its_gifts_with_the_price(
-    bot: app.WispBot,
-) -> None:
-    life = await lay(bot)
-    assert life.id is not None
-    yesterday = discord.utils.utcnow() - timedelta(days=1)
-    await bot.gifts.record(
-        GUILD_ID, life.id, USER_ID, "tetris_handheld", True, yesterday
-    )
-    give_emojis(bot, "gift_tech_arcade")
-
-    interaction = await pick(bot, "tech")
-
-    text, selects = shown(interaction)
-    assert text.startswith(f"{GIFTS_HEADING}\n")
-    assert FRAME.heading("Badges", 0) not in text
-    assert [select.placeholder for select in selects] == [PICK, GIVE]
-    items = gift_select(selects)
-    assert [(option.label, option.value) for option in items.options] == [
-        ("Arcade", "tech_arcade"),
-        ("TV Shows", "tech_tv"),
-    ]
-    assert {option.description for option in items.options} == {"15 WC"}
-    assert str(items.options[0].emoji) == emoji_text("gift_tech_arcade", 1)
-    (tech,) = [o for o in collection_select(selects).options if o.value == "tech"]
-    assert tech.description == "2 left"
-    assert await balance(bot) == 100
-
-
-async def test_no_vault_select_ever_has_more_than_25_options(
-    bot: app.WispBot,
-) -> None:
-    await lay(bot)
-
-    _, selects = await open_vault(bot)
-
-    picker = collection_select(selects)
-    assert len(picker.options) == len(GIFT_COLLECTIONS) <= 25
-    for option in picker.options:
-        items = await item_select(bot, option.value)
-        assert len(items.options) <= 25
-    assert all(len(select.options) <= 25 for select in selects)
-
-
-async def test_a_collection_closed_after_opening_the_vault_is_refused(
-    bot: app.WispBot, server: FakeServer, cog: Gifts
-) -> None:
-    await lay(bot)
-    cog.rng = FixedRandom(PASS)
-    _, before = await open_vault(bot, OTHER_USER_ID)
-    await give(bot, "tama_mimitchi")
-
-    interaction = await pick(
-        bot, "tamagotchis", OTHER_USER_ID, select=collection_select(before)
-    )
-
-    text, selects = shown(interaction)
-    assert text.startswith(
-        "♪ Someone already gave Wisp a Tamagotchi today. Back tomorrow.\n"
-    )
-    assert GIVE not in [select.placeholder for select in selects]
-    assert "tamagotchis" not in [
-        option.value for option in collection_select(selects).options
-    ]
-    assert await balance(bot, OTHER_USER_ID) == 100
-    assert server.house.send.await_count == 1
-
-
-async def test_a_collection_kept_in_full_is_refused(bot: app.WispBot) -> None:
-    life = await lay(bot)
-    assert life.id is not None
-    _, before = await open_vault(bot)
-    yesterday = discord.utils.utcnow() - timedelta(days=1)
-    for gift in collection("tamagotchis").gifts:
-        await bot.gifts.record(GUILD_ID, life.id, USER_ID, gift.key, True, yesterday)
-
-    interaction = await pick(bot, "tamagotchis", select=collection_select(before))
-
-    text, selects = shown(interaction)
-    assert text.startswith("♪ Wisp already kept every gift in Tamagotchis this life.\n")
-    assert GIVE not in [select.placeholder for select in selects]
-
-
-async def test_picking_a_collection_once_he_is_gone_says_gifts_wait(
-    bot: app.WispBot,
-) -> None:
-    await lay(bot)
-    _, before = await open_vault(bot)
-    await lay(bot, phase=Phase.DEAD, health=0.0, version=2)
-
-    interaction = await pick(bot, "aliens", select=collection_select(before))
-
-    text, selects = shown(interaction)
-    assert text.startswith("♪ Wisp isn't alive right now, so gifts have to wait.")
-    assert selects == []
-
-
-async def test_the_vault_shows_stock_and_the_days_buys(bot: app.WispBot) -> None:
+async def test_kept_gifts_leave_the_list(bot: app.WispBot) -> None:
     life = await lay(bot)
     assert life.id is not None
     now = discord.utils.utcnow()
-    yesterday = now - timedelta(days=1)
-    await bot.gifts.record(GUILD_ID, life.id, USER_ID, "alien_blue", True, yesterday)
-    await bot.gifts.record(GUILD_ID, life.id, USER_ID, "book_red", False, now)
+    await bot.gifts.record(GUILD_ID, life.id, USER_ID, "alien_blue", True, now)
+    await bot.gifts.record(GUILD_ID, life.id, USER_ID, "alien_green", False, now)
 
     text, _ = await open_vault(bot)
 
-    assert FRAME.item("Alien Dolls: Green ・ Purple ・ Yellow") in text.splitlines()
-    assert FRAME.item("Books: back tomorrow") in text
-    options = await offered(bot)
-    assert "alien_blue" not in options
-    assert not any(option.startswith("book_") for option in options)
-    assert "alien_green" in options
+    assert "Blue Alien Doll" not in text
+    assert FRAME.item("Green Alien Doll") in text.splitlines()
+    assert await offered(bot) == [
+        "alien_green",
+        "alien_purple",
+        "alien_yellow",
+        "tech_tv",
+    ]
 
 
 async def test_the_vault_warns_once_he_kept_his_gifts_for_the_day(
@@ -1386,19 +1275,19 @@ async def test_the_vault_warns_once_he_kept_his_gifts_for_the_day(
     await bot.gifts.record(GUILD_ID, life.id, USER_ID, "alien_blue", True, now)
 
     one_kept, _ = await open_vault(bot)
-    await bot.gifts.record(GUILD_ID, life.id, USER_ID, "book_red", True, now)
+    await bot.gifts.record(GUILD_ID, life.id, USER_ID, "alien_green", True, now)
     text, _ = await open_vault(bot)
 
     assert "Wisp already picked his" not in one_kept
     lines = text.splitlines()
-    heading = lines.index(GIFTS_HEADING)
+    heading = lines.index(DOLLS_HEADING)
     kept_today = FRAME.note(
         "Wisp already picked his treasures today. "
         "Anything you give him goes back to the Vault."
     )
     warned = [GAMBLE, kept_today]
     assert lines[heading + 1 : heading + 1 + len(warned)] == warned
-    assert "tama_mimitchi" in await offered(bot)
+    assert "alien_purple" in await offered(bot)
 
 
 async def test_no_warning_before_he_keeps_a_gift_today(bot: app.WispBot) -> None:
@@ -1407,7 +1296,7 @@ async def test_no_warning_before_he_keeps_a_gift_today(bot: app.WispBot) -> None
     now = discord.utils.utcnow()
     await bot.gifts.record(GUILD_ID, life.id, USER_ID, "alien_blue", False, now)
     yesterday = now - timedelta(days=1)
-    await bot.gifts.record(GUILD_ID, life.id, USER_ID, "book_red", True, yesterday)
+    await bot.gifts.record(GUILD_ID, life.id, USER_ID, "alien_green", True, yesterday)
 
     text, _ = await open_vault(bot)
 
@@ -1419,17 +1308,22 @@ async def test_with_nothing_to_give_there_is_no_gift_select(
 ) -> None:
     life = await lay(bot)
     assert life.id is not None
-    now = discord.utils.utcnow()
-    for group in GIFT_COLLECTIONS:
+    for key in (*(gift.key for gift in collection("aliens").gifts), "tech_tv"):
         await bot.gifts.record(
-            GUILD_ID, life.id, USER_ID, group.gifts[0].key, False, now
+            GUILD_ID,
+            life.id,
+            USER_ID,
+            key,
+            True,
+            discord.utils.utcnow() - timedelta(days=1),
+            stage=Stage.BABY,
         )
 
     text, selects = await open_vault(bot)
 
-    assert [select.placeholder for select in selects] == ["Buy a snack"]
-    for group in GIFT_COLLECTIONS:
-        assert FRAME.item(f"{group.name}: back tomorrow") in text
+    assert selects == []
+    assert FRAME.item("He has all 4 gifts!") in text.splitlines()
+    assert "He watched this stage's episode. The next is for when he grows" in text
 
 
 @pytest.mark.parametrize("phase", [None, Phase.EGG, Phase.DEAD])
@@ -1441,11 +1335,12 @@ async def test_before_he_hatches_the_vault_says_gifts_wait(
 
     text, selects = await open_vault(bot)
 
-    assert gift_lines(text) == [
-        GAMBLE,
+    assert text.splitlines()[2:] == [
+        FRAME.heading("Gifts", 0),
         FRAME.item("He takes gifts once he has hatched"),
+        FRAME.footer,
     ]
-    assert [select.placeholder for select in selects] == ["Buy a snack"]
+    assert selects == []
 
 
 # ---
@@ -1493,7 +1388,7 @@ def test_a_gift_is_its_own_kind_of_interaction() -> None:
 # ---
 
 
-async def test_the_last_tech_toy_completes_tech(
+async def test_the_last_game_completes_games(
     bot: app.WispBot,
     server: FakeServer,
     tmp_path: Path,
@@ -1502,12 +1397,12 @@ async def test_the_last_tech_toy_completes_tech(
     (tmp_path / "gifts").mkdir()
     (tmp_path / "gifts" / "tech_arcade.gif").write_bytes(b"GIF")
     monkeypatch.setattr(art, "ASSETS_DIR", tmp_path)
-    life = await lay(bot)
+    life = await lay(bot, stage=Stage.TEEN)
     assert life.id is not None
     yesterday = discord.utils.utcnow() - timedelta(days=1)
-    for key in ("tetris_handheld", "tech_tv"):
+    for key in ("tetris_handheld", "teen_dontwakethedragon"):
         await bot.gifts.record(
-            GUILD_ID, life.id, OTHER_USER_ID, key, True, yesterday, stage=Stage.BABY
+            GUILD_ID, life.id, OTHER_USER_ID, key, True, yesterday, stage=Stage.TEEN
         )
     say(bot)
 
@@ -1517,17 +1412,18 @@ async def test_the_last_tech_toy_completes_tech(
     assert await bond(bot) == bonus
     assert edited(interaction).startswith(
         f"{gave('an Arcade')}\n"
-        f"♪ Wisp kept your Arcade ・ bond +{bonus} ・ Tech complete"
+        f"♪ Wisp kept your Arcade ・ bond +{bonus} ・ Games complete"
     )
     text, kwargs = house_post(server)
     head = posted(USER_ID, "an Arcade", bonus)
     assert text == f"{head}\n[gift_kept]\n[collection_done]"
     assert kwargs["file"].filename == "tech_arcade.gif"
     vault_text, _ = await open_vault(bot)
-    assert FRAME.item("Tech: all kept this life") in vault_text
+    assert FRAME.item("He has all 3 gifts!") in vault_text
     lunchbox = await lunchbox_text(bot, GUILD_ID)
     assert favorite_gifts(lunchbox) == "### ・" + "・".join(
-        GIFT_BY_KEY[key].name for key in ("tetris_handheld", "tech_tv", "tech_arcade")
+        GIFT_BY_KEY[key].name
+        for key in ("tetris_handheld", "teen_dontwakethedragon", "tech_arcade")
     )
 
 
@@ -1598,7 +1494,7 @@ async def test_a_kept_tv_tags_the_helper_role_on_its_first_episode(
 async def test_a_gift_that_is_not_his_tv_is_not_pinned(
     bot: app.WispBot, server: FakeServer
 ) -> None:
-    await lay(bot)
+    await lay(bot, stage=Stage.ADULT)
     say(bot)
 
     await give(bot, BOOK.key)
@@ -1641,7 +1537,7 @@ async def test_a_second_tv_shows_in_one_stage_is_refused_and_costs_nothing(
     bot: app.WispBot, server: FakeServer
 ) -> None:
     await lay(bot, stage=Stage.CHILD)
-    select = await item_select(bot, "tech")
+    select = await open_select(bot)
     await watched(bot, Stage.CHILD)
 
     interaction = await give(bot, "tech_tv", select=select)
@@ -1756,11 +1652,11 @@ async def test_the_vault_and_lunchbox_show_the_tv_for_his_stage(
     text, _ = await open_vault(bot)
 
     rockstar_tv = emoji_text("gift_tech_tv_rockstar", 2)
-    tech = FRAME.item(f"Tech: Tetris Handheld ・ Arcade ・ {rockstar_tv}")
-    assert tech in text.splitlines()
+    playing = "Episode 1 of Zephyrine Show. He always keeps it"
+    assert FRAME.item(f"{rockstar_tv} {playing}") in text.splitlines()
     assert "gift_tech_tv_baby" not in text
-    items = gift_select(shown(await pick(bot, "tech"))[1])
-    assert str(items.options[2].emoji) == emoji_text("gift_tech_tv_rockstar", 2)
+    (tv,) = (await open_select(bot)).options
+    assert str(tv.emoji) == rockstar_tv
     yesterday = discord.utils.utcnow() - timedelta(days=1)
     await bot.gifts.record(GUILD_ID, life.id, USER_ID, "tech_tv", True, yesterday)
     lunchbox = await lunchbox_text(bot, GUILD_ID)
@@ -1769,18 +1665,17 @@ async def test_the_vault_and_lunchbox_show_the_tv_for_his_stage(
 
 
 async def test_retired_tech_toys_kept_before_are_left_out(bot: app.WispBot) -> None:
-    life = await lay(bot)
+    life = await lay(bot, stage=Stage.TEEN)
     assert life.id is not None
     yesterday = discord.utils.utcnow() - timedelta(days=1)
     for key in ("tetris_handheld", "tetris_i", "tetris_z", "tech_game_controller"):
         await bot.gifts.record(GUILD_ID, life.id, USER_ID, key, True, yesterday)
 
     lunchbox = await lunchbox_text(bot, GUILD_ID)
-    vault_text, _ = await open_vault(bot)
 
     assert favorite_gifts(lunchbox) == "### ・" + GIFT_BY_KEY["tetris_handheld"].name
     assert "Game Controller" not in lunchbox
-    assert FRAME.item("Tech: Arcade ・ TV Shows") in vault_text.splitlines()
+    assert await offered(bot) == ["tech_arcade", "teen_dontwakethedragon", "tech_tv"]
 
 
 async def test_retired_collections_kept_before_are_left_out(
@@ -1816,90 +1711,76 @@ def long_emojis(bot: app.WispBot, monkeypatch: pytest.MonkeyPatch) -> Frame:
     return frame_of(emoji)
 
 
-async def test_the_vault_fits_with_long_emojis_and_everything_in_stock(
-    bot: app.WispBot, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize("stage", [stage for stage in Stage if stage is not Stage.EGG])
+async def test_this_stage_fits_with_long_emojis_under_a_note(
+    bot: app.WispBot, monkeypatch: pytest.MonkeyPatch, stage: Stage
 ) -> None:
-    life = await lay(bot)
-    assert life.id is not None
-    for key in ("book_red", "tama_mimitchi"):
-        await bot.gifts.record(
-            GUILD_ID, life.id, USER_ID, key, True, discord.utils.utcnow()
-        )
-    frame = long_emojis(bot, monkeypatch)
-    interaction = make_interaction(bot, USER_ID)
-    command: Any = snacks.wisp_vault
-
-    await command.callback(interaction)
-
-    text, _ = vault_opened(interaction.followup.send)
-    for part in vault_parts(interaction.followup.send):
-        assert text_length(layout_text(part)) <= LAYOUT_TEXT_LIMIT
-    assert_is_a_menu(text, frame, "ViiBR Vault")
-    assert f"{frame.heading('Gifts', 4)} ・ {LONG_EMOJI} 15 WC each" in text
-    picked = {GIFT_BY_KEY[key].collection for key in ("book_red", "tama_mimitchi")}
-    for group in GIFT_COLLECTIONS:
-        if group.key in picked:
-            assert frame.item(f"{group.name}: back tomorrow") in text
-        else:
-            assert frame.item(f"{group.name}: {LONG_EMOJI}") in text
-    gifts_part = layout_text(vault_parts(interaction.followup.send)[2])
-    shown_gifts = sum(len(g.gifts) for g in GIFT_COLLECTIONS if g.key not in picked)
-    assert gifts_part.count(LONG_EMOJI) == shown_gifts + 1
-    assert "Wisp already picked his" in text
-    assert frame.item(f"Alien Dolls: {LONG_EMOJI} ・ {LONG_EMOJI}") in text
-
-
-async def test_the_vault_fits_under_a_note_after_a_gift(
-    bot: app.WispBot, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    await lay(bot)
+    await lay(bot, stage=stage)
     frame = long_emojis(bot, monkeypatch)
     say(bot)
 
-    interaction = await give(bot, "tama_welcotchi")
+    opened, _ = await open_vault(bot)
+    given = edited(await give(bot, "tech_tv"))
 
-    text = edited(interaction)
-    assert text.startswith(f"{gave('a Welcotchi')}\n" "♪ Wisp kept your Welcotchi")
-    assert text_length(text) <= LAYOUT_TEXT_LIMIT
-    picked = GIFT_BY_KEY["tama_welcotchi"].collection
-    for group in GIFT_COLLECTIONS:
-        if group.key == picked:
-            assert frame.item(f"{group.name}: back tomorrow") in text
-        else:
-            assert frame.item(f"{group.name}: {LONG_EMOJI}") in text
-    assert text.splitlines()[-1] == frame.footer
+    assert_is_a_menu(opened, frame, "This Stage")
+    assert given.startswith(f"{gave('TV Shows')}\n♪ Wisp kept your TV Shows")
+    assert given.splitlines()[-1] == frame.footer
+    for text in (opened, given):
+        assert text_length(text) <= LAYOUT_TEXT_LIMIT
 
 
-@pytest.mark.parametrize(
-    ("kept_in_full", "context"),
-    [
-        (False, "showing a gift collection"),
-        (True, "showing a closed gift collection"),
-    ],
-)
-async def test_a_collection_pick_that_cannot_be_shown_tells_the_member(
-    bot: app.WispBot, kept_in_full: bool, context: str
+async def front_page(bot: app.WispBot) -> list[str]:
+    """The lines of the Vault's front page."""
+    interaction = make_interaction(bot)
+    command: Any = snacks.wisp_vault
+    await command.callback(interaction)
+    return layout_text(vault_opened(interaction.followup.send)).splitlines()
+
+
+async def test_the_front_page_says_what_he_wants_and_what_each_section_sells(
+    bot: app.WispBot,
 ) -> None:
     life = await lay(bot)
-    assert life.id is not None
-    _, selects = await open_vault(bot)
-    if kept_in_full:
-        yesterday = discord.utils.utcnow() - timedelta(days=1)
-        for gift in collection("tamagotchis").gifts:
-            await bot.gifts.record(
-                GUILD_ID, life.id, USER_ID, gift.key, True, yesterday
-            )
-    select = collection_select(selects)
-    select._values = ["tamagotchis"]
-    interaction = make_interaction(bot)
-    interaction.guild.id = GUILD_ID
-    interaction.channel.send = AsyncMock()
-    interaction.edit_original_response.side_effect = discord.HTTPException(
-        MagicMock(status=500), "Server Error"
-    )
+    life.sniffles_left = 60.0
+    await bot.lives.save(GUILD_ID, life)
 
-    await select.callback(interaction)
+    assert await front_page(bot) == [
+        FRAME.title("ViiBR Vault"),
+        FRAME.note("wisp coins: 100"),
+        FRAME.heading("Wisp wants", 0),
+        FRAME.item("Medicine for his cold! It's at the Snack Bar"),
+        FRAME.item(
+            "He's begging for episode 1 of Llama Brain! TV Shows are in This Stage"
+        ),
+        FRAME.item("Alien Dolls! 4 to go, in This Stage"),
+        FRAME.heading("Snack Bar", 1),
+        FRAME.item("Snacks, and medicine for his cold"),
+        FRAME.heading("Merch Table", 2),
+        FRAME.item("Badges"),
+        FRAME.heading("This Stage", 3),
+        FRAME.item("Alien Dolls and TV Shows"),
+        FRAME.footer,
+    ]
 
-    (report,) = interaction.channel.send.await_args.args
-    assert report.startswith(f"Error in {context}: HTTPException")
-    interaction.followup.send.assert_awaited_once_with(USER_ERROR, ephemeral=True)
+
+async def test_a_rockstars_front_page_names_his_covers(bot: app.WispBot) -> None:
+    await lay(bot, stage=Stage.ROCKSTAR)
+    await watched(bot, Stage.ROCKSTAR)
+
+    lines = await front_page(bot)
+
+    assert menu_section(lines, FRAME.heading("Wisp wants", 0)) == [
+        FRAME.item("Nothing special right now. A snack is always nice")
+    ]
+    assert FRAME.item("Badges and his magazine covers") in lines
+    assert FRAME.item("TV Shows") in lines
+
+
+async def test_before_he_hatches_the_front_page_says_gifts_wait(
+    bot: app.WispBot,
+) -> None:
+    await lay(bot, phase=Phase.EGG)
+
+    assert menu_section(await front_page(bot), FRAME.heading("Wisp wants", 0)) == [
+        FRAME.item("He takes gifts once he has hatched")
+    ]

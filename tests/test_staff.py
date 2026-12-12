@@ -652,7 +652,7 @@ async def test_setup(
         f"・Wisp's Studio: <#{STUDIO_ID}>\n"
         f"・Track drop: <#{TRACKS_ID}>\n"
         "・General chat: off\n"
-        "・Studio threads: all seven already exist\n"
+        "・Studio threads: all six already exist\n"
         "・No feeding roles yet, so nobody can feed Wisp. "
         "Add one with !wisp roles add @role.\n"
         "・No helper role yet, so nobody is pinged when Wisp needs a hand. "
@@ -1325,6 +1325,7 @@ def test_the_members_slash_commands_are_still_registered() -> None:
     names = {command.qualified_name for command in groups.wisp.walk_commands()}
 
     assert names == {
+        "wisp menu",
         "wisp vault",
         "wisp gift",
         "wisp snackpack",

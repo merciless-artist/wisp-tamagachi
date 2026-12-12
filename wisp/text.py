@@ -202,21 +202,6 @@ def fit(
     return "\n".join([*lines, *tail])
 
 
-def richest(plain: Sequence[str], rich: Sequence[str], room: int) -> list[str]:
-    """`plain`, with each line swapped for its `rich` form while all still fit.
-
-    Lines are tried in order, and a swap is kept only when the joined lines
-    stay within `room`, counted by `text_length`. The plain lines are kept
-    even when they do not fit.
-    """
-    lines = list(plain)
-    for index, line in enumerate(rich):
-        tried = [*lines[:index], line, *lines[index + 1 :]]
-        if text_length("\n".join(tried)) <= room:
-            lines = tried
-    return lines
-
-
 def count(amount: int, noun: str) -> str:
     """`amount` with `noun`, pluralised with an "s" unless the amount is one."""
     return f"{amount} {noun}" if amount == 1 else f"{amount} {noun}s"

@@ -93,14 +93,11 @@ async def open_menu(interaction: MagicMock) -> None:
 
 
 def sent_menu(call: Any) -> discord.ui.LayoutView:
-    """The menu one send posted, pinging nobody, with the Vault post's link."""
+    """The menu one send posted, pinging nobody."""
     assert "content" not in call.kwargs and call.args == ()
     assert call.kwargs["allowed_mentions"].to_dict() == NO_PING
     view = call.kwargs["view"]
     assert isinstance(view, discord.ui.LayoutView)
-    _, vault = card_parts(view)[2]
-    assert isinstance(vault, discord.ui.Button)
-    assert vault.url == VAULT_LINK
     return view
 
 
@@ -128,7 +125,7 @@ def label(button: discord.ui.Item[Any]) -> str | None:
 
 
 async def test_each_line_is_followed_by_its_persistent_button() -> None:
-    parts = card_parts(interaction_layout(None))
+    parts = card_parts(interaction_layout())
 
     assert [text for text, _ in parts] == LINES
     assert [
@@ -143,24 +140,12 @@ async def test_each_line_is_followed_by_its_persistent_button() -> None:
         (PlayButton, "Games", "wisp:play"),
         (LunchboxButton, "Lunchbox", "wisp:lunchbox"),
     ]
-    assert interaction_layout(None).timeout is None
-
-
-async def test_with_a_vault_post_the_vault_button_jumps_to_it() -> None:
-    text, vault = card_parts(interaction_layout(VAULT_LINK))[2]
-
-    assert text == LINES[2]
-    assert isinstance(vault, discord.ui.Button)
-    assert (vault.label, vault.url, vault.style) == (
-        "ViiBR Vault",
-        VAULT_LINK,
-        discord.ButtonStyle.link,
-    )
+    assert interaction_layout().timeout is None
 
 
 async def test_the_lines_match_the_card() -> None:
-    lines = interaction_lines(VAULT_LINK)
-    parts = card_parts(interaction_layout(VAULT_LINK))
+    lines = interaction_lines()
+    parts = card_parts(interaction_layout())
 
     assert [(text, label(button)) for text, button in lines] == [
         (text, label(button)) for text, button in parts

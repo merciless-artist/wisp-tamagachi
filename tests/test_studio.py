@@ -2413,7 +2413,10 @@ def test_rules_text_explains_gifts_with_numbers_from_the_rules(
     assert "snacks and gifts" in section
     assert "・Gifts cost 107 WC and he might not keep them" in section
     assert "・/wisp vault spends WC on snacks and gifts" in section
-    assert "109 bond" in section and "+113 for a full set" in section
+    assert (
+        "He keeps 2 a day: 109 bond each" in section
+        and "+113 for a full set" in section
+    )
     assert "New Wisps start over" in section
 
 

@@ -1,5 +1,59 @@
 # Changelog
 
+## 2026-12-12 (Fewer drawings)
+
+- **Asked:** Myra wants WiSP to make pictures less often.
+- A member who got a drawing waits 3 days for their next one
+  (`DRAWING_REST`); it was 1 a day per member. The server gets at most 2 a
+  UTC day (`DRAWINGS_PER_DAY`), down from 6. With three active members that
+  is about 1 drawing a day, down from up to 3.
+- The four reasons he draws, and the staff `!wisp testdrawing`, are the same.
+- FAQ: the "draw me a picture" answer.
+
+## 2026-12-12 (The Vault opens from the menu, a section at a time)
+
+- **Asked:** Myra wanted the Vault to open from `/wisp menu` on a first page
+  with a button for each shopping section, each section showing only when
+  someone picks it. She also wanted gifts split by life stage, magazines
+  shown only while he's a Rockstar, and no daily limit that gets in the way.
+- **Front page:** the ViiBR Vault button, `/wisp vault` and the Snack Pack's
+  Shop the Vault button open one private message. It says what WiSP wants
+  right now (medicine, his next TV episode, the gifts he's missing), then
+  what each section sells. A section's page takes its place, with **Back to
+  the Vault** under it.
+  - **Snack Bar**: snacks, and medicine while he has a cold.
+  - **Merch Table**: badges, and his magazine covers while he's a Rockstar.
+  - **This Stage**: the gifts of his stage, and TV Shows. `/wisp gift` opens
+    this page directly.
+  - A Gift Shop section was planned too; Myra dropped it on 2026-12-10, as
+    with every collection tied to a stage it had nothing left to sell.
+- **Gifts by stage** (`GiftCollection.stage` in `wisp/rules.py`): Baby Alien
+  Dolls, Child Tamagotchis, Teen Games, Adult Books, Old Fogey Pastimes. The
+  Rockstar has his magazine covers. Tech is gone: Tetris Handheld and Arcade
+  are Games now, and TV Shows stands alone, sold at every stage, one episode
+  per stage, never counting as a finished collection.
+- **4 new gifts**, Myra's art: Don't Wake the Dragon Game (Teen), and Bingo
+  Card, Crossword and ViiBR Times (Old Fogey). Until their app emojis are
+  uploaded (`gift_teen_dontwakethedragon`, `gift_old_bingo`,
+  `gift_old_crossword`, `gift_old_newspaper`) they show by name.
+- **Limit dropped:** a collection can be bought from as often as members
+  like. He still keeps at most 2 gifts a day. A gift of another stage, as
+  when he grows while the Vault is open, is refused before paying.
+- **ViiBR Vault post:** pictures only (Myra, 2026-12-12). The next life loop
+  tick deletes the five shelves with menus, posts her four shelf pictures
+  and edits the first post to say where to shop. `ShelfMenu` and the
+  `cogs.shop` extension are gone; chat there is told the post is "just for
+  window shopping".
+- A Vault page left open over a restart answers with the same "menu closed"
+  line as the other menus (`ClosedPage` in `cogs/menus.py`).
+- FAQ: the Vault, snack, magazine, gift, limit, medicine and "Where does
+  Wisp live" answers. **Staff: run `/wispadmin faq` to post them.**
+- README: the menu, Vault and Studio sections, which still described the
+  Interaction post.
+- Tests: gift, snack, badge and magazine tests open the Vault through its
+  front page; new tests for turning pages, the front page's wants, gifts of
+  another stage, and the pictures-only post.
+
 ## 2026-12-09 (/wisp menu replaces the INTERACT post)
 
 - **Asked:** Myra found it awkward to feed, poke, shop and play in a Studio

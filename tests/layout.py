@@ -64,29 +64,45 @@ def layout_selects(view: discord.ui.LayoutView) -> list[discord.ui.Select[Any]]:
     ]
 
 
-def vault_parts(send: Any) -> list[discord.ui.LayoutView]:
-    """The three parts of the Vault `send`, a mocked follow-up send, sent last."""
-    calls = send.await_args_list[-3:]
-    assert len(calls) == 3
-    return [call.kwargs["view"] for call in calls]
+def layout_buttons(view: discord.ui.LayoutView) -> list[discord.ui.Button[Any]]:
+    """The layout's plain buttons in order."""
+    return [
+        child for child in view.walk_children() if isinstance(child, discord.ui.Button)
+    ]
 
 
-def vault_opened(send: Any) -> tuple[str, list[discord.ui.Select[Any]]]:
-    """The Vault `send` sent last: every part's text, one line apart, and every
-    select in order."""
-    parts = vault_parts(send)
-    text = "\n".join(layout_text(part) for part in parts)
-    return text, [select for part in parts for select in layout_selects(part)]
+def vault_opened(send: Any) -> discord.ui.LayoutView:
+    """The Vault page that `send`, a mocked follow-up send, sent: one message."""
+    (call,) = send.await_args_list
+    view = call.kwargs["view"]
+    assert isinstance(view, discord.ui.LayoutView)
+    return view
+
+
+async def turn_page(
+    view: discord.ui.LayoutView, label: str, interaction: Any
+) -> discord.ui.LayoutView:
+    """Press the Vault's `label` button as `interaction`; the page it turns to."""
+    (button,) = [button for button in layout_buttons(view) if button.label == label]
+    await button.callback(interaction)
+    call = interaction.edit_original_response.await_args
+    assert call.kwargs["allowed_mentions"].to_dict() == {"parse": []}
+    page = call.kwargs["view"]
+    assert isinstance(page, discord.ui.LayoutView)
+    return page
 
 
 def layout_order(view: discord.ui.LayoutView) -> list[str]:
-    """Each top-level piece: "text", or the placeholder of the select in a row."""
+    """Each top-level piece: "text", the placeholder of the select in a row, or
+    the labels of a row's buttons, split by " | "."""
     order = []
     for child in view.children:
         if isinstance(child, discord.ui.TextDisplay):
             order.append("text")
         elif isinstance(child, discord.ui.ActionRow):
-            (select,) = child.children
-            assert isinstance(select, discord.ui.Select)
-            order.append(select.placeholder or "")
+            if isinstance(child.children[0], discord.ui.Select):
+                order.append(child.children[0].placeholder or "")
+                continue
+            labels = [getattr(button, "label", None) for button in child.children]
+            order.append(" | ".join(str(label) for label in labels))
     return order

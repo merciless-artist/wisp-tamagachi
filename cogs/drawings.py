@@ -2,8 +2,8 @@
 
 He makes one when a member gives him a gift he loves, when their bond reaches
 a new tier, for the member who fed the most tracks the day before, and, once a
-day at a random time, for a member he likes. Each member gets at most one a UTC
-day and the server a few.
+day at a random time, for a member he likes. Each member waits a few days for
+their next one, and the server gets a couple a UTC day.
 """
 
 import random
@@ -27,8 +27,8 @@ from wisp.lines import Moment
 from wisp.rules import (
     DRAWING_FILE_NAME,
     DRAWING_LIKE_WINDOW,
+    DRAWING_REST,
     DRAWINGS_PER_DAY,
-    DRAWINGS_PER_MEMBER_PER_DAY,
     Stage,
 )
 from wisp.voice import DrawReason, drawing_prompt, picture_prompt
@@ -86,8 +86,8 @@ async def _may_draw_for(
     """Whether the member can be given one now.
 
     There must be an image worker to draw it. They must be in the server, may
-    feed him and not be banned, and neither they nor the server may be at the
-    day's cap.
+    feed him and not be banned, and not have had one in the last DRAWING_REST.
+    The server may not be at the day's cap.
     """
     if (
         not bot.images.configured
@@ -95,11 +95,10 @@ async def _may_draw_for(
         or await feeder_blocker(bot, guild_id, member, now) is not None
     ):
         return False
-    return (
-        await bot.drawings.count_today(guild_id, now) < DRAWINGS_PER_DAY
-        and await bot.drawings.count_today_for(guild_id, member.id, now)
-        < DRAWINGS_PER_MEMBER_PER_DAY
-    )
+    if await bot.drawings.count_today(guild_id, now) >= DRAWINGS_PER_DAY:
+        return False
+    last = await bot.drawings.last_for(guild_id, member.id)
+    return last is None or now - last >= DRAWING_REST
 
 
 async def _make_picture(
@@ -141,7 +140,8 @@ async def draw_for(
 
     SKIPPED, quietly and before any AI call, when no image worker address is
     set. SKIPPED too when he is not alive or is frozen, the member may not feed
-    him, is banned or is not in the server, or a daily cap is reached. A
+    him, is banned, is not in the server or got one lately, or the server's
+    daily cap is reached. A
     failure of the AI, the worker or the post is reported where members see
     it, as `Error in making a drawing for <name>`, and nothing is recorded, so
     the next trigger can try again. Call this outside the guild lock: it waits

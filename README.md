@@ -25,22 +25,22 @@ such as `next nap 2:00 PM`, or, while he naps, when he wakes, such as
 `napping until 2:00 PM`, or, while a poke has him up from a nap, when he
 dozes off again, such as `back to sleep 2:00 PM`. All are Discord
 timestamps, so each member sees the
-time in their own time zone. A line under the card points at its one
-button, **Interaction**, which jumps to the Interaction post. Before that post
-exists (on an existing server, until staff run `/wispadmin setup` once more) the
-card has no button. While no Wisp is here the card carries only **Begin
-again** (see below).
+time in their own time zone. A line under the card points at `/wisp menu`,
+and its one button, **WiSP's House**, links to the House (there is no button
+before staff set a House). While no Wisp is here the card carries only
+**Begin again** (see below).
 
-## The Interaction post
+## The menu
 
-The Interaction post in the Studio holds everything a member can do with
-Wisp: one message of Myra's lines, each with its button on the row under it.
-Menus and refusals are private; what you do to him shows in his House:
+`/wisp menu` (`cogs/interaction.py`) posts everything a member can do with
+Wisp where it is typed: one message of Myra's lines, each with its button on
+the row under it. Inside a Studio post only the member sees it, and from the
+track drop it goes to the House. Menus and refusals are private; what you do
+to him shows in his House:
 
 - **Feed WiSP** opens the snack menu, as `/wisp feed` does.
 - **Poke** pokes him, as everywhere else.
-- **ViiBR Vault** jumps to the ViiBR Vault post; before there is one it opens
-  what `/wisp vault` opens.
+- **ViiBR Vault** opens what `/wisp vault` opens.
 - **Snack Pack** opens what `/wisp snackpack` opens.
 - **Games** opens a games menu with two games, **Rhyme Duel** and
   **Wisp's Craving**. They start exactly as `/wisp play rhyme` and
@@ -48,17 +48,12 @@ Menus and refusals are private; what you do to him shows in his House:
 - **Lunchbox** shows his lunchbox to you alone. `/wisp lunchbox` still posts
   it in the channel.
 
-The buttons keep the custom ids the status card's buttons had, so they work
-after a restart and on old status cards still in a thread. Setup draws the
-post (`cogs/interaction.py`): each time the Studio is ensured the card is
-edited in place, so a new ViiBR Vault link shows, and a card that is gone is
-posted again (`settings.interaction_message_id`).
+The buttons have fixed custom ids, so they work after a restart and on menus
+and status cards posted long ago.
 
 Menus the buttons open never time out on their own. After the bot restarts, a
-press on a menu opened before the restart gets
-`♪ This menu closed when Wisp restarted. Open it again from the Status post.`
-Menus opened before the update that added this fail once, with Discord's
-"This interaction failed", on their first press.
+press on one opened before the restart says the menu closed when Wisp
+restarted (`cogs/menus.py`).
 
 ## Begin again
 
@@ -478,14 +473,21 @@ Member commands:
   stop them, Wisp never gives the role back on his own; pressing Get help
   pings does. A role Wisp cannot give is only logged, and the board still
   shows.
-- `/wisp vault` (also the Interaction post's **ViiBR Vault** button) is the shop: buy
-  snacks with your wisp coins (WC, the points you can spend), get a badge, or
-  give Wisp a gift from one of four collections: pick a collection, then a
-  gift. He might not like it. It is three private Components V2 messages,
-  one under the other (snacks and medicine, then badges and magazines, then
-  gifts), with each menu under its section: with every emoji up it can run
-  past one message's 4,000 characters, and the gifts need a whole one to
-  show every emoji.
+- `/wisp vault` (also the **ViiBR Vault** button) is the shop, where you spend
+  wisp coins (WC, the points you can spend). It is one private Components V2
+  message that turns its pages in place. The front page says what Wisp wants
+  right now and has a button for each section, and each section has a **Back
+  to the Vault** button:
+  - **Snack Bar**: the snacks, and medicine while he has a cold.
+  - **Merch Table**: badges, and his magazine covers while he is a Rockstar.
+  - **This Stage**: the gifts for the stage he is at, and TV Shows.
+- `/wisp gift` opens This Stage directly. Each stage has one collection
+  (`GIFT_COLLECTIONS` in `wisp/rules.py`): Alien Dolls for the Baby,
+  Tamagotchis for the Child, Games for the Teen, Books for the Adult and
+  Pastimes for the Old Fogey. A Rockstar has none, since he has his covers.
+  TV Shows are sold at every stage, one episode per stage. He might not like
+  a gift, and he keeps at most 2 a day (`GIFTS_KEPT_PER_DAY`); anyone can
+  give as many as they like.
 - `/wisp snackpack` (also the **Snack Pack** button) shows your Snack Pack:
   your saved snacks, keepsakes like a Last Ember, every badge you ever wore,
   any magazine covers you bought and how many drawings Wisp has made you, with
@@ -493,14 +495,14 @@ Member commands:
 - `/wisp feed` (also the **Feed WiSP** button) opens your snack menu: pick
   a snack from your Snack Pack, or the free Sine Wave, to feed Wisp.
 
-Magazines: while the living Wisp is a Rockstar, the Vault has a Magazines
-section selling two covers, the VIIBRATIONS cover and the Music & Science
+Magazines: while the living Wisp is a Rockstar, the Merch Table has a Magazines
+part selling two covers, the VIIBRATIONS cover and the Music & Science
 cover, at 100 wisp coins each (`MAGAZINE_COST` and `MAGAZINES` in
 `wisp/rules.py`), with its own menu under it. Each can be bought once per
 member per Wisp life, recorded in the `magazines` table. The buyer gets the
 cover's picture in a private message and keeps the cover in their Snack Pack
 forever (`Wisp v3's VIIBRATIONS cover`). At any other stage, or once he is
-Old Fogey, the section is gone, and a menu left open from before answers
+Old Fogey, it is gone, and a menu left open from before answers
 `♪ The magazines are gone from the shelf.`
 
 Badges: the Vault sells four badge roles (Pickle Diplomat at 25 points,
@@ -535,8 +537,8 @@ the purchase is undone and the points come back.
   where it was asked for, pinging nobody; asked for in the track drop,
   it is posted in Wisp's House instead (or shown only to the member when there
   is no House). Anyone can look, banned members included.
-- `/wisp play rhyme` (also Games, then **Rhyme Duel**, on the Interaction
-  post) starts a Rhyme Duel with Wisp in your storage locker. A duel that counts as play
+- `/wisp play rhyme` (also Games, then **Rhyme Duel**, in
+  `/wisp menu`) starts a Rhyme Duel with Wisp in your storage locker. A duel that counts as play
   (a scored rhyme, a member who can feed Wisp, at most 5 a day) fills his
   Wellbeing and pays 1 Vault point. `/wisp play rhyme language:` (English,
   Español or Français) saves that language and starts a duel in it (see
@@ -801,7 +803,8 @@ Wisp draws members pictures as presents. Members never ask for one. He makes one
 bond reaches a new tier, for the member who fed the most tracks the day before
 (at the first tick of the UTC day), and, once a UTC day at a random time, for a
 member who fed him, chatted with him or played with him in the last 24 hours.
-At most 1 per member and 6 per server each UTC day, only while he is alive and
+At most 2 per server each UTC day, and a member who got one waits 3 days for
+the next (`DRAWINGS_PER_DAY`, `DRAWING_REST`), only while he is alive and
 not frozen, for members who can feed him and are not banned. He posts it in the
 House with a line to the member (pinging them), and the same post in the
 member's room. A room post that fails is reported in the House; the drawing
@@ -830,46 +833,37 @@ into the Cloudflare dashboard.
 
 ## Wisp's Studio
 
-The Studio forum holds seven threads, named exactly as Myra wrote them, each with a short
-note in small caps. Interaction is the one post pinned to the top of the forum;
+The Studio forum holds six threads, named exactly as Myra wrote them, each with a short
+note in small caps. Status is the one post pinned to the top of the forum;
 setup unpins any other post first, since Discord pins one per forum.
 
-- `☀️ | STATUS (ʜᴇᴀʟᴛʜ | ᴡᴇʟʟʙᴇɪɴɢ | ʟɪꜰᴇ ꜱᴛᴀɢᴇ)`: the live status card and its Interaction button (see The
+- `☀️ | STATUS (ʜᴇᴀʟᴛʜ | ᴡᴇʟʟʙᴇɪɴɢ | ʟɪꜰᴇ ꜱᴛᴀɢᴇ)`: the live status card and its button to the House (see The
   Status post). Its first message is the Status banner for his stage
   (`wisp-studio-rooms/<stage>-status.png`, the stage's name run together as
   in `oldfogey-status.png`; the egg's for any egg), and it stays on the
   stage he ended at once his life is over.
 - `🧡 | MEALTIME (ᴡʜᴀᴛ ᴡiꜱᴘ ᴀᴛᴇ)`: every track that feeds him.
 - `🏆 | LEADERBOARD (ᴡʜᴏ ɪꜱ ᴡɪɴɴɪɴɢ)`: the leaderboard (not pinned; it is always the last
-  post). Its card has no buttons; the ViiBR Vault button is on the
-  Interaction post. When the board's text changes, Wisp posts a fresh header and card at
+  post). Its card has no buttons. When the board's text changes, Wisp posts a fresh header and card at
   the bottom of the thread and deletes the old pair, so the thread always ends
   with the current board; text that did not change posts nothing, and a
   delete that fails is reported in the thread. The post was
   `🔒| The ViiBR Vault`; setup renames it in place.
 
-Status, the Leaderboard, the ViiBR Vault and Interaction stay unlocked, since
-a locked post's buttons and menus don't work for members. Wisp deletes
+Status, the Leaderboard and the ViiBR Vault stay unlocked, since a locked
+post's buttons don't work for members. Wisp deletes
 anything a member types in them and posts "This post is just for Wisp's
-status" (Status), "just for the leaderboard", "just for shopping" or "just
-for buttons" (Interaction) for a few seconds; staff and bots may post there.
+status" (Status), "just for the leaderboard" or "just for window
+shopping" (ViiBR Vault) for a few seconds; staff and bots may post there.
 
 - `⚡｜JAM SPACE (ᴡiꜱᴘ'ꜱ ᴍᴜꜱɪᴄ)`: his favorite songs and lyrics.
-- `🛍️ | ViiBR VAULT (ꜱʜᴏᴘ ꜰᴏʀ ᴛᴏʏꜱ | ꜱɴᴀᴄᴋꜱ | ᴇɴᴛᴇʀᴛᴀɪɴᴍᴇɴᴛ)`: the shop (`cogs/shop.py`). Its first post is Myra's
-  ViiBR Vault banner; under it the life loop posts the shelves in order: the
-  Snacks picture with the snack menu, the Tamagotchis and Tech picture with
-  its gift menu, the Alien Dolls and Books picture with its gift
-  menu, the Vanity Roles picture with the badge menu, then the medicine and
-  magazine menus with the Open my Snack Pack button. The shelves are stored in
-  `settings.shop_message_ids` and posted again whenever that is not one per
-  shelf. A pick makes the same purchase the private Vault does but answers
-  only the member, with the result and their wisp coins; the post never
-  changes. The menus are persistent (`ShelfMenu`, custom ids
-  `wisp:shelf:<menu>`), and a pick of something no longer sold is told so.
-  The Interaction post's ViiBR Vault button jumps to this post; `/wisp vault` still
-  opens the private Vault. Member chat here is deleted like on Status.
-- `🕹️ | INTERACT (ᴘᴏᴋᴇ | ᴘʟᴀʏ | ꜱɴᴀᴄᴋꜱ | ʟᴜɴᴄʜʙᴏx)`: the members' buttons (see The Interaction post). Its
-  first post says what is below; the card is the message under it.
+- `🛍️ | ViiBR VAULT (ꜱʜᴏᴘ ꜰᴏʀ ᴛᴏʏꜱ | ꜱɴᴀᴄᴋꜱ | ᴇɴᴛᴇʀᴛᴀɪɴᴍᴇɴᴛ)`: the shop's
+  window (`cogs/shop.py`), with nothing to press. Its first post is Myra's
+  ViiBR Vault banner and where to shop (`/wisp menu`); under it the life loop
+  posts her four shelf pictures in order: Snacks, Tamagotchis and Tech, Alien
+  Dolls and Books, and Vanity Roles. Their ids are stored in
+  `settings.shop_message_ids`, and the shelves are posted again whenever that
+  is not one per picture. Member chat here is deleted like on Status.
 - `📙｜WiSP FAQ (ʀᴜʟᴇꜱ | ɪɴꜰᴏ)`: a locked thread. Its first post is a table of contents
   linking to each section's first picture, then one banner picture per
   question, each in a message of its own, and its last post is the quick rules
@@ -966,7 +960,8 @@ posts text only.
   attached when the keepsake is given.
 
 App emojis (uploaded to the application in the Developer Portal):
-`snack_<key>` for each snack key, `gift_<key>` for each gift key (the TV
+`snack_<key>` for each snack key, `gift_<key>` for each gift key (one not
+uploaded shows as the gift's name alone; the TV
 is `gift_tech_tv_<stage>` for each stage from `baby` to `old_fogey`),
 `keepsake_<kind>` for each keepsake kind (shown in the Snack Pack),
 `wisp_coin`, `wisp_coin_mini` (prices and balances), `medicine` (the Vault's

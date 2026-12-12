@@ -1,7 +1,7 @@
 """Storage for gifts: every gift members gave Wisp and whether he kept it.
 
-Stock, the day's buys, the day's kept gift and finished collections are all
-worked out from these attempts.
+Stock, the day's passed and kept gifts and finished collections are all worked
+out from these attempts.
 """
 
 from collections.abc import Iterable

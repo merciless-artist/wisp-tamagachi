@@ -18,7 +18,7 @@ from cogs.assets import ASSETS_DIR, BANNERS
 from cogs.badges import ensure_badge_roles
 from cogs.channels import where_of
 from cogs.faq import FAQ_PICTURE_COUNT, fill_faq
-from cogs.groups import wispadmin
+from cogs.groups import MENU, wispadmin
 from cogs.pictures import Picture, art_kwargs, life_image
 from cogs.rooms import RoomError, ensure_rooms
 from cogs.speech import POKE_ID, poke_view
@@ -183,8 +183,9 @@ def rules_text(
             "The ViiBR Vault",
             "・/wisp vault spends WC on snacks and gifts",
             f"・Gifts cost {rules.GIFT_COST} WC and he might not keep "
-            "them. One per collection a day",
-            f"・He keeps one a day: {rules.BOND_PER_KEPT_GIFT} bond, "
+            "them. Each stage has its own",
+            f"・He keeps {rules.GIFTS_KEPT_PER_DAY} a day: "
+            f"{rules.BOND_PER_KEPT_GIFT} bond each, "
             f"+{rules.COLLECTION_BOND_BONUS} for a full set. New Wisps start over",
             "・/wisp snackpack: your snacks and keepsakes. /wisp lunchbox: his "
             "favorites and gifts",
@@ -267,6 +268,16 @@ class StudioThread:
     pin_card: bool = True
 
 
+VAULT_WINDOW: Final = (
+    "♪ The ViiBR Vault\n"
+    "・Here's what is on the shelves. To shop, press ViiBR Vault in "
+    f"{MENU}. Only you see your shopping.\n"
+    "・His gifts change with his stage.\n"
+    "・Snacks go in your Snack Pack, to feed him later. Gifts, badges and "
+    "medicine work right away."
+)
+"""What the ViiBR Vault post's first message says, over the shelf pictures."""
+
 STUDIO_THREADS: tuple[StudioThread, ...] = (
     StudioThread(
         "status_thread_id",
@@ -311,10 +322,7 @@ STUDIO_THREADS: tuple[StudioThread, ...] = (
         "shop_thread_id",
         "🛍️ | ViiBR VAULT (ꜱʜᴏᴘ ꜰᴏʀ ᴛᴏʏꜱ | ꜱɴᴀᴄᴋꜱ | ᴇɴᴛᴇʀᴛᴀɪɴᴍᴇɴᴛ)",
         "ViiBR Vault",
-        "♪ The ViiBR Vault\n"
-        "・Pick something from a shelf's menu. Only you see your receipt.\n"
-        "・Snacks go in your Snack Pack, to feed him later. Gifts, badges and "
-        "medicine work right away.",
+        VAULT_WINDOW,
         image=f"{BANNERS}/viibrvault.png",
     ),
 )
