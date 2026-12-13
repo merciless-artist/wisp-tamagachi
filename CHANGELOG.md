@@ -1,5 +1,18 @@
 # Changelog
 
+## 2026-12-13 (Landmine coin flip in the Music Fest race)
+
+- **Asked:** Myra (decided 2026-12-06, built now): a racer who hits the
+  landmine gets a coin flip. Tails, they're out; heads, they stay in.
+- **Rule:** landing on the landmine flips Wisp's coin
+  (`RACE_MINE_SURVIVE_ODDS`, 50%). Heads posts "hit the landmine! Wisp
+  flipped his coin: heads, they stay in!" (`MINE_SURVIVED`); tails knocks
+  them out as before (`MINE`). Both show the landmine gif, in every racer's
+  language. The mine stays on the board either way.
+- **FAQ:** the race answer in `DOCS/wisp_faq.html` says so. Its pictures in
+  `ASSETS/faq` still need `python tools/render_faq.py` on Myra's PC, then
+  `/wispadmin faq`.
+
 ## 2026-12-13 (One header per menu; the free Sine Wave is in the Snack Bar)
 
 - **Reported:** surj, in the bug reports channel: the Vault and the Snack

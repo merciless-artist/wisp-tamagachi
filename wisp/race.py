@@ -27,6 +27,7 @@ from wisp.rules import (
     RACE_LENGTH,
     RACE_MAX_PLAYERS,
     RACE_MAX_TURNS,
+    RACE_MINE_SURVIVE_ODDS,
     RACE_MINES,
     RACE_RATS,
     RACE_SABOTAGE_LIMIT,
@@ -133,6 +134,7 @@ class EventKind(StrEnum):
     DEAL_RAT = auto()
     DEAL_BOTH_RAT = auto()
     MINE = auto()
+    MINE_SURVIVED = auto()
     RAT = auto()
     FINISHED = auto()
 
@@ -470,17 +472,22 @@ def _settle_deal(race: Race, moves: dict[int, int], events: list[Event]) -> None
         events.append(Event(EventKind.DEAL_BOTH_RAT, lander, partner))
 
 
-def _land(race: Race, racer: Racer, events: list[Event]) -> None:
+def _land(race: Race, racer: Racer, rng: random.Random, events: list[Event]) -> None:
     """Spring the tile the player stopped on: the landmine, or a fresh rat tile.
 
-    Only one snitch deal runs at a time; a rat tile found while one is set up
-    stays hidden for later.
+    On the landmine Wisp flips his coin: heads (RACE_MINE_SURVIVE_ODDS) the
+    player stays in, tails they are out. The mine stays on the board either
+    way. Only one snitch deal runs at a time; a rat tile found while one is
+    set up stays hidden for later.
     """
     lane = race.racers.index(racer)
     square = (lane, racer.position)
     if square in race.mines:
-        racer.out = True
-        events.append(Event(EventKind.MINE, racer.user_id))
+        if rng.random() < RACE_MINE_SURVIVE_ODDS:
+            events.append(Event(EventKind.MINE_SURVIVED, racer.user_id))
+        else:
+            racer.out = True
+            events.append(Event(EventKind.MINE, racer.user_id))
     elif square in race.rats and race.deal is None:
         race.rats.remove(square)
         race.used_rats.append(square)
@@ -517,7 +524,7 @@ def play_turn(race: Race, rng: random.Random) -> None:
         if racer.position == RACE_LENGTH:
             events.append(Event(EventKind.FINISHED, racer.user_id))
         else:
-            _land(race, racer, events)
+            _land(race, racer, rng, events)
     order = {racer.user_id: lane for lane, racer in enumerate(race.racers)}
     race.events = sorted(events, key=lambda event: order[event.user_id])
 
@@ -619,6 +626,7 @@ def describe(race: Race, event: Event, text: RaceText) -> str:
         EventKind.DEAL_RAT: text.deal_rat,
         EventKind.DEAL_BOTH_RAT: text.deal_both_rat,
         EventKind.MINE: text.mine,
+        EventKind.MINE_SURVIVED: text.mine_survived,
         EventKind.RAT: text.rat,
         EventKind.FINISHED: text.finished,
     }

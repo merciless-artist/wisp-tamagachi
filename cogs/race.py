@@ -87,6 +87,7 @@ _COIN_ART: Final = ASSETS_DIR / "coinflip"
 _FEST_GIF: Final = _RACE_ART / "fest.gif"
 _EVENT_GIFS: Final = (
     (EventKind.MINE, _RACE_ART / "landmine.gif"),
+    (EventKind.MINE_SURVIVED, _RACE_ART / "landmine.gif"),
     (EventKind.SABOTAGED, _RACE_ART / "sabotage.gif"),
     (EventKind.RAT, _RACE_ART / "rat.gif"),
 )

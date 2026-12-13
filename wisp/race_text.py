@@ -79,6 +79,7 @@ class RaceText:
     deal_rat: str
     deal_both_rat: str
     mine: str
+    mine_survived: str
     rat: str
     finished: str
 
@@ -178,7 +179,10 @@ RACE_TEXT: Final[dict[Language, RaceText]] = {
             "{who} ratted out {other}! +{amount} for the rat, {other} goes back {back}"
         ),
         deal_both_rat="{who} and {other} both ratted. Both lose a turn",
-        mine="{who} hit the landmine and is out!",
+        mine="{who} hit the landmine! Wisp flipped his coin: tails, they're out!",
+        mine_survived=(
+            "{who} hit the landmine! Wisp flipped his coin: heads, they stay in!"
+        ),
         rat="{who} found a rat tile. Snitch deal next turn",
         finished="{who} reached the Music Fest!",
         forward="Forward",
@@ -291,7 +295,10 @@ RACE_TEXT: Final[dict[Language, RaceText]] = {
             "retrocede {back}"
         ),
         deal_both_rat="{who} y {other} se delataron. Los dos pierden un turno",
-        mine="¡{who} pisó la mina y queda fuera!",
+        mine="¡{who} pisó la mina! Wisp lanzó su moneda: cruz, ¡queda fuera!",
+        mine_survived=(
+            "¡{who} pisó la mina! Wisp lanzó su moneda: cara, ¡sigue en la carrera!"
+        ),
         rat="{who} encontró una casilla rata. Trato soplón el próximo turno",
         finished="¡{who} llegó al Music Fest!",
         forward="Avanzar",
@@ -416,7 +423,10 @@ RACE_TEXT: Final[dict[Language, RaceText]] = {
             "recule de {back}"
         ),
         deal_both_rat="{who} et {other} se sont balancés. Les deux perdent un tour",
-        mine="{who} a sauté sur la mine, hors course !",
+        mine="{who} saute sur la mine ! Wisp lance sa pièce : pile, hors course !",
+        mine_survived=(
+            "{who} saute sur la mine ! Wisp lance sa pièce : face, toujours en course !"
+        ),
         rat="{who} a trouvé une case rat. Pacte de balance au prochain tour",
         finished="{who} a atteint le Music Fest !",
         forward="Avancer",

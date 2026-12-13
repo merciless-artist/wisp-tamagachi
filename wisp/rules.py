@@ -980,6 +980,9 @@ RACE_GAMBLE_ODDS = 0.5
 RACE_LEADER_GAMBLE = 2
 RACE_WAIT_ODDS = 0.5
 RACE_WAIT_PRIZE = 3
+# A player who lands on the landmine survives Wisp's coin flip at these odds
+# (heads); tails knocks them out. The mine stays on the board either way.
+RACE_MINE_SURVIVE_ODDS = 0.5
 RACE_BONUS = 1
 RACE_BONUS_CHANCE = 1 / 3
 # Sabotage shows up once anyone is RACE_SABOTAGE_NEAR spaces from the finish

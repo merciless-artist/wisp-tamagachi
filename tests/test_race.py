@@ -47,6 +47,7 @@ from wisp.rules import (
     RACE_LENGTH,
     RACE_MAX_PLAYERS,
     RACE_MAX_TURNS,
+    RACE_MINE_SURVIVE_ODDS,
     RACE_MINES,
     RACE_RATS,
     RACE_SABOTAGE_LIMIT,
@@ -341,14 +342,28 @@ def test_a_deal_without_a_partner_just_closes() -> None:
     assert [racer.position for racer in race.racers] == [5, 5, 0]
 
 
-def test_the_landmine_knocks_a_player_out() -> None:
+def test_tails_on_the_landmine_knocks_a_player_out() -> None:
     race = _race(3, 0, 0)
     race.mines = [(0, 4)]
     choose(race, A, Move.FORWARD)
-    play_turn(race, Scripted())
+    play_turn(race, Scripted(RACE_MINE_SURVIVE_ODDS))
     racer = racer_of(race, A)
     assert racer is not None and racer.out
     assert (EventKind.MINE, A) in _kinds(race)
+    assert race.mines == [(0, 4)]
+
+
+def test_heads_on_the_landmine_keeps_a_player_in() -> None:
+    race = _race(3, 0, 0)
+    race.mines = [(0, 4)]
+    choose(race, A, Move.FORWARD)
+    play_turn(race, Scripted(RACE_MINE_SURVIVE_ODDS - 0.01))
+    racer = racer_of(race, A)
+    assert racer is not None and not racer.out
+    assert racer.position == 4
+    assert (EventKind.MINE_SURVIVED, A) in _kinds(race)
+    assert (EventKind.MINE, A) not in _kinds(race)
+    assert race.mines == [(0, 4)]
 
 
 def test_a_rat_tile_sets_up_one_deal_and_springs_once() -> None:
