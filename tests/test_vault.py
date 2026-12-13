@@ -195,7 +195,7 @@ def followups(interaction: MagicMock) -> list[str]:
         )
         view = call.kwargs.get("view")
         if isinstance(view, discord.ui.LayoutView):
-            assert call.kwargs["files"] == []
+            assert "files" not in call.kwargs
             sent.append(layout_text(view))
         else:
             sent.append(call.args[0])
@@ -303,7 +303,7 @@ async def test_board_is_one_layout_with_no_header_picture(bot: app.WispBot) -> N
 
     (board_call,) = interaction.followup.send.await_args_list
     assert board_call.args == ()
-    assert board_call.kwargs["files"] == []
+    assert "files" not in board_call.kwargs
     board, _ = board_call.kwargs["view"].children
     assert isinstance(board, discord.ui.TextDisplay)
     assert board.content.splitlines()[-1] == FRAME.footer
@@ -625,7 +625,7 @@ async def test_unchanged_text_posts_nothing(
 def card_text(call: Any) -> str:
     """The text of a card posted as one layout with no header picture."""
     assert call.args == ()
-    assert call.kwargs["files"] == []
+    assert "files" not in call.kwargs
     return layout_text(call.kwargs["view"])
 
 

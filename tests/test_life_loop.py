@@ -42,7 +42,7 @@ from db.notes import NoteRepo
 from db.players import PlayerRepo
 from db.settings import SettingsRepo
 from db.story import LifeStoryRepo
-from tests.layout import layout_text
+from tests.layout import assert_is_a_menu, layout_text
 from wisp import rules
 from wisp.card import CardFacts, render_status, waiting
 from wisp.life import Life, Mood, Phase, new_egg
@@ -600,9 +600,8 @@ async def test_missing_status_message_is_reposted(
 
     (card,) = posted_cards(server)
     assert card.args == ()
-    assert card.kwargs["files"] == ["stats_title.png"]
-    header = card.kwargs["view"].children[0]
-    assert isinstance(header, discord.ui.MediaGallery)
+    assert card.kwargs["files"] == []
+    assert_is_a_menu(card_text(card.kwargs), UNICODE_FRAME, "Wisp stats")
     assert "LIFE STAGE ・ BABY" in card_text(card.kwargs)
     assert card.kwargs["allowed_mentions"].to_dict() == (
         discord.AllowedMentions.none().to_dict()
@@ -1198,7 +1197,7 @@ async def test_a_waiting_card_keeps_the_banner_of_his_last_stage(
     waiting, still_waiting = server.card_edit.await_args_list
     for edit in (waiting, still_waiting):
         assert card_text(edit.kwargs) == WAITING
-        assert "attachments" not in edit.kwargs
+        assert edit.kwargs["attachments"] == []
     assert post_pictures(server) == [["baby-status.png"]]
     assert server.starter_edit.await_args.kwargs["content"] is None
 
@@ -1264,7 +1263,7 @@ async def test_an_ended_life_waits_through_every_tick(
     assert [card_text(edit.kwargs) for edit in edits] == [WAITING] * 3
     assert all(button_ids(edit.kwargs["view"]) == ["wisp:begin"] for edit in edits)
     assert post_pictures(server) == [["egg-status.png"], ["egg-status.png"]]
-    assert not any("attachments" in edit.kwargs for edit in edits)
+    assert all(edit.kwargs["attachments"] == [] for edit in edits)
     server.vault.send.assert_awaited()
 
 

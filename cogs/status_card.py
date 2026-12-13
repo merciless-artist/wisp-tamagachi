@@ -1,11 +1,10 @@
-"""Wisp's Status post: his stage's banner, then his live card under the Wisp Stats
-title.
+"""Wisp's Status post: his stage's banner, then his live card.
 
 The post's first message shows only Myra's Status banner for Wisp's stage,
 which the Studio's gallery shows. Under it is the card, one Components V2
-message: Myra's Wisp Stats title picture, the card in WiSP's Favorites style, then
-its WiSP's House button, which jumps to the House where members type
-`/wisp menu` for their buttons. The card is pinned and edited in place.
+message: the card in WiSP's Favorites style, then its WiSP's House button,
+which jumps to the House where members type `/wisp menu` for their buttons.
+The card is pinned and edited in place.
 """
 
 from pathlib import Path
@@ -20,14 +19,12 @@ from cogs.studio import StudioError, studio_thread
 if TYPE_CHECKING:
     from app import WispBot
 
-_TITLE_NAME: Final = "stats_title.png"
 _CARD_ATTR: Final = "status_message_id"
 _LABEL: Final = "status card"
 _PICTURE_KEY: Final = "status picture"
 _NO_PICTURE: Final = "♪ Wisp's status"
 _NO_PING: Final = discord.AllowedMentions.none()
 _CARD: Final = HeadedCard(
-    header=_TITLE_NAME,
     title_attr="status_title_message_id",
     card_attr=_CARD_ATTR,
     label=_LABEL,

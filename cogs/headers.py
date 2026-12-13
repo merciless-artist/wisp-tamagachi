@@ -1,8 +1,9 @@
-"""Myra's header pictures over the menus, and the pinned cards in Studio threads.
+"""The framed menus, and the pinned cards in Studio threads.
 
 Every menu is in WiSP's Favorites style (`send_framed`): one Components V2
-message of its header picture, then its text, from its title line to its
-footer line, then any buttons. A pinned card in a Studio thread is one such message
+message of its text, from its title line to its footer line, then any
+buttons. The title line is its only header: a menu never gets a header
+picture as well. A pinned card in a Studio thread is one such message
 too. Cards from before v3 were two messages, a header picture and the card
 under it; the header's id is still kept in the settings so that old header
 is deleted when the card is next posted.
@@ -13,14 +14,12 @@ at the bottom of the thread and the old one is deleted.
 
 import asyncio
 import contextlib
-from collections.abc import Awaitable, Callable, Iterator, Sequence
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
-from pathlib import Path
 from typing import TYPE_CHECKING, Any, Final
 
 import discord
 
-from cogs.assets import ASSETS_DIR
 from cogs.studio import StudioError, studio_thread
 
 if TYPE_CHECKING:
@@ -31,36 +30,9 @@ _NO_PING: Final = discord.AllowedMentions.none()
 Buttons = Sequence[Sequence[discord.ui.Item[Any]]]
 
 
-def art(name: str) -> Path | None:
-    """The picture `name` in the artwork folder, or None when it is missing."""
-    path = ASSETS_DIR / name
-    return path if path.is_file() else None
-
-
 # ---
 # Components V2
 # ---
-
-
-def gallery(name: str) -> discord.ui.MediaGallery[Any] | None:
-    """A media gallery showing the attached picture `name`, or None when missing."""
-    if art(name) is None:
-        return None
-    return discord.ui.MediaGallery(discord.MediaGalleryItem(f"attachment://{name}"))
-
-
-@contextlib.contextmanager
-def gallery_files(*names: str) -> Iterator[list[discord.File]]:
-    """The files a layout's galleries of `names` show, leaving out missing ones.
-
-    They are closed when the block ends, after the send or its failure.
-    """
-    files = [discord.File(path) for name in names if (path := art(name)) is not None]
-    try:
-        yield files
-    finally:
-        for file in files:
-            file.close()
 
 
 def layout_text(message: discord.Message) -> str:
@@ -80,18 +52,13 @@ def layout_text(message: discord.Message) -> str:
 # ---
 
 
-def framed_layout(
-    header: str | None, text: str, rows: Buttons = ()
-) -> discord.ui.LayoutView:
-    """A menu as one Components V2 message: its header picture, then its text.
+def framed_layout(text: str, rows: Buttons = ()) -> discord.ui.LayoutView:
+    """A menu as one Components V2 message: its text, then its button rows.
 
-    Each of `rows` follows as an action row of its buttons. A header of None,
-    or a missing header picture, is left out. There is no container and no
-    footer picture: the text's own footer line closes the menu.
+    It takes no picture. The text's title line is the menu's one header and
+    its footer line closes it, so no menu can show two headers.
     """
     layout = discord.ui.LayoutView(timeout=None)
-    if header is not None and (top := gallery(header)) is not None:
-        layout.add_item(top)
     layout.add_item(discord.ui.TextDisplay(text))
     for row in rows:
         layout.add_item(discord.ui.ActionRow(*row))
@@ -99,23 +66,14 @@ def framed_layout(
 
 
 async def send_framed(
-    send: Callable[..., Awaitable[Any]],
-    header: str | None,
-    text: str,
-    rows: Buttons = (),
-    **kwargs: Any,
+    send: Callable[..., Awaitable[Any]], text: str, rows: Buttons = (), **kwargs: Any
 ) -> Any:
-    """Send `text` under the `header` picture as one Components V2 message.
+    """Send `text` as one Components V2 message, each of `rows` under it.
 
-    A header of None sends the text with no picture. Each of `rows` follows
-    the text as a row of buttons. `kwargs` go with the
-    send. The picture is closed once sent, or once the send failed. Returns
-    what `send` returned, such as the message posted.
+    `kwargs` go with the send. Returns what `send` returned, such as the
+    message posted.
     """
-    with gallery_files(*([] if header is None else [header])) as pictures:
-        return await send(
-            view=framed_layout(header, text, rows), files=pictures, **kwargs
-        )
+    return await send(view=framed_layout(text, rows), **kwargs)
 
 
 # ---
@@ -125,18 +83,15 @@ async def send_framed(
 
 @dataclass(frozen=True)
 class HeadedCard:
-    """A pinned card in a Studio thread: one framed message under its header.
+    """A pinned card in a Studio thread: one framed message.
 
-    `header` is a picture name in the artwork folder, or None for a card with
-    no picture; `title_attr` is the
-    Settings field of the header message a card from before v3 had above it,
-    and `card_attr` that of the card; `label` names the card in error
-    reports; `post` is what the thread's first message says when it has no
-    picture. A card with `pinned` False is left unpinned, as a card kept at
-    the bottom is.
+    `title_attr` is the Settings field of the header message a card from
+    before v3 had above it, and `card_attr` that of the card; `label` names
+    the card in error reports; `post` is what the thread's first message says
+    when it has no picture. A card with `pinned` False is left unpinned, as a
+    card kept at the bottom is.
     """
 
-    header: str | None
     title_attr: str
     card_attr: str
     label: str
@@ -230,7 +185,7 @@ async def show_headed_card(
 ) -> None:
     """Edit the card `card_id` in place, or post it when there is none.
 
-    The edit keeps the header picture already attached to the card. A card
+    The edit takes off the header picture an older card still has. A card
     that is gone is posted again. A card from before v3, which has its header
     as a message of its own, is replaced: the new card is posted and the old
     header and card are deleted. A card that is still the thread's first
@@ -243,7 +198,8 @@ async def show_headed_card(
     if card_id is not None and not in_first_post and title_id is None:
         try:
             await thread.get_partial_message(card_id).edit(
-                view=framed_layout(card.header, content, rows),
+                view=framed_layout(content, rows),
+                attachments=[],
                 allowed_mentions=_NO_PING,
             )
             return
@@ -269,7 +225,7 @@ async def _post_card(
     The card's id is stored and the old header message's is cleared.
     """
     posted: discord.Message = await send_framed(
-        thread.send, card.header, content, rows, allowed_mentions=_NO_PING
+        thread.send, content, rows, allowed_mentions=_NO_PING
     )
     await bot.settings.update(
         guild_id, **{card.title_attr: None, card.card_attr: posted.id}

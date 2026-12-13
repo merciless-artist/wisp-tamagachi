@@ -163,7 +163,7 @@ def vault_menu() -> VaultLayout:
     options = [
         discord.SelectOption(label=snack.name, value=snack.key) for snack in SNACKS
     ]
-    select = SnackSelect(options, "Buy a snack", AsyncMock(), "snacks")
+    select = SnackSelect(options, "Get a snack", AsyncMock(), "snacks")
     return VaultLayout([_VaultPiece(["the Vault"], [select])])
 
 

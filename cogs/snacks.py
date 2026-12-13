@@ -36,7 +36,7 @@ from cogs.gifts import (
     wishes,
 )
 from cogs.groups import MENU, require_guild, wisp
-from cogs.headers import gallery, gallery_files, send_framed
+from cogs.headers import send_framed
 from cogs.magazines import (
     cover_art,
     magazine_options,
@@ -141,8 +141,6 @@ _BADGE_NOT_READY: Final = (
 _SHELF_EMPTY: Final = "♪ The magazines are gone from the shelf."
 _NONE_YET: Final = "none yet"
 _NOTHING_SAVED: Final = "nothing saved yet"
-_VAULT_HEADER: Final = "vault_title.png"
-_PACK_HEADER: Final = "snack_pack_title.png"
 _VAULT_TITLE: Final = "ViiBR Vault"
 _PACK_TITLE: Final = "Snack Pack"
 _SNACK_BAR: Final = "Snack Bar"
@@ -347,11 +345,10 @@ class Menu(Lasting, discord.ui.View):
 
 @dataclass(frozen=True)
 class _VaultPiece:
-    """A run of the Vault's lines and the menus shown under it, or a picture."""
+    """A run of the Vault's lines and the menus shown under it."""
 
-    lines: Sequence[str] = ()
+    lines: Sequence[str]
     selects: Sequence[discord.ui.Select[Any]] = ()
-    picture: str | None = None
 
 
 class VaultLayout(Lasting, discord.ui.LayoutView):
@@ -360,10 +357,9 @@ class VaultLayout(Lasting, discord.ui.LayoutView):
     The Vault is one private message that turns its pages in place: the front
     page, whose buttons open the sections, and a page for each section. Each
     piece's lines are one text display, followed by an action row for each of
-    its menus; a picture piece is a media gallery of its attached picture, left
-    out when the picture is missing. `buttons` are one row at the bottom. A
-    failure is reported as the ViiBR Vault menu. It never times out; see
-    `cogs.menus` for a press after a restart.
+    its menus. `buttons` are one row at the bottom. A failure is reported as
+    the ViiBR Vault menu. It never times out; see `cogs.menus` for a press
+    after a restart.
     """
 
     def __init__(
@@ -373,10 +369,6 @@ class VaultLayout(Lasting, discord.ui.LayoutView):
     ) -> None:
         super().__init__(timeout=None)
         for piece in pieces:
-            if piece.picture is not None:
-                if (shown := gallery(piece.picture)) is not None:
-                    self.add_item(shown)
-                continue
             self.add_item(discord.ui.TextDisplay("\n".join(piece.lines)))
             for select in piece.selects:
                 self.add_item(discord.ui.ActionRow(select))
@@ -430,18 +422,16 @@ def _page(
     sections: Sequence[_VaultPiece],
     buttons: Sequence[discord.ui.Button[Any]],
 ) -> VaultLayout:
-    """One page: `note`, Myra's header picture, `title` and the member's wisp
-    coins, `sections`, the footer, then `buttons`.
+    """One page: `note`, `title` and the member's wisp coins, `sections`, the
+    footer, then `buttons`.
 
-    Every page shows the header picture, so the message keeps it attached from
-    page to page.
+    The title line is the page's only header, so it always names the page.
     """
     frame = frame_of(bot.emoji)
     coins = with_emoji(bot.emoji(COIN_EMOJI), str(balance))
     return VaultLayout(
         [
             *([_VaultPiece([note])] if note else []),
-            _VaultPiece(picture=_VAULT_HEADER),
             _VaultPiece([frame.title(title), frame.note(f"wisp coins: {coins}")]),
             *sections,
             _VaultPiece([frame.footer]),
@@ -499,9 +489,13 @@ async def _snack_bar(
         name = with_emoji(bot.emoji(snack.emoji_name), snack.name)
         return frame.item(f"{name} ・ {price}")
 
+    free = f"Free once a day ・ WiSP eats it now ・ {_wellbeing_gain()}"
     options = [
-        _option(bot, snack, snack.name, f"{snack.cost} WC ・ {_wellbeing_gain()}")
-        for snack in _MENU
+        _option(bot, _FREE, _FREE.name, free),
+        *(
+            _option(bot, snack, snack.name, f"{snack.cost} WC ・ {_wellbeing_gain()}")
+            for snack in _MENU
+        ),
     ]
     snacks = [
         frame.heading("Snacks", 0),
@@ -509,7 +503,7 @@ async def _snack_bar(
         *(line(snack, _coins(bot, f"{snack.cost} WC")) for snack in _MENU),
     ]
     sections = [
-        _VaultPiece(snacks, [SnackSelect(options, "Buy a snack", buy_snack, "snacks")])
+        _VaultPiece(snacks, [SnackSelect(options, "Get a snack", get_snack, "snacks")])
     ]
     if life is not None and has_sniffles(life):
         cure = with_emoji(bot.emoji(MEDICINE_EMOJI), "cures his cold")
@@ -682,6 +676,37 @@ def _shown(frame: Frame, lines: list[str], room: int) -> list[str]:
         if _length(cut) <= room:
             return cut
     return [frame.item(f"and {len(lines)} more")]
+
+
+async def get_snack(interaction: discord.Interaction, snack: Snack) -> None:
+    """Take the Snack Bar's choice: the free snack is fed to Wisp, others bought."""
+    if snack == _FREE:
+        await _feed_from_vault(interaction, snack)
+    else:
+        await buy_snack(interaction, snack)
+
+
+async def _feed_from_vault(interaction: discord.Interaction, snack: Snack) -> None:
+    """Feed Wisp the snack and say so on the Snack Bar, or say why he can't eat."""
+    user = interaction.user
+    await interaction.response.defer()
+    try:
+        await _serve(interaction, snack)
+    except Refusal as refusal:
+        await say_privately(interaction, str(refusal))
+        return
+    await _confirm(
+        interaction,
+        _snack_bar,
+        f"♪ You fed WiSP {snack.name}.",
+        "confirming the free snack (Wisp ate it)",
+    )
+    await maybe_meet(
+        bot_of(interaction),
+        require_guild(interaction),
+        user.id,
+        display_name=user.display_name,
+    )
 
 
 async def buy_snack(interaction: discord.Interaction, snack: Snack) -> None:
@@ -1060,28 +1085,22 @@ async def _open_page(interaction: discord.Interaction, page: VaultPage) -> None:
 
     Every private menu is a follow-up sent with `wait`, so discord.py files its
     view under the menu's own message id, never under the key it shares with
-    the persistent buttons. The header file is closed once the page is sent or
-    has failed.
+    the persistent buttons.
     """
     if not await _admit(interaction):
         return
     guild_id = require_guild(interaction)
     layout = await page(bot_of(interaction), guild_id, interaction.user.id, None)
-    with gallery_files(_VAULT_HEADER) as pictures:
-        await interaction.followup.send(
-            view=layout,
-            files=pictures,
-            ephemeral=True,
-            allowed_mentions=_NO_PING,
-            wait=True,
-        )
+    await interaction.followup.send(
+        view=layout, ephemeral=True, allowed_mentions=_NO_PING, wait=True
+    )
 
 
 async def _open_snack_pack(interaction: discord.Interaction) -> None:
     """Show the member's own snacks and keepsakes, with a button to the shop.
 
-    It is one Components V2 message: the header picture, the Snack Pack, then
-    the Shop the Vault button. The copy pinned in the member's room is then
+    It is one Components V2 message: the Snack Pack, then the Shop the Vault
+    button. The copy pinned in the member's room is then
     redrawn.
     """
     if not await _admit(interaction):
@@ -1089,7 +1108,6 @@ async def _open_snack_pack(interaction: discord.Interaction) -> None:
     bot = bot_of(interaction)
     await send_framed(
         functools.partial(interaction.followup.send, ephemeral=True),
-        _PACK_HEADER,
         await _snack_pack_text(bot, require_guild(interaction), interaction.user.id),
         [[ShopButton()]],
         allowed_mentions=_NO_PING,
@@ -1124,7 +1142,6 @@ async def show_pack_in_room(
             player = await bot.players.get(guild.id, member.id)
             posted = await send_framed(
                 room.send,
-                _PACK_HEADER,
                 await _snack_pack_text(bot, guild.id, member.id),
                 [[ShopButton()]],
                 allowed_mentions=_NO_PING,
@@ -1363,23 +1380,37 @@ def _eating_gif(gif_name: str) -> Path | None:
 
 
 async def _feed(interaction: discord.Interaction, snack: Snack) -> None:
-    """Feed Wisp the chosen snack, tell the member, then show it in his House.
-
-    While he naps he eats in his sleep, and his line is a sleepy one, unless
-    it is a snack the member won for him or the craved one they bought him.
-    """
+    """Feed Wisp the snack chosen from the snack menu, then close the menu."""
     bot = bot_of(interaction)
     guild_id = require_guild(interaction)
     user = interaction.user
     await interaction.response.defer()
     try:
-        async with bot.guild_lock(guild_id):
-            meal = await _eat(bot, guild_id, user, snack, discord.utils.utcnow())
+        await _serve(interaction, snack)
     except Refusal as refusal:
         await interaction.edit_original_response(
             content=str(refusal), view=None, allowed_mentions=_NO_PING
         )
         return
+    with contextlib.suppress(discord.HTTPException):
+        await interaction.delete_original_response()
+    await maybe_meet(bot, guild_id, user.id, display_name=user.display_name)
+
+
+async def _serve(interaction: discord.Interaction, snack: Snack) -> None:
+    """Have Wisp eat the member's snack and show it in his House.
+
+    While he naps he eats in his sleep, and his line is a sleepy one, unless
+    it is a snack the member won for him or the craved one they bought him.
+
+    Raises:
+        Refusal: He can't eat it, as `_eat` says; nothing is taken or posted.
+    """
+    bot = bot_of(interaction)
+    guild_id = require_guild(interaction)
+    user = interaction.user
+    async with bot.guild_lock(guild_id):
+        meal = await _eat(bot, guild_id, user, snack, discord.utils.utcnow())
     emoji = bot.emoji(snack.emoji_name)
     wellbeing = meter_receipt("Wellbeing", meal.wellbeing_before, meal.life.wellbeing)
     moment, gif_name = _reaction(
@@ -1404,9 +1435,6 @@ async def _feed(interaction: discord.Interaction, snack: Snack) -> None:
         ),
         image=_eating_gif(gif_name),
     )
-    with contextlib.suppress(discord.HTTPException):
-        await interaction.delete_original_response()
-    await maybe_meet(bot, guild_id, user.id, display_name=user.display_name)
 
 
 async def _feed_menu(bot: "WispBot", guild_id: int, user_id: int) -> Menu | None:

@@ -13,6 +13,19 @@ Favorites layout (the lunchbox, `2026-11-23-wisps-favorites-layout.md`)
 reads well, so Myra said yes to redoing the status card, the ViiBR Vault
 (its three messages), the Snack Pack and the Leaderboard in that style.
 
+## One header per menu (2026-12-13)
+
+**A menu has one header: its title line (`frame.title`). Never put a header
+picture over it.** Members kept seeing the title twice, and the Vault's
+sections sat under a picture naming another page. This replaces every mention
+below of a menu "under" a `*_title.png`.
+
+- `framed_layout` and `send_framed` (`cogs/headers.py`) take no picture, and
+  neither does a `HeadedCard`.
+- `tests/test_headers.py` fails if any cog uses a media gallery or a
+  `*_title.png`, and `assert_is_a_menu` fails on a second title line.
+- The banners on the Studio posts' first messages are not menus and stay.
+
 ## The pieces
 
 All are Wisp's app emojis, by name through `bot.emoji(...)`, never by id.
@@ -37,10 +50,7 @@ retype a piece.
   `LEADERBOARD`, `WiSP'S FAVORITES`. **My call:** the title line has a space
   after the first bar, as this task's rule says; Myra's draft had none, and
   the lunchbox now has the space too.
-- Myra's header pictures (`stats_title.png`, `vault_title.png`,
-  `snack_pack_title.png`, `leaderboard_title.png`) stay above the text; the
-  title line sits right under the picture. The lunchbox has no picture: its
-  title line is its header.
+- No header pictures: the title line is the header (see above).
 - No edge emojis, no bar rows between sections, no empty lines. `** **`
   only between entries of more than one line, as the Favorites' songs: the
   lunchbox songs and the status card's meters.

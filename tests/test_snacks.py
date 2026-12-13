@@ -357,6 +357,10 @@ async def eat(bot: app.WispBot, key: str, user_id: int = USER_ID) -> MagicMock:
     return await choose(bot, select, key, user_id)
 
 
+def has_picture(view: discord.ui.LayoutView) -> bool:
+    return any(isinstance(child, discord.ui.MediaGallery) for child in view.children)
+
+
 def option_values(select: discord.ui.Select[Any]) -> list[str]:
     return [option.value for option in select.options]
 
@@ -482,7 +486,7 @@ async def test_a_section_turns_the_same_message_and_leads_back(
 
     pressed.response.defer.assert_awaited_once_with()
     pressed.followup.send.assert_not_awaited()
-    assert isinstance(page.children[0], discord.ui.MediaGallery)
+    assert not has_picture(page)
     assert_is_a_menu(layout_text(page), FRAME, label)
     (back,) = layout_buttons(page)
     assert (back.label, back.custom_id) == ("Back to the Vault", page_id("front"))
@@ -537,9 +541,9 @@ async def test_the_snack_bar_lists_every_snack_over_its_select(
     ]
     assert not re.search("[🀀-🿿☀-♩♫-➿️]", text)
     (select,) = layout_selects(page)
-    assert option_values(select) == [snack.key for snack in paid]
+    assert option_values(select) == [snack.key for snack in SNACKS]
     assert [option.description for option in select.options][:2] == [
-        "6 WC ・ wellbeing +8",
+        "Free once a day ・ WiSP eats it now ・ wellbeing +8",
         "6 WC ・ wellbeing +8",
     ]
 
@@ -576,41 +580,50 @@ async def test_the_vaults_note_comes_before_the_frame(bot: app.WispBot) -> None:
         FRAME.title("Snack Bar"),
         FRAME.note("wisp coins: 4"),
     ]
-    view = interaction.edit_original_response.await_args.kwargs["view"]
-    note, header = view.children[:2]
-    assert isinstance(note, discord.ui.TextDisplay)
-    assert isinstance(header, discord.ui.MediaGallery)
 
 
-async def test_a_vault_that_cannot_be_sent_still_closes_its_pictures(
-    bot: app.WispBot,
-) -> None:
-    interaction = make_interaction(bot)
-    interaction.followup.send.side_effect = discord.HTTPException(
-        MagicMock(status=500), "boom"
-    )
-
-    with pytest.raises(discord.HTTPException):
-        await vault_command(interaction)
-
-    files = interaction.followup.send.await_args.kwargs["files"]
-    assert [file.filename for file in files] == ["vault_title.png"]
-    assert all(file.fp.closed for file in files)
-
-
-async def test_the_vault_opens_with_myras_header_and_closes_with_the_frame(
-    bot: app.WispBot,
-) -> None:
+async def test_the_vaults_title_line_is_its_only_header(bot: app.WispBot) -> None:
     interaction = await open_vault(bot)
 
-    files = interaction.followup.send.await_args.kwargs["files"]
-    assert [file.filename for file in files] == ["vault_title.png"]
-    assert all(file.fp.closed for file in files)
+    assert not interaction.followup.send.await_args.kwargs.get("files")
     front = vault_opened(interaction.followup.send)
-    header = front.children[0]
-    assert isinstance(header, discord.ui.MediaGallery)
-    assert [item.media.url for item in header.items] == ["attachment://vault_title.png"]
-    assert layout_text(front).splitlines()[-1] == FRAME.footer
+    assert not has_picture(front)
+    lines = layout_text(front).splitlines()
+    assert lines[0] == FRAME.title("ViiBR Vault")
+    assert lines[-1] == FRAME.footer
+
+
+async def test_the_snack_bar_feeds_him_the_free_sine_wave(
+    bot: app.WispBot, server: FakeServer
+) -> None:
+    await lay(bot)
+
+    interaction = await buy(bot, "sinewave")
+
+    assert house_text(server).startswith(f"{ate('Sine Wave')}\n")
+    assert (await current_life(bot)).wellbeing == 58.0
+    now = discord.utils.utcnow()
+    assert await bot.activity_log.free_snack_used_today(GUILD_ID, USER_ID, now)
+    assert await bot.activity_log.inventory(GUILD_ID, USER_ID) == {}
+    lines = reply_text(interaction).splitlines()
+    assert lines[:2] == ["♪ You fed WiSP Sine Wave.", FRAME.title("Snack Bar")]
+    interaction.delete_original_response.assert_not_awaited()
+
+
+async def test_a_second_sine_wave_from_the_snack_bar_is_refused_and_leaves_it_open(
+    bot: app.WispBot, server: FakeServer
+) -> None:
+    await lay(bot)
+    await buy(bot, "sinewave")
+    server.house.send.reset_mock()
+
+    again = await buy(bot, "sinewave")
+
+    assert "free Sine Wave" in again.followup.send.await_args.args[0]
+    assert again.followup.send.await_args.kwargs["ephemeral"] is True
+    again.edit_original_response.assert_not_awaited()
+    server.house.send.assert_not_awaited()
+    assert (await current_life(bot)).wellbeing == 58.0
 
 
 async def test_vault_without_emojis_stays_tidy(bot: app.WispBot) -> None:
@@ -664,12 +677,11 @@ async def test_snack_pack_shows_snacks_keepsakes_and_shop_button(
     ]
     assert badges == [FRAME.heading("Badges", 0), FRAME.item("none yet")]
     assert not re.search("[🀀-🿿☀-♩♫-➿️]", text)
-    header, _, row = kwargs["view"].children
-    assert isinstance(header, discord.ui.MediaGallery)
+    _, row = kwargs["view"].children
     assert isinstance(row, discord.ui.ActionRow)
     (button,) = row.children
     assert isinstance(button, ShopButton)
-    assert [file.filename for file in kwargs["files"]] == ["snack_pack_title.png"]
+    assert "files" not in kwargs
 
 
 async def test_snack_pack_lists_paid_snacks_in_menu_order(bot: app.WispBot) -> None:
@@ -1899,7 +1911,7 @@ async def test_medicine_shows_in_the_vault_only_while_he_has_a_cold(
     assert layout_order(well) == [
         "text",
         "text",
-        "Buy a snack",
+        "Get a snack",
         "text",
         "Back to the Vault",
     ]
@@ -1907,7 +1919,7 @@ async def test_medicine_shows_in_the_vault_only_while_he_has_a_cold(
     assert layout_order(sick) == [
         "text",
         "text",
-        "Buy a snack",
+        "Get a snack",
         "text",
         "Give Wisp medicine",
         "text",

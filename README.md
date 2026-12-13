@@ -479,7 +479,9 @@ Member commands:
   message that turns its pages in place. The front page says what Wisp wants
   right now and has a button for each section, and each section has a **Back
   to the Vault** button:
-  - **Snack Bar**: the snacks, and medicine while he has a cold.
+  - **Snack Bar**: the snacks, and medicine while he has a cold. Picking the
+    free Sine Wave feeds it to Wisp right away; the others go into your Snack
+    Pack.
   - **Merch Table**: badges, and his magazine covers while he is a Rockstar.
   - **This Stage**: the gifts for the stage he is at, and TV Shows.
 - `/wisp gift` opens This Stage directly. Each stage has one collection
@@ -939,12 +941,13 @@ posts text only.
   and `wisp-studio-rooms/<stage>-status.png` (egg, baby, child, teen, adult,
   rockstar, oldfogey) for the Status post. `vault.png` and `thumbs/*.png`, the Studio posts' old
   art, are no longer posted; Myra keeps them for promos.
-- `stats_title.png`, `leaderboard_title.png`, `snack_pack_title.png` and
-  `vault_title.png`, Myra's header pictures above the status card, the
-  Leaderboard, the Snack Pack and the Vault. Each menu is one message: its
-  header picture, then the menu in WiSP's Favorites style (its title line,
-  its sections, then the footer line with the site), then its buttons. The old footer picture, `box_footer.png`,
-  and the old lunchbox header, `lunchbox_title.png`, are no longer used.
+- Menus have no header picture: the title line is the one header. Each menu is
+  one message in WiSP's Favorites style (its title line, its sections, then
+  the footer line with the site), then its buttons. The old footer picture,
+  `box_footer.png`, and the old header pictures (`leaderboard_title.png`,
+  `lunchbox_title.png`, `snack_pack_title.png`, `stats_title.png`,
+  `vault_title.png`) are no
+  longer used.
 - `faq/<NN>_<section>_<k>.png`, the Wisp FAQ's banner pictures, one per
   question: `00_how_wisp_works_1`, `01_basics_1` to `_4`, `02_feeding_1` to
   `_4`, `03_vault_1` to `_5`, `04_lunchbox_1` to `_3`, `05_bond_1` to `_3`,

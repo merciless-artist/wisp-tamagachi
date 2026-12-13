@@ -22,10 +22,14 @@ _OLD_FRAME = ("header_edge", "rest_bar", "header2", "header3", ":clef:")
 
 
 def assert_is_a_menu(text: str, frame: Frame, title: str | None = None) -> None:
-    """WiSP's Favorites style holds: the text opens with the title line of
-    `title` when given, closes with the footer line, has no empty line and
-    none of the v3 frame's edge and bar emojis."""
+    """WiSP's Favorites style holds.
+
+    The text has exactly one title line, its first, which is that of `title`
+    when given. It closes with the footer line, has no empty line and none of
+    the v3 frame's edge and bar emojis.
+    """
     lines = text.split("\n")
+    assert [line for line in lines if line.startswith("# ")] == lines[:1], text
     if title is not None:
         assert lines[0] == frame.title(title)
     assert lines[-1] == frame.footer

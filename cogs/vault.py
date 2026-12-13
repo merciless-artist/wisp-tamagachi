@@ -35,7 +35,6 @@ if TYPE_CHECKING:
 
 _TITLE: Final = "Leaderboard"
 _CARD: Final = HeadedCard(
-    header=None,
     title_attr="vault_title_message_id",
     card_attr="vault_message_id",
     label="Leaderboard card",
@@ -195,7 +194,6 @@ async def wisp_board(interaction: discord.Interaction["WispBot"]) -> None:
             )
     await send_framed(
         functools.partial(interaction.followup.send, ephemeral=True),
-        None,
         await render_leaderboard(bot, guild_id, now, private=True),
         buttons,
         allowed_mentions=_NO_PING,

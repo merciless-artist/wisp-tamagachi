@@ -1,5 +1,25 @@
 # Changelog
 
+## 2026-12-13 (One header per menu; the free Sine Wave is in the Snack Bar)
+
+- **Reported:** surj, in the bug reports channel: the Vault and the Snack
+  Pack show their title twice (picture, then title line), the Snack Bar sits
+  under a "ViiBR Vault" picture, and the Snack Bar lists the free Sine Wave
+  but its menu doesn't offer it.
+- **Headers:** Myra had raised this several times and it was fixed one menu at
+  a time. Now no menu can have a header picture: `send_framed`,
+  `framed_layout` and `HeadedCard` (`cogs/headers.py`) don't take one. The
+  title line is the only header on the Vault's pages, the Snack Pack and the
+  status card, as on the Leaderboard since 2026-12-05. `tests/test_headers.py`
+  fails if a cog adds one back, and the rule is in the house style v4 spec.
+  The pictures stay in `ASSETS`. A Snack Pack already pinned in a room changes the next
+  time it is opened.
+- **Sine Wave:** the Snack Bar's menu offered only snacks with a price. It now
+  starts with Sine Wave. It can't be saved, so picking it feeds WiSP on the
+  spot (the same as Feed WiSP, with the same limits) and the Snack Bar stays
+  open. A second one the same day is refused, privately. The menu says "Get a
+  snack" now, since one of them is free.
+
 ## 2026-12-12 (Wisp stops parroting people back)
 
 - **Asked:** Myra: adjany wrote "pides más que Hacienda, sabes?" and Wisp
