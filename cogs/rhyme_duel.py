@@ -40,6 +40,7 @@ from cogs.players import (
     report_failure,
     say_privately,
 )
+from cogs.slots import SlotsButton
 from cogs.vault import refresh_vault
 from db.activity import InteractionKind
 from wisp.duel_text import DUEL_TEXT, LANGUAGE_PICKER, DuelText
@@ -546,6 +547,7 @@ async def _offer_games(interaction: discord.Interaction) -> None:
     view = discord.ui.View(timeout=None)
     view.add_item(RhymeDuelButton())
     view.add_item(CravingButton())
+    view.add_item(SlotsButton())
     await interaction.followup.send(
         _PICK_A_GAME, view=view, ephemeral=True, allowed_mentions=_NO_PING, wait=True
     )

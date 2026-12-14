@@ -379,6 +379,20 @@ class ActivityRepo:
         assert row is not None
         return int(row["tracks"])
 
+    async def first_tracks_today(
+        self, guild_id: int, user_id: int, now: datetime, limit: int
+    ) -> list[TrackKind]:
+        """The kinds of the member's first `limit` tracks fed on the UTC day of
+        `now`, in the order they were fed."""
+        start, end = utc_day(now)
+        rows = await self._db.fetchall(
+            f"SELECT track_key FROM {self._db.t('feeds')} "
+            "WHERE guild_id = %s AND user_id = %s AND fed_at >= %s AND fed_at < %s "
+            "ORDER BY fed_at, id LIMIT %s",
+            (guild_id, user_id, start, end, limit),
+        )
+        return [TrackKind(str(row["track_key"]).split(":", 1)[0]) for row in rows]
+
     async def plays_today(self, guild_id: int, user_id: int, now: datetime) -> int:
         """Games the member has played with Wisp on the UTC day of `now`."""
         return await self._count_today(InteractionKind.PLAY, guild_id, user_id, now)
