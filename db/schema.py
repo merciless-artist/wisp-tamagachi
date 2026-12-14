@@ -348,6 +348,18 @@ _DEFINITIONS: dict[str, str] = {
         UNIQUE KEY uq_guild_slot (guild_id, day, slot),
         INDEX idx_phase (phase)
     """,
+    "slot_spins": """
+        id BIGINT NOT NULL AUTO_INCREMENT,
+        guild_id BIGINT NOT NULL,
+        user_id BIGINT NOT NULL,
+        result VARCHAR(8) NOT NULL,
+        symbol VARCHAR(8) NULL,
+        viibr BOOL NOT NULL,
+        points INT NOT NULL,
+        spun_at DATETIME NOT NULL,
+        PRIMARY KEY (id),
+        INDEX idx_guild_user_at (guild_id, user_id, spun_at)
+    """,
 }
 
 # Columns added after their table first went live, by table and column name.

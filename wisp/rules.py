@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 from datetime import date, timedelta
 from enum import StrEnum, auto
+from fractions import Fraction
 from typing import Final
 
 from wisp.links import TrackKind
@@ -1005,3 +1006,62 @@ RACE_MAX_FAILURES = 5
 # Wisp's Suno song for the winner: the request and each wait for it.
 SUNO_TIMEOUT = timedelta(seconds=90)
 SUNO_WAITS = 8
+
+# ---
+# The slot machine
+# ---
+
+
+class SlotSymbol(StrEnum):
+    """A picture on the slot machine's reels, as Myra's payout chart has them."""
+
+    NOTE = auto()
+    HELMET = auto()
+    CHEESE = auto()
+    HEART = auto()
+    NOU = auto()
+    CD = auto()
+    STAR = auto()
+    FIRE = auto()
+    VIIBR = auto()
+
+
+# Each of a member's first SLOT_SPINS_PER_DAY tracks fed on the UTC day earns
+# one spin; unused spins end with the day. A spin earned by a viibrmusic.com
+# track pays SLOT_VIIBR_MULTIPLIER times as much, rounded up.
+SLOT_SPINS_PER_DAY = 3
+SLOT_VIIBR_MULTIPLIER = Fraction(3, 2)
+# Points for three of a kind; three ViiBR logos is the jackpot.
+SLOT_PAYOUTS: dict[SlotSymbol, int] = {
+    SlotSymbol.NOTE: 1,
+    SlotSymbol.HELMET: 1,
+    SlotSymbol.CHEESE: 2,
+    SlotSymbol.HEART: 2,
+    SlotSymbol.NOU: 3,
+    SlotSymbol.CD: 3,
+    SlotSymbol.STAR: 5,
+    SlotSymbol.FIRE: 5,
+    SlotSymbol.VIIBR: 10,
+}
+# How often each result comes up, as weights out of their total (1,000, so a
+# weight reads as tenths of a percent). A wild win is a bomb standing in for
+# the third symbol; Myra drew one for four symbols, and the bomb is never wild
+# for the jackpot. These give about 1 point a spin.
+SLOT_LOSS_WEIGHT = 545
+SLOT_WIN_WEIGHTS: dict[SlotSymbol, int] = {
+    SlotSymbol.NOTE: 80,
+    SlotSymbol.HELMET: 80,
+    SlotSymbol.CHEESE: 60,
+    SlotSymbol.HEART: 60,
+    SlotSymbol.NOU: 40,
+    SlotSymbol.CD: 40,
+    SlotSymbol.STAR: 20,
+    SlotSymbol.FIRE: 20,
+    SlotSymbol.VIIBR: 5,
+}
+SLOT_WILD_WEIGHTS: dict[SlotSymbol, int] = {
+    SlotSymbol.NOTE: 15,
+    SlotSymbol.HELMET: 15,
+    SlotSymbol.NOU: 10,
+    SlotSymbol.CD: 10,
+}

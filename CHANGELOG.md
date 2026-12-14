@@ -1,5 +1,20 @@
 # Changelog
 
+## 2026-12-14 (Slot machine)
+
+- **Asked:** Myra: a slot machine button. Each of a member's first 3 tracks
+  fed a day earns a spin; a spin earned by a ViiBR track pays 1.5x. Payouts
+  from her chart: notes or helmets 1, cheese or hearts 2, NO U or CDs 3,
+  stars or flames 5, three ViiBR logos the 10-point jackpot. The bomb is
+  wild, but never for the jackpot.
+- **Play:** a Slots button in the games menu (and `/wisp play slots`). The
+  result posts in the member's room as Myra's gif for it
+  (`ASSETS/slotmachine`), with what it paid and a Spin again button while
+  spins are left. The 1.5x is rounded up (2, 3, 5, 8, 15) and shown in text
+  under the gif. Winnings are points, as every reward is.
+- **Odds:** `SLOT_*` in `wisp/rules.py`: 54.5% loss, about 1 point a spin,
+  jackpot 0.5%. Spins are stored in the new `slot_spins` table.
+
 ## 2026-12-13 (Landmine coin flip in the Music Fest race)
 
 - **Asked:** Myra (decided 2026-12-06, built now): a racer who hits the

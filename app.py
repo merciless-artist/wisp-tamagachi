@@ -51,6 +51,7 @@ from db.players import PlayerRepo
 from db.races import RaceRepo
 from db.schema import create_tables
 from db.settings import SettingsRepo
+from db.slots import SlotRepo
 from db.story import LifeStoryRepo
 from db.suno import SunoRepo
 from wisp.lines import LinePicker
@@ -73,6 +74,7 @@ EXTENSIONS: tuple[str, ...] = (
     "cogs.beta",
     "cogs.wisp_lunchbox",
     "cogs.craving",
+    "cogs.slots",
     "cogs.race",
     "cogs.rhyme_duel",
     "cogs.interaction",
@@ -228,6 +230,7 @@ class WispBot(commands.Bot):
         self.moody = MoodyRepo(self.db)
         self.beta = BetaRepo(self.db)
         self.races = RaceRepo(self.db)
+        self.slots = SlotRepo(self.db)
         self.songs = SongMaker(SunoRepo(self.db))
         self.ai = chain_from_config()
         self.vision = vision_from_config()

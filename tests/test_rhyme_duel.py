@@ -28,6 +28,7 @@ from cogs.rhyme_duel import (
     language_picker,
 )
 from cogs.rooms import NOT_JOINED, RoomError
+from cogs.slots import SlotsButton
 from cogs.vault import render_leaderboard
 from db.activity import ActivityRepo, InteractionKind
 from db.beta import BetaRepo
@@ -1214,7 +1215,7 @@ async def test_play_opens_a_private_menu_of_the_games(
     assert call.kwargs["ephemeral"] is True
     assert call.kwargs["wait"] is True
     assert call.kwargs["allowed_mentions"].to_dict() == NO_PING
-    duel, craving = call.kwargs["view"].children
+    duel, craving, slots = call.kwargs["view"].children
     assert isinstance(duel, RhymeDuelButton)
     assert (duel.item.label, duel.item.custom_id) == ("Rhyme Duel", "wisp:play:rhyme")
     assert isinstance(craving, CravingButton)
@@ -1222,6 +1223,8 @@ async def test_play_opens_a_private_menu_of_the_games(
         "Wisp's Craving",
         "wisp:play:craving",
     )
+    assert isinstance(slots, SlotsButton)
+    assert (slots.item.label, slots.item.custom_id) == ("Slots", "wisp:play:slots")
     server.house.create_thread.assert_not_awaited()
 
 
