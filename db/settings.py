@@ -38,6 +38,9 @@ class Settings:
     reports and feedback channel, where posting counts as testing.
     `race_thread_id` is the Races thread off the House, where the Music Fest
     races run; Wisp makes it the first time a race needs it.
+    `hall_thread_id` is the Hall of Fame post in the Studio and
+    `hall_message_id` its card; `hall_title_message_id` is never set, since
+    the post began after cards lost their title posts.
     """
 
     tracks_channel_id: int | None = None
@@ -68,6 +71,9 @@ class Settings:
     beta_button_message_id: int | None = None
     feedback_channel_id: int | None = None
     race_thread_id: int | None = None
+    hall_thread_id: int | None = None
+    hall_message_id: int | None = None
+    hall_title_message_id: int | None = None
 
 
 _COLUMNS = tuple(field.name for field in fields(Settings))

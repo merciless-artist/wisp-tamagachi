@@ -42,6 +42,9 @@ _DEFINITIONS: dict[str, str] = {
         beta_button_message_id BIGINT NULL,
         feedback_channel_id BIGINT NULL,
         race_thread_id BIGINT NULL,
+        hall_thread_id BIGINT NULL,
+        hall_message_id BIGINT NULL,
+        hall_title_message_id BIGINT NULL,
         PRIMARY KEY (guild_id)
     """,
     "qualifying_roles": """
@@ -149,6 +152,15 @@ _DEFINITIONS: dict[str, str] = {
         snack VARCHAR(20) NULL,
         PRIMARY KEY (id),
         INDEX idx_guild_user_at (guild_id, user_id, at)
+    """,
+    "earnings": """
+        id BIGINT NOT NULL AUTO_INCREMENT,
+        guild_id BIGINT NOT NULL,
+        life_id BIGINT NOT NULL,
+        user_id BIGINT NOT NULL,
+        amount INT NOT NULL,
+        PRIMARY KEY (id),
+        INDEX idx_guild_life (guild_id, life_id)
     """,
     "inventory": """
         guild_id BIGINT NOT NULL,
@@ -395,6 +407,9 @@ _ADDED_COLUMNS: dict[str, dict[str, str]] = {
         "beta_button_message_id": "BIGINT NULL",
         "feedback_channel_id": "BIGINT NULL",
         "race_thread_id": "BIGINT NULL",
+        "hall_thread_id": "BIGINT NULL",
+        "hall_message_id": "BIGINT NULL",
+        "hall_title_message_id": "BIGINT NULL",
     },
     "badges": {"removed_at": "DATETIME NULL"},
     "favorites": {"artist": "VARCHAR(100) NULL", "title": "VARCHAR(200) NULL"},

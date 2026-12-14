@@ -298,6 +298,13 @@ class ActivityRepo:
         )
         return {row["snack"]: row["qty"] for row in rows}
 
+    async def empty_snack_packs(self, guild_id: int) -> None:
+        """Empty every member's Snack Pack, bought and won snacks alike."""
+        await self._db.execute(
+            f"DELETE FROM {self._db.t('inventory')} WHERE guild_id = %s",
+            (guild_id,),
+        )
+
     async def add_snack(
         self,
         guild_id: int,

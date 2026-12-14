@@ -1,4 +1,5 @@
-"""Boards: the Status, Leaderboard and ViiBR Vault posts are not for chat.
+"""Boards: the Status, Leaderboard, Hall of Fame and ViiBR Vault posts are not
+for chat.
 
 The posts stay unlocked, since a locked post's buttons and menus don't work
 for members, so Wisp deletes what members type there instead.
@@ -33,6 +34,7 @@ class Board:
 _STATUS: Final = Board("Status", "Wisp's status")
 _LEADERBOARD: Final = Board("Leaderboard", "the leaderboard")
 _VAULT: Final = Board("ViiBR Vault", "window shopping")
+_HALL: Final = Board("Hall of Fame", "the Hall of Fame")
 
 
 def board_for(settings: Settings, channel_id: int) -> Board | None:
@@ -41,6 +43,7 @@ def board_for(settings: Settings, channel_id: int) -> Board | None:
         settings.status_thread_id: _STATUS,
         settings.vault_thread_id: _LEADERBOARD,
         settings.shop_thread_id: _VAULT,
+        settings.hall_thread_id: _HALL,
     }
     return boards.get(channel_id)
 

@@ -107,12 +107,59 @@ class PlayerRepo:
         return [_from_row(row) for row in rows]
 
     async def add_points(self, guild_id: int, user_id: int, points: int) -> None:
-        """Add leaderboard points to both the lifetime total and the balance."""
+        """Pay the member `points` wisp coins.
+
+        They go on the balance, on the lifetime total (the Hall of Fame) and on
+        this life's earnings (the Leaderboard).
+        """
         await self._update(
             guild_id,
             user_id,
             "lifetime_points = lifetime_points + %s, balance = balance + %s",
             (points, points),
+        )
+        await self._earn(guild_id, user_id, points)
+
+    async def _earn(self, guild_id: int, user_id: int, amount: int) -> None:
+        """Note `amount` earned (or, below 0, stripped) in the guild's newest life.
+
+        Nothing is noted before the guild's first life or for no amount.
+        """
+        if amount == 0:
+            return
+        await self._db.execute(
+            f"INSERT INTO {self._db.t('earnings')} "
+            "(guild_id, life_id, user_id, amount) "
+            f"SELECT guild_id, id, %s, %s FROM {self._db.t('lives')} "
+            "WHERE guild_id = %s ORDER BY version DESC LIMIT 1",
+            (user_id, amount, guild_id),
+        )
+
+    async def top_earners(
+        self, guild_id: int, life_id: int, limit: int
+    ) -> list[tuple[int, int]]:
+        """Return (user_id, wisp coins earned) in one life, top earners first.
+
+        Members with nothing earned there, after staff strips, are left out.
+        """
+        rows = await self._db.fetchall(
+            f"SELECT user_id, SUM(amount) AS earned FROM {self._db.t('earnings')} "
+            "WHERE guild_id = %s AND life_id = %s GROUP BY user_id "
+            "HAVING earned > 0 ORDER BY earned DESC, user_id LIMIT %s",
+            (guild_id, life_id, limit),
+        )
+        return [(row["user_id"], int(row["earned"])) for row in rows]
+
+    async def start_fresh(self, guild_id: int, starter_coins: int) -> None:
+        """Begin a new game: every wallet goes back to the start.
+
+        Members who have joined in get `starter_coins` again; everyone else
+        has none. Lifetime totals, bond and everything else stay.
+        """
+        await self._db.execute(
+            f"UPDATE {self._db.t('players')} SET balance = "
+            "CASE WHEN activated_at IS NULL THEN 0 ELSE %s END WHERE guild_id = %s",
+            (starter_coins, guild_id),
         )
 
     async def spend(self, guild_id: int, user_id: int, cost: int) -> bool:
@@ -180,7 +227,10 @@ class PlayerRepo:
         )
 
     async def strip_points(self, guild_id: int, user_id: int, amount: int) -> None:
-        """Take points from the lifetime total and the balance, never below zero."""
+        """Take points from the lifetime total and the balance, never below zero.
+
+        This life's earnings lose them too.
+        """
         await self._update(
             guild_id,
             user_id,
@@ -188,6 +238,7 @@ class PlayerRepo:
             "balance = GREATEST(balance - %s, 0)",
             (amount, amount),
         )
+        await self._earn(guild_id, user_id, -amount)
 
     async def top_lifetime(self, guild_id: int, limit: int) -> list[Player]:
         """Return the players with points, most lifetime points first."""

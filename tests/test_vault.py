@@ -17,7 +17,12 @@ from discord import app_commands
 import app
 from cogs import groups, vault
 from cogs.snacks import ShopButton, SnackPackButton
-from cogs.vault import refresh_vault, render_leaderboard, version_line
+from cogs.vault import (
+    refresh_vault,
+    render_hall_of_fame,
+    render_leaderboard,
+    version_line,
+)
 from db.activity import ActivityRepo
 from db.database import Database
 from db.lives import LifeRepo
@@ -48,7 +53,7 @@ INTRO = [
     FRAME.title("Leaderboard"),
     FRAME.note("Shop the Vault with the button in `/wisp menu`."),
 ]
-PLACES = {"This life": 0, "All time": 1, "Rhyme Duel": 2, "Versions": 3}
+PLACES = {"This life": 0, "Rhyme Duel": 1, "Versions": 2}
 # The longest emoji markup Discord makes, for every emoji of the style.
 LONG_EMOJI_ID = "9" * 19
 
@@ -476,31 +481,76 @@ async def test_leaderboard_has_myras_bars_and_icons_once_uploaded(
     assert lines[-1] == frame.footer
     assert [line for line in lines if line.startswith("## ")] == [
         "## <:boing_bass:1> **THIS LIFE**",
-        "## <:wisp_play:1> **ALL TIME**",
-        "## <:wisp_pause:1> **RHYME DUEL**",
-        "## <:wisp_stop:1> **VERSIONS**",
+        "## <:wisp_play:1> **RHYME DUEL**",
+        "## <:wisp_pause:1> **VERSIONS**",
     ]
     assert_is_a_menu(text, frame, "Leaderboard")
 
 
-async def test_leaderboard_ranks_this_life_and_all_time(bot: app.WispBot) -> None:
+async def test_leaderboard_counts_every_wc_earned_this_life(
+    bot: app.WispBot,
+) -> None:
+    old = await bot.lives.insert(GUILD_ID, make_life(1, Phase.DEAD))
+    await feed_points(bot, old, SECOND_USER, 50, "old")
     life = await bot.lives.insert(
         GUILD_ID, make_life(2, Phase.ALIVE, hatched_ago=timedelta(days=1))
     )
     await feed_points(bot, life, FIRST_USER, 1, "aaaa")
     await feed_points(bot, life, SECOND_USER, 5, "bbbb")
-    await bot.players.add_points(GUILD_ID, FIRST_USER, 200)
-    await bot.players.add_bond(GUILD_ID, FIRST_USER, 150)
+    await bot.players.add_points(GUILD_ID, FIRST_USER, 6)
 
     text = await render_leaderboard(bot, GUILD_ID, NOW)
 
     assert section(text, "This life") == [
-        f" ・1. <@{SECOND_USER}> ・ 5 points",
-        f" ・2. <@{FIRST_USER}> ・ 1 point",
+        f" ・1. <@{FIRST_USER}> ・ 7 WC",
+        f" ・2. <@{SECOND_USER}> ・ 5 WC",
     ]
-    assert section(text, "All time") == [
-        f" ・1. <@{FIRST_USER}> ・ 201 points ・ Friend",
-        f" ・2. <@{SECOND_USER}> ・ 5 points ・ New face",
+    assert "All time" not in text
+
+
+async def test_spending_and_strips_on_the_leaderboard(bot: app.WispBot) -> None:
+    await lay(bot)
+    await bot.players.add_points(GUILD_ID, FIRST_USER, 10)
+    await bot.players.add_points(GUILD_ID, SECOND_USER, 4)
+    assert await bot.players.spend(GUILD_ID, FIRST_USER, 9)
+    await bot.players.strip_points(GUILD_ID, SECOND_USER, 4)
+
+    text = await render_leaderboard(bot, GUILD_ID, NOW)
+
+    assert section(text, "This life") == [f" ・1. <@{FIRST_USER}> ・ 10 WC"]
+
+
+async def test_hall_of_fame_ranks_all_time(bot: app.WispBot) -> None:
+    old = await bot.lives.insert(GUILD_ID, make_life(1, Phase.DEAD))
+    await feed_points(bot, old, FIRST_USER, 200, "old")
+    life = await bot.lives.insert(
+        GUILD_ID, make_life(2, Phase.ALIVE, hatched_ago=timedelta(days=1))
+    )
+    await feed_points(bot, life, FIRST_USER, 1, "aaaa")
+    await feed_points(bot, life, SECOND_USER, 5, "bbbb")
+    await bot.players.add_bond(GUILD_ID, FIRST_USER, 150)
+
+    text = await render_hall_of_fame(bot, GUILD_ID)
+
+    lines = text.splitlines()
+    assert lines[0] == FRAME.title("Hall of Fame")
+    assert lines[-1] == FRAME.footer
+    assert_is_a_menu(text, FRAME, "Hall of Fame")
+    assert lines[3:5] == [
+        f" ・1. <@{FIRST_USER}> ・ 201 WC ・ Friend",
+        f" ・2. <@{SECOND_USER}> ・ 5 WC ・ New face",
+    ]
+
+
+async def test_hall_of_fame_is_tidy_when_empty(bot: app.WispBot) -> None:
+    text = await render_hall_of_fame(bot, GUILD_ID)
+
+    assert text.splitlines() == [
+        FRAME.title("Hall of Fame"),
+        FRAME.note("Every WC earned with every Wisp. It never resets."),
+        "## **ALL TIME**",
+        " ・Nobody has earned WC yet",
+        "### ・https://viibrmusic.com",
     ]
 
 
@@ -530,9 +580,7 @@ async def test_leaderboard_is_empty_but_tidy_for_a_new_server(
     assert text.splitlines() == [
         *INTRO,
         "## **THIS LIFE**",
-        " ・Nobody has fed him yet",
-        "## **ALL TIME**",
-        " ・Nobody has points yet",
+        " ・Nobody has earned WC yet",
         "## **RHYME DUEL**",
         " ・Nobody has dueled him yet",
         "## **VERSIONS**",
@@ -584,7 +632,7 @@ async def test_leaderboard_fits_one_message(
     assert lines[0] == frame.title("Leaderboard")
     assert lines[-1] == frame.footer
     assert_is_a_menu(text, frame, "Leaderboard")
-    assert sum(line.startswith(" ・") and ". <@" in line for line in lines) == 25
+    assert sum(line.startswith(" ・") and ". <@" in line for line in lines) == 15
     version_lines = section(text, "Versions", frame)
     assert 0 < len(version_lines) < len(history)
     assert version_lines[0].startswith(" ・v61 ・ going strong")

@@ -48,6 +48,7 @@ from wisp.rules import (
     HEALTH_STRETCH,
     LAST_EMBER_GIFTS,
     LONELY_PICTURES,
+    STARTER_COINS,
     WANTED_GIFT,
     WELLBEING_STRETCH,
     Stage,
@@ -684,6 +685,10 @@ async def begin_again(bot: "WispBot", guild_id: int, now: datetime) -> Life | No
     (someone pressed first, or the button is stale): then nothing is laid or
     posted. Takes `bot.guild_lock`, so two presses at once lay one egg; it
     must be called outside it.
+
+    Each new egg is a new game: every wallet goes back to the starter coins
+    and every Snack Pack is emptied, while keepsakes, pictures, bond and the
+    Hall of Fame stay. A staff test life starts no new game.
     """
     async with bot.guild_lock(guild_id):
         ended = await bot.lives.current(guild_id)
@@ -691,10 +696,18 @@ async def begin_again(bot: "WispBot", guild_id: int, now: datetime) -> Life | No
             return None
         embers = await _give_last_embers(bot, guild_id, ended, now)
         egg = await _lay_after(bot, guild_id, ended, now)
+        if guild_id not in bot.test_runs:
+            await start_new_game(bot, guild_id)
     house = _House(bot, guild_id)
     await _announce_embers(bot, guild_id, house, embers)
     await _announce_egg(bot, house, egg)
     return egg
+
+
+async def start_new_game(bot: "WispBot", guild_id: int) -> None:
+    """Reset what a new game starts again: wallets and Snack Packs."""
+    await bot.players.start_fresh(guild_id, STARTER_COINS)
+    await bot.activity_log.empty_snack_packs(guild_id)
 
 
 async def _ask_to_begin_again(

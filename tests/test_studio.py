@@ -51,16 +51,18 @@ COMMAND_CHANNEL_ID = 40
 STATUS = "☀️ | STATUS (ʜᴇᴀʟᴛʜ | ᴡᴇʟʟʙᴇɪɴɢ | ʟɪꜰᴇ ꜱᴛᴀɢᴇ)"
 MEALTIME = "🧡 | MEALTIME (ᴡʜᴀᴛ ᴡiꜱᴘ ᴀᴛᴇ)"
 VAULT = "🏆 | LEADERBOARD (ᴡʜᴏ ɪꜱ ᴡɪɴɴɪɴɢ)"
+HALL = "🌟 | HALL OF FAME (ᴀʟʟ ᴛɪᴍᴇ ʟᴇɢᴇɴᴅꜱ)"
 OLD_VAULT = "🔒| The ViiBR Vault"
 JAM = "⚡｜JAM SPACE (ᴡiꜱᴘ'ꜱ ᴍᴜꜱɪᴄ)"
 FAQ = "📙｜WiSP FAQ (ʀᴜʟᴇꜱ | ɪɴꜰᴏ)"
 SHOP = "🛍️ | ViiBR VAULT (ꜱʜᴏᴘ ꜰᴏʀ ᴛᴏʏꜱ | ꜱɴᴀᴄᴋꜱ | ᴇɴᴛᴇʀᴛᴀɪɴᴍᴇɴᴛ)"
 INTERACTION = "🕹️ | INTERACT (ᴘᴏᴋᴇ | ᴘʟᴀʏ | ꜱɴᴀᴄᴋꜱ | ʟᴜɴᴄʜʙᴏx)"
-THREAD_NAMES = (STATUS, MEALTIME, VAULT, JAM, FAQ, SHOP)
+THREAD_NAMES = (STATUS, MEALTIME, VAULT, HALL, JAM, FAQ, SHOP)
 THREAD_TITLES = (
     "Status",
     "Mealtime",
     "Leaderboard",
+    "Hall of Fame",
     "Jam Space",
     "Wisp FAQ",
     "ViiBR Vault",
@@ -69,6 +71,7 @@ OLD_NAMES = (
     "Status",
     "Mealtime",
     OLD_VAULT,
+    "Hall of Fame",
     "The Jam Space",
     "How Wisp Works",
     "Shop",
@@ -76,6 +79,7 @@ OLD_NAMES = (
 BANNERS = {
     MEALTIME: "wisp-studio-rooms/mealtime.png",
     VAULT: "wisp-studio-rooms/leaderboard.png",
+    HALL: "wisp-studio-rooms/halloffame.png",
     JAM: "wisp-studio-rooms/jamspace.png",
     FAQ: "wisp-studio-rooms/faq.png",
     SHOP: "wisp-studio-rooms/viibrvault.png",
@@ -170,6 +174,7 @@ THREAD_ATTRS = (
     "status_thread_id",
     "mealtime_thread_id",
     "vault_thread_id",
+    "hall_thread_id",
     "jam_thread_id",
     "rules_thread_id",
     "shop_thread_id",
@@ -827,7 +832,7 @@ async def test_setup_is_idempotent(bot: app.WispBot, server: FakeServer) -> None
 
     assert server.created_names == list(THREAD_NAMES)
     assert await bot.settings.get(GUILD_ID) == first
-    assert "Studio threads: all six already exist" in sent_text(ctx)
+    assert "Studio threads: all seven already exist" in sent_text(ctx)
     assert server.thread_named(FAQ).edit.await_count == 1
     assert server.messages[server.thread_named(STATUS).id].pin.await_count == 1
     assert house_posts(server) == []
@@ -1449,6 +1454,7 @@ async def test_an_old_how_wisp_works_thread_is_renamed_and_filled(
         STATUS,
         MEALTIME,
         VAULT,
+        HALL,
         JAM,
         SHOP,
     ]
@@ -2244,7 +2250,7 @@ def test_rules_text_fits_with_many_long_feeding_roles() -> None:
 def test_rules_text_names_the_feeding_roles(roles: tuple[int, ...], line: str) -> None:
     text = rules_text(rules.MEAL_POINTS, roles, day=today())
 
-    section = text.split("\nWho can feed him and earn points\n")[1].split("\n\n")[0]
+    section = text.split("\nWho can feed him and earn WC\n")[1].split("\n\n")[0]
     assert section == line
     assert "Active Lounger" not in text
 
@@ -2268,7 +2274,7 @@ def test_rules_text_has_meters_vault_life_and_talking_sections() -> None:
         assert f"\n{heading}\n" in text, heading
     assert "The Lunchbox" not in text
     assert "/wisp vault" in text
-    assert "leaderboard" in text
+    assert "・New Wisp: WC and snacks reset" in text
     assert "Old Fogey" in text
     assert "Last Ember" in text
     assert "coal" in text
@@ -2309,7 +2315,7 @@ def test_rules_text_explains_the_two_meters(
     assert "Rockstar: 80 for 4 days" in wellbeing
     for old in ("Hunger", "Happy", "Care", "drain", "Mood"):
         assert old not in text, old
-    assert "\nWho can feed him and earn points\n" in text
+    assert "\nWho can feed him and earn WC\n" in text
 
 
 def test_rules_text_explains_the_chores(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -2372,7 +2378,7 @@ def test_rules_text_explains_monster_pox_and_the_bigger_meal_limit(
 
     text = rules_text(rules.MEAL_POINTS, day=today())
 
-    assert "・Each link feeds him once, for leaderboard points. Up to 20 a day" in text
+    assert "・Each link feeds him once, for WC. Up to 20 a day" in text
     pox = next(line for line in text.split("\n") if "Monster Pox" in line)
     assert pox.startswith("・Once, as a Baby or Child: Monster Pox")
     assert "before Adult" not in pox
@@ -2387,7 +2393,7 @@ def test_rules_text_does_not_say_talking_earns_no_points() -> None:
 
     assert "no bond or points" not in text
     assert "Talking earns no bond" in text
-    assert "・First chat or poke each day earns 1 point" in text
+    assert "・First chat or poke each day earns 1 WC" in text
 
 
 def test_rules_text_chat_points_come_from_the_rules(
@@ -2395,7 +2401,7 @@ def test_rules_text_chat_points_come_from_the_rules(
 ) -> None:
     monkeypatch.setattr(rules, "CHAT_POINTS", 3)
 
-    assert "・First chat or poke each day earns 3 points" in rules_text(
+    assert "・First chat or poke each day earns 3 WC" in rules_text(
         rules.MEAL_POINTS, day=today()
     )
 

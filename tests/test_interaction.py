@@ -30,7 +30,7 @@ VAULT_LINK = f"https://discord.com/channels/{GUILD_ID}/{SHOP_ID}"
 NO_PING = discord.AllowedMentions.none().to_dict()
 LINES = [
     "Feed Wisp a treat other than a music track!",
-    "Poke Wisp to earn engagement points and Wisp Coins!",
+    "Poke Wisp to earn Wisp Coins!",
     "Visit the ViiBR Vault to buy presents and vanity roles!",
     "Check your Snack Pack items here or check your personal storage locker",
     "Play games with Wisp!",

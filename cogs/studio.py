@@ -135,7 +135,7 @@ def rules_text(
     sick_hours = rules.SICK_FOR // timedelta(hours=1)
     pox_minutes = rules.POX_HEALED_PER_MEAL_POINT // timedelta(minutes=1)
     health_hours = rules.HEALTH_STRETCH // timedelta(hours=1)
-    chat_points = count(rules.CHAT_POINTS, "point")
+    chat_points = f"{rules.CHAT_POINTS} WC"
     rockstar_days = rules.ROCKSTAR_WELLBEING_FOR // timedelta(days=1)
     nap_times = ", ".join(timestamp(start) for start in nap_starts_on(day))
     return "\n".join(
@@ -143,14 +143,13 @@ def rules_text(
             "♪ Quick rules (current numbers)",
             "One Wisp per server: share music and he grows.",
             divider,
-            "Who can feed him and earn points",
+            "Who can feed him and earn WC",
             f"・Anyone with {feeders} who opened /wisp board",
             "",
             "What counts",
             "・Links in the track drop:",
             *meals,
-            "・Each link feeds him once, for leaderboard points. "
-            f"Up to {daily_cap} a day",
+            "・Each link feeds him once, for WC. " f"Up to {daily_cap} a day",
             "",
             "His meters",
             "・Health: tracks, cleanups. A track fills more when fewer feed. "
@@ -196,6 +195,7 @@ def rules_text(
             f"{rules.COAL_EGG_FOOD} of {rules.EGG_FOOD_NEEDED} fed",
             f"・That life's top {count(rules.LAST_EMBER_GIFTS, 'sharer')} get his "
             "Last Ember, unless he was neglected",
+            "・New Wisp: WC and snacks reset",
             f"・Once, as a Baby or Child: Monster Pox, {sick_hours} h max, "
             f"{pox_minutes} min off per meal point. He can't die, tracks count up "
             f"to {sick_cap} a day",
@@ -205,7 +205,7 @@ def rules_text(
             f"・First chat or poke each day earns {chat_points}",
             "",
             "Fair play",
-            "・No fake links; staff strip points. Names max " f"{rules.NAME_MAX} chars",
+            "・No fake links; staff strip WC. Names max " f"{rules.NAME_MAX} chars",
             f"{_ban_line()}",
         ]
     )
@@ -301,6 +301,15 @@ STUDIO_THREADS: tuple[StudioThread, ...] = (
         "The Leaderboard is opening.",
         message_attr="vault_message_id",
         image=f"{BANNERS}/leaderboard.png",
+        pin_card=False,
+    ),
+    StudioThread(
+        "hall_thread_id",
+        "🌟 | HALL OF FAME (ᴀʟʟ ᴛɪᴍᴇ ʟᴇɢᴇɴᴅꜱ)",
+        "Hall of Fame",
+        "The Hall of Fame is opening.",
+        message_attr="hall_message_id",
+        image=f"{BANNERS}/halloffame.png",
         pin_card=False,
     ),
     StudioThread(
