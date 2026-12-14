@@ -11,7 +11,7 @@
   strips do. Rhyme Duel and Versions stay. All time moved off this card.
 - **Hall of Fame:** a new Studio post with its own card, the all time top
   ten and their bond tier. Banner: `ASSETS/wisp-studio-rooms/halloffame.png`
-  (Myra's art; the post shows without it until it is added).
+  (Myra's art). Run `!wisp setup` once after this is live to make the post.
 - **New game:** each Begin again resets every wallet to the starter coins
   (0 for members who never opened /wisp board) and empties every Snack Pack.
   Keepsakes, pictures, bond and Hall of Fame totals stay. A staff test life
