@@ -1146,8 +1146,9 @@ async def test_death_posts_died_then_asks_and_lays_no_egg(
 
     dead = await current_life(bot)
     assert (dead.version, dead.phase) == (1, Phase.DEAD)
-    died, question = house_texts(server)
+    died, bach, question = house_texts(server)
     assert mentions_version(died, 1)
+    assert bach == ""
     assert question == BEGIN_AGAIN
     card = server.card_edit.await_args.kwargs
     assert card_text(card) == WAITING
@@ -1229,7 +1230,7 @@ async def test_a_cold_egg_waits_and_the_next_egg_takes_the_next_version(
 
     cold = await current_life(bot)
     assert (cold.version, cold.phase, cold.ended_at) == (1, Phase.COLD, NOW)
-    assert len(house_texts(server)) == 2
+    assert len(house_texts(server)) == 3
     assert await bot.lives.next_version(GUILD_ID) == 2
 
     await press_begin(bot, server, staff_member())

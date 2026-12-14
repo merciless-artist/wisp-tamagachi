@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-14 ("i'll be bach" after every ending)
+
+- **Asked:** Myra: after Wisp dies each time, before it asks to start again,
+  have him drop her "i'll be bach" picture.
+- **Rule:** every ending (death, a cold egg, a farewell) posts
+  `ASSETS/events/ill_be_bach.png` on its own, no words and no title, after
+  any Last Embers and right before the Begin again question. With the file
+  missing, nothing extra is posted.
+
 ## 2026-12-13 (Landmine coin flip in the Music Fest race)
 
 - **Asked:** Myra (decided 2026-12-06, built now): a racer who hits the
