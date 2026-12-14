@@ -252,10 +252,11 @@ _MENU: Final[tuple[tuple[str, tuple[_Entry, ...]], ...]] = (
         ),
     ),
     (
-        "Races and tests",
+        "Tests",
         (
-            _Entry(("race",), "Start a real race now, outside the schedule."),
-            _Entry(("racetest",), "A test race: no ping, one racer is enough."),
+            # The race is turned off for now; put these back with "cogs.race".
+            # _Entry(("race",), "Start a real race now, outside the schedule."),
+            # _Entry(("racetest",), "A test race: no ping, one racer is enough."),
             _Entry(("testlife",), "Play a test life on the real WiSP."),
             _Entry(("testdrawing",), "WiSP draws one picture right here."),
         ),
