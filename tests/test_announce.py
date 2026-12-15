@@ -937,6 +937,34 @@ async def test_neglect_death_gives_no_gifts_and_begins_again_with_a_fresh_egg(
         assert await embers(bot, user_id) == []
 
 
+@pytest.mark.parametrize(
+    ("phase", "event"),
+    [
+        (Phase.DEAD, EventKind.DIED),
+        (Phase.COLD, EventKind.EGG_COLD),
+        (Phase.PASSED, EventKind.FAREWELL),
+    ],
+)
+async def test_every_ending_drops_ill_be_bach_right_before_the_question(
+    bot: app.WispBot, server: FakeServer, assets: Path, phase: Phase, event: EventKind
+) -> None:
+    add_image(assets, "events", "ill_be_bach")
+    await ended_life(bot, phase)
+
+    await post_events(bot, GUILD_ID, [Event(event)])
+
+    *_, bach, question = server.house.send.await_args_list
+    assert bach.args[0] == ""
+    assert bach.kwargs["file"].filename == "ill_be_bach.png"
+    assert "view" not in bach.kwargs
+    assert sends_without_pinging(bach.kwargs)
+    assert asks_to_begin_again(question)
+
+
+def test_ill_be_bach_picture_is_in_the_assets() -> None:
+    assert (art.ASSETS_DIR / "events" / "ill_be_bach.png").is_file()
+
+
 async def test_first_life_is_a_fresh_egg_without_asking(
     bot: app.WispBot, server: FakeServer, assets: Path
 ) -> None:
