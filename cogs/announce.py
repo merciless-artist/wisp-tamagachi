@@ -146,6 +146,11 @@ def _lonely_image(stage: Stage) -> Path | None:
     return None if name is None else moment_image(name)
 
 
+def ill_be_bach_image() -> Path | None:
+    """Myra's "i'll be bach" picture he drops after every ending, or None."""
+    return asset_image(ASSETS_DIR / "events", "ill_be_bach")
+
+
 def keepsake_image(kind: KeepsakeKind) -> Path | None:
     """Return a keepsake's picture when it exists, or None for text only."""
     return asset_image(ASSETS_DIR / "keepsakes", kind.value)
@@ -716,7 +721,8 @@ async def _ask_to_begin_again(
     """Give an ended life's Last Embers, then ask staff whether to begin again.
 
     Nothing happens while the current life goes on. The goodbyes are written
-    after the lock is released, since AI calls take seconds.
+    after the lock is released, since AI calls take seconds. Right before the
+    question he drops his "i'll be bach" picture on its own, when it exists.
     """
     async with bot.guild_lock(guild_id):
         ended = await bot.lives.current(guild_id)
@@ -724,6 +730,8 @@ async def _ask_to_begin_again(
             return
         embers = await _give_last_embers(bot, guild_id, ended, now)
     await _announce_embers(bot, guild_id, house, embers)
+    if (bach := ill_be_bach_image()) is not None:
+        await house.say("", bach)
     await house.say(BEGIN_AGAIN, view=begin_view())
 
 
