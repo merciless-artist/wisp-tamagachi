@@ -75,7 +75,9 @@ EXTENSIONS: tuple[str, ...] = (
     "cogs.wisp_lunchbox",
     "cogs.craving",
     "cogs.slots",
-    "cogs.race",
+    # Music Fest Race is turned off for now (Myra, Dec 14). Uncomment to bring
+    # it back: the race loop, its staff commands and its buttons all come back.
+    # "cogs.race",
     "cogs.rhyme_duel",
     "cogs.interaction",
     "cogs.feeding",
