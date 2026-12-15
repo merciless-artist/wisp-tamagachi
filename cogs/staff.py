@@ -244,7 +244,7 @@ _MENU: Final[tuple[tuple[str, tuple[_Entry, ...]], ...]] = (
         (
             _Entry(("punish",), "Give their next offense and its ban."),
             _Entry(("unban",), "End their ban. Their offense count stays."),
-            _Entry(("strip",), "Take points away, never below 0."),
+            _Entry(("strip",), "Take WC away, never below 0."),
             _Entry(
                 ("resetname",),
                 "Clear their name and post a new name button in the House.",

@@ -1005,9 +1005,9 @@ _BANNED = (
 )
 
 _NOT_ENOUGH_POINTS = (
-    "not enough points for that one, {name}. drop a track and come back",
+    "not enough WC for that one, {name}. drop a track and come back",
     "your pockets are empty, {name}. the Vault doesn't run tabs",
-    "I love the thought, {name}. the Vault wants points though",
+    "I love the thought, {name}. the Vault wants WC though",
     "can't afford that yet. share some music and we'll talk",
     "{name}, your coin purse just echoed. go post a song",
 )

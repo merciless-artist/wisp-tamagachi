@@ -2177,3 +2177,49 @@ async def test_a_moment_that_cannot_be_saved_is_reported_and_still_announced(
     report, post = [call.args[0] for call in server.house.send.await_args_list]
     assert report.startswith("Error in saving a moment of Wisp's life")
     assert said(post, Moment.RECOVERED)
+
+
+# ---
+# A new game
+# ---
+
+
+async def test_begin_again_starts_a_new_game_and_keeps_the_hall_of_fame(
+    bot: app.WispBot, server: FakeServer, assets: Path
+) -> None:
+    life = await ended_life(bot, Phase.PASSED)
+    await known_sharers(bot, server, life)
+    now = discord.utils.utcnow()
+    await bot.players.activate(GUILD_ID, MEMBER, now, coins=rules.STARTER_COINS)
+    await bot.players.add_points(GUILD_ID, MEMBER, 40)
+    await bot.players.add_points(GUILD_ID, NAMELESS, 12)
+    await bot.activity_log.add_snack(GUILD_ID, MEMBER, "sine", 2)
+    await bot.activity_log.add_snack(GUILD_ID, NAMELESS, "sine", 1, won=True)
+
+    egg = await begin_again(bot, GUILD_ID, now)
+
+    assert egg is not None
+    member = await bot.players.get(GUILD_ID, MEMBER)
+    nameless = await bot.players.get(GUILD_ID, NAMELESS)
+    assert member.balance == rules.STARTER_COINS
+    assert nameless.balance == 0
+    assert (member.lifetime_points, nameless.lifetime_points) == (40, 12)
+    assert await bot.activity_log.inventory(GUILD_ID, MEMBER) == {}
+    assert await bot.activity_log.inventory(GUILD_ID, NAMELESS) == {}
+    assert await embers(bot, MEMBER) == ["Wisp v3's Last Ember"]
+    assert egg.id is not None
+    assert await bot.players.top_earners(GUILD_ID, egg.id, 10) == []
+
+
+async def test_a_staff_test_egg_starts_no_new_game(
+    bot: app.WispBot, server: FakeServer, assets: Path
+) -> None:
+    await ended_life(bot, Phase.PASSED)
+    await bot.players.add_points(GUILD_ID, MEMBER, 40)
+    await bot.activity_log.add_snack(GUILD_ID, MEMBER, "sine", 2)
+    bot.test_runs[GUILD_ID] = LifeTestRun(GUILD_ID, MEMBER, "Runner")
+
+    assert await begin_again(bot, GUILD_ID, discord.utils.utcnow()) is not None
+
+    assert (await bot.players.get(GUILD_ID, MEMBER)).balance == 40
+    assert await bot.activity_log.inventory(GUILD_ID, MEMBER) == {"sine": 2}

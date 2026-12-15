@@ -63,11 +63,9 @@ def pay_text(landed: Spin, viibr: bool, points: int) -> str:
     if landed.result is Result.LOSS:
         return "no luck this time"
     if not viibr:
-        return f"+{points} points"
+        return f"+{points} WC"
     multiplier = float(SLOT_VIIBR_MULTIPLIER)
-    return (
-        f"+{landed.base_points} points x{multiplier:g} ViiBR bonus = +{points} points"
-    )
+    return f"+{landed.base_points} WC x{multiplier:g} ViiBR bonus = +{points} WC"
 
 
 def spins_left_text(earned: int, used: int, now: datetime) -> str:

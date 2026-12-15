@@ -410,14 +410,14 @@ async def test_strip_never_negative(bot: app.WispBot) -> None:
     player = await bot.players.get(GUILD_ID, MEMBER_ID)
     assert (player.lifetime_points, player.balance) == (0, 0)
     reply, _second = replies(ctx)
-    assert reply == "♪ Took 5 points from <@1>."
+    assert reply == "♪ Took 5 WC from <@1>."
 
 
 async def test_strip_one_point_is_singular(bot: app.WispBot) -> None:
     ctx = make_ctx(bot)
     await run(discipline.strip, ctx, make_member(), 1)
     (reply,) = replies(ctx)
-    assert reply == "♪ Took 1 point from <@1>."
+    assert reply == "♪ Took 1 WC from <@1>."
 
 
 # ---

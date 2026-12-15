@@ -1,5 +1,25 @@
 # Changelog
 
+## 2026-12-14 (Fresh game each life, Hall of Fame)
+
+- **Asked:** Myra: everything members do counts toward the leaderboard. Each
+  new Wisp is a fresh game with its own leaderboard; Wisp still remembers
+  players, and the all time totals go in a Hall of Fame.
+- **Leaderboard:** "This life" now ranks every WC earned in the current life
+  (feeding, chores, games, slots, Name That Song, medicine, the daily chat or
+  poke), from the new `earnings` table. Spending never lowers it; staff
+  strips do. Rhyme Duel and Versions stay. All time moved off this card.
+- **Hall of Fame:** a new Studio post with its own card, the all time top
+  ten and their bond tier. Banner: `ASSETS/wisp-studio-rooms/halloffame.png`
+  (Myra's art). Run `!wisp setup` once after this is live to make the post.
+- **New game:** each Begin again resets every wallet to the starter coins
+  (0 for members who never opened /wisp board) and empties every Snack Pack.
+  Keepsakes, pictures, bond and Hall of Fame totals stay. A staff test life
+  resets nothing.
+- **Wording:** members see "WC" instead of "points" for coins (rules post,
+  slots, strip, Poke panel, not-enough lines). Rhyme Duel scores are still
+  points. Slot gifs still say points in the art.
+
 ## 2026-12-14 (Slot machine)
 
 - **Asked:** Myra: a slot machine button. Each of a member's first 3 tracks

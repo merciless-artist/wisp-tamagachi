@@ -123,7 +123,7 @@ async def unban(ctx: StaffContext, member: discord.Member) -> None:
     )
 
 
-@commands.command(name="strip", usage="@member <points>")
+@commands.command(name="strip", usage="@member <amount>")
 async def strip(
     ctx: StaffContext,
     member: discord.Member,
@@ -133,7 +133,7 @@ async def strip(
     if await _refuse_bot(ctx, member):
         return
     await ctx.bot.players.strip_points(guild_of(ctx).id, member.id, points)
-    await reply(ctx, f"♪ Took {count(points, 'point')} from {member.mention}.")
+    await reply(ctx, f"♪ Took {points} WC from {member.mention}.")
 
 
 @commands.command(name="resetname", usage="@member")

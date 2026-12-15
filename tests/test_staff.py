@@ -652,7 +652,7 @@ async def test_setup(
         f"・Wisp's Studio: <#{STUDIO_ID}>\n"
         f"・Track drop: <#{TRACKS_ID}>\n"
         "・General chat: off\n"
-        "・Studio threads: all six already exist\n"
+        "・Studio threads: all seven already exist\n"
         "・No feeding roles yet, so nobody can feed Wisp. "
         "Add one with !wisp roles add @role.\n"
         "・No helper role yet, so nobody is pinged when Wisp needs a hand. "
@@ -1168,9 +1168,9 @@ async def test_unban_strip_and_resetname(
     assert (player.balance, player.name) == (6, None)
     assert sent(server.here) == [
         f"♪ {mention} can play with Wisp again. Their offense count stays at 1.",
-        f"♪ Took 4 points from {mention}.",
-        "♪ Usage: !wisp strip @member <points>",
-        "♪ Usage: !wisp strip @member <points>",
+        f"♪ Took 4 WC from {mention}.",
+        "♪ Usage: !wisp strip @member <amount>",
+        "♪ Usage: !wisp strip @member <amount>",
         f"♪ Wisp forgot {mention}'s name. A new name button is in his House.",
         "♪ Usage: !wisp unban @member",
     ]

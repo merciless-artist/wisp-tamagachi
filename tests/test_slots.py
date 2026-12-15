@@ -100,11 +100,8 @@ def test_a_spin_pays_about_one_point_and_mostly_loses() -> None:
 
 def test_pay_text() -> None:
     assert pay_text(LOSS, viibr=True, points=0) == "no luck this time"
-    assert pay_text(CD_WIN, viibr=False, points=3) == "+3 points"
-    assert (
-        pay_text(CD_WIN, viibr=True, points=5)
-        == "+3 points x1.5 ViiBR bonus = +5 points"
-    )
+    assert pay_text(CD_WIN, viibr=False, points=3) == "+3 WC"
+    assert pay_text(CD_WIN, viibr=True, points=5) == "+3 WC x1.5 ViiBR bonus = +5 WC"
 
 
 def test_spins_left_text() -> None:
@@ -281,7 +278,7 @@ async def test_a_spin_posts_its_gif_and_pays(
     await slots.start_slots(interaction)
     (sent,) = server.sends()
     assert sent.args[0] == (
-        f"♪ <@{USER_ID}> spun the slots ・ +3 points\n"
+        f"♪ <@{USER_ID}> spun the slots ・ +3 WC\n"
         "Feed Wisp another track for another spin."
     )
     assert sent.kwargs["file"].filename == "win-cd.gif"
@@ -297,7 +294,7 @@ async def test_a_viibr_spin_pays_the_bonus_and_offers_another(
     lands.append(CD_WIN)
     await slots.start_slots(make_interaction(bot, server))
     (sent,) = server.sends()
-    assert "+3 points x1.5 ViiBR bonus = +5 points\n1 spin left today." in sent.args[0]
+    assert "+3 WC x1.5 ViiBR bonus = +5 WC\n1 spin left today." in sent.args[0]
     (again,) = sent.kwargs["view"].children
     assert isinstance(again, SpinAgainButton)
     assert again.user_id == USER_ID
@@ -315,7 +312,7 @@ async def test_spin_again_uses_the_next_tracks_spin(
     pressed.edit_original_response.assert_awaited_once_with(view=None)
     first, second = server.sends()
     assert "no luck this time" in first.args[0]
-    assert "+3 points\n" in second.args[0]
+    assert "+3 WC\n" in second.args[0]
     assert replies(pressed) == []
     assert await points(bot) == 3
 

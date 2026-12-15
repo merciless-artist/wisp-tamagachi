@@ -33,7 +33,7 @@ def interaction_lines() -> list[tuple[str, discord.ui.Item[Any]]]:
     """Myra's lines, in order, each with the button under it."""
     return [
         ("Feed Wisp a treat other than a music track!", FeedButton()),
-        ("Poke Wisp to earn engagement points and Wisp Coins!", PokeButton("Poke")),
+        ("Poke Wisp to earn Wisp Coins!", PokeButton("Poke")),
         (
             "Visit the ViiBR Vault to buy presents and vanity roles!",
             ShopButton(_VAULT_LABEL),

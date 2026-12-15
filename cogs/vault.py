@@ -41,6 +41,14 @@ _CARD: Final = HeadedCard(
     post="Leaderboard",
     pinned=False,
 )
+_HALL_TITLE: Final = "Hall of Fame"
+_HALL_CARD: Final = HeadedCard(
+    title_attr="hall_title_message_id",
+    card_attr="hall_message_id",
+    label="Hall of Fame card",
+    post="Hall of Fame",
+    pinned=False,
+)
 _NO_PING: Final = discord.AllowedMentions.none()
 
 # ---
@@ -92,36 +100,36 @@ def version_line(life: Life, now: datetime) -> str:
             return prefix + " ・ ".join(facts)
 
 
+def _wc(amount: int) -> str:
+    """An amount of wisp coins as the boards show it: `12 WC`."""
+    return f"{amount} WC"
+
+
 async def render_leaderboard(
     bot: "WispBot", guild_id: int, now: datetime, *, private: bool = False
 ) -> str:
-    """Build the Leaderboard card in WiSP's Favorites style: two top tens, top
-    rhymers, then every version but staff test lives.
+    """Build the Leaderboard card in WiSP's Favorites style: this game's top
+    ten, top rhymers, then every version but staff test lives.
 
-    The history is trimmed from the oldest end so the text fits one layout
-    message; the footer line always closes it. `private` is the copy
-    `/wisp board` sends, whose intro points at its own buttons.
+    Each life is a fresh game, so the top ten counts only the wisp coins
+    earned in the current life, from everything that pays them. The all time
+    totals are the Hall of Fame's (`render_hall_of_fame`). The history is
+    trimmed from the oldest end so the text fits one layout message; the
+    footer line always closes it. `private` is the copy `/wisp board` sends,
+    whose intro points at its own buttons.
     """
     frame = frame_of(bot.emoji)
     history = await bot.lives.history(guild_id)
     current_id = history[0].id if history else None
     this_life = (
-        await bot.activity_log.top_this_life(guild_id, current_id, LEADERBOARD_SIZE)
+        await bot.players.top_earners(guild_id, current_id, LEADERBOARD_SIZE)
         if current_id is not None
         else []
     )
-    all_time = await bot.players.top_lifetime(guild_id, LEADERBOARD_SIZE)
     this_life_lines = [
-        frame.item(f"{place}. <@{user_id}> ・ {count(points, 'point')}")
-        for place, (user_id, points) in enumerate(this_life, start=1)
-    ] or [frame.item("Nobody has fed him yet")]
-    all_time_lines = [
-        frame.item(
-            f"{place}. <@{player.user_id}> ・ {count(player.lifetime_points, 'point')}"
-            f" ・ {tier_for(player.bond)}"
-        )
-        for place, player in enumerate(all_time, start=1)
-    ] or [frame.item("Nobody has points yet")]
+        frame.item(f"{place}. <@{user_id}> ・ {_wc(earned)}")
+        for place, (user_id, earned) in enumerate(this_life, start=1)
+    ] or [frame.item("Nobody has earned WC yet")]
     rhymers = await bot.players.top_rhyme(guild_id, RHYME_LEADERBOARD_SIZE)
     rhyme_lines = [
         frame.item(
@@ -134,11 +142,9 @@ async def render_leaderboard(
         _intro(frame, private),
         frame.heading("This life", 0),
         *this_life_lines,
-        frame.heading("All time", 1),
-        *all_time_lines,
-        frame.heading("Rhyme Duel", 2),
+        frame.heading("Rhyme Duel", 1),
         *rhyme_lines,
-        frame.heading("Versions", 3),
+        frame.heading("Versions", 2),
     ]
     versions = [
         frame.item(version_line(life, now)) for life in history if not life.is_test
@@ -146,10 +152,39 @@ async def render_leaderboard(
     return fit(head, versions, [frame.footer], LAYOUT_TEXT_LIMIT)
 
 
+async def render_hall_of_fame(bot: "WispBot", guild_id: int) -> str:
+    """Build the Hall of Fame card: the all time top earners, kept across lives.
+
+    It counts every wisp coin a member has earned with every Wisp; spending
+    never lowers it, and a new game does not reset it.
+    """
+    frame = frame_of(bot.emoji)
+    all_time = await bot.players.top_lifetime(guild_id, LEADERBOARD_SIZE)
+    lines = [
+        frame.item(
+            f"{place}. <@{player.user_id}> ・ {_wc(player.lifetime_points)}"
+            f" ・ {tier_for(player.bond)}"
+        )
+        for place, player in enumerate(all_time, start=1)
+    ] or [frame.item("Nobody has earned WC yet")]
+    head = [
+        frame.title(_HALL_TITLE),
+        frame.note("Every WC earned with every Wisp. It never resets."),
+        frame.heading("All time", 0),
+        *lines,
+    ]
+    return fit(head, [], [frame.footer], LAYOUT_TEXT_LIMIT)
+
+
 async def refresh_vault(bot: "WispBot", guild_id: int) -> None:
-    """Repost the Leaderboard card at the bottom of its thread if its text changed."""
+    """Repost the Leaderboard and Hall of Fame cards at the bottom of their
+    threads where their text changed."""
     text = await render_leaderboard(bot, guild_id, discord.utils.utcnow())
     await repost_headed_in_thread(bot, guild_id, "vault_thread_id", text, _CARD)
+    settings = await bot.settings.get(guild_id)
+    if settings.hall_thread_id is not None:
+        hall = await render_hall_of_fame(bot, guild_id)
+        await repost_headed_in_thread(bot, guild_id, "hall_thread_id", hall, _HALL_CARD)
 
 
 # ---

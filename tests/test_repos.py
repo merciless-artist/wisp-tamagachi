@@ -546,6 +546,51 @@ async def test_points_add_to_lifetime_and_balance(db: Database) -> None:
     assert (await repo.get(OTHER_GUILD, USER)).balance == 0
 
 
+async def test_earnings_count_in_the_newest_life_only(db: Database) -> None:
+    repo = PlayerRepo(db)
+    lives = LifeRepo(db)
+    await repo.add_points(GUILD, USER, 4)
+    first = await lives.insert(GUILD, new_egg(1, NOW))
+    await repo.add_points(GUILD, USER, 5)
+    await repo.add_points(GUILD, OTHER_USER, 9)
+    second = await lives.insert(GUILD, new_egg(2, NOW))
+    await repo.add_points(GUILD, USER, 3)
+    await repo.strip_points(GUILD, OTHER_USER, 1)
+    await repo.add_points(OTHER_GUILD, USER, 50)
+    assert first.id is not None and second.id is not None
+    assert await repo.top_earners(GUILD, first.id, 10) == [
+        (OTHER_USER, 9),
+        (USER, 5),
+    ]
+    assert await repo.top_earners(GUILD, second.id, 10) == [(USER, 3)]
+    assert await repo.top_earners(GUILD, second.id, 0) == []
+    assert (await repo.get(GUILD, USER)).lifetime_points == 12
+
+
+async def test_start_fresh_resets_wallets_to_the_starter_coins(db: Database) -> None:
+    repo = PlayerRepo(db)
+    await repo.activate(GUILD, USER, NOW, coins=30)
+    await repo.add_points(GUILD, USER, 20)
+    await repo.add_points(GUILD, OTHER_USER, 7)
+    await repo.add_points(OTHER_GUILD, USER, 7)
+    await repo.start_fresh(GUILD, 30)
+    joined = await repo.get(GUILD, USER)
+    assert (joined.balance, joined.lifetime_points) == (30, 20)
+    assert (await repo.get(GUILD, OTHER_USER)).balance == 0
+    assert (await repo.get(OTHER_GUILD, USER)).balance == 7
+
+
+async def test_empty_snack_packs_empties_one_guild(db: Database) -> None:
+    repo = ActivityRepo(db)
+    await repo.add_snack(GUILD, USER, "sine", 2)
+    await repo.add_snack(GUILD, OTHER_USER, "sine", 1, won=True)
+    await repo.add_snack(OTHER_GUILD, USER, "sine", 3)
+    await repo.empty_snack_packs(GUILD)
+    assert await repo.inventory(GUILD, USER) == {}
+    assert await repo.inventory(GUILD, OTHER_USER) == {}
+    assert await repo.inventory(OTHER_GUILD, USER) == {"sine": 3}
+
+
 async def test_spend_refuses_overdraft(db: Database) -> None:
     repo = PlayerRepo(db)
     await repo.add_points(GUILD, USER, 5)
