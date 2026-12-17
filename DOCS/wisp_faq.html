@@ -127,7 +127,7 @@ footer { color: var(--muted); font-size: .9rem; border-top: 1px solid var(--line
       <p>In a category with two channels:</p>
       <ul>
         <li><strong>Wisp's House</strong> is a text channel. You hang out with him there, and his big moments happen there: hatching, growing up, warnings, goodbyes and his chores.</li>
-        <li><strong>Wisp's Studio</strong> is a forum with six posts: <em>Status</em> (his live card), <em>Mealtime</em> (every track that fed him), <em>Leaderboard</em> (the leaderboard and Wisp's past versions), <em>Jam Space</em>, <em>Wisp FAQ</em>, which answers your questions about how Wisp works, and <em>ViiBR Vault</em>, pictures of what his shop sells.</li>
+        <li><strong>Wisp's Studio</strong> is a forum with seven posts: <em>Status</em> (his live card), <em>Mealtime</em> (every track that fed him), <em>Leaderboard</em> (this life's leaderboard and Wisp's past versions), <em>Hall of Fame</em> (the all-time top earners, never reset), <em>Jam Space</em>, <em>Wisp FAQ</em>, which answers your questions about how Wisp works, and <em>ViiBR Vault</em>, pictures of what his shop sells.</li>
       </ul>
     </div>
     <div class="qa">
@@ -273,7 +273,7 @@ footer { color: var(--muted); font-size: .9rem; border-top: 1px solid var(--line
     </div>
     <div class="qa">
       <h3>How do gifts work?</h3>
-      <p>Each stage has its own gifts, sold in the Vault under This Stage: <strong>Alien Dolls</strong> for a Baby, <strong>Tamagotchis</strong> for a Child, <strong>Games</strong> for a Teen, <strong>Books</strong> for an Adult and <strong>Pastimes</strong> for an Old Fogey. A Rockstar has his magazine covers instead. A gift costs 15 WC, and it's a gamble: he keeps the first gift of a day half the time, warms up with every gift he passes on, and always keeps the third. Every gift you buy fills his Wellbeing by 8, whether he keeps it or not.</p>
+      <p>Each stage has its own gifts, sold in the Vault under This Stage: <strong>Alien Dolls</strong> for a Baby, <strong>Tamagotchis</strong> for a Child, <strong>Games</strong> for a Teen, <strong>Books</strong> for an Adult and <strong>Pastimes</strong> for an Old Fogey. A Rockstar has his magazine covers instead. A gift costs 15 WC, and it's a gamble: he keeps the first gift of a day half the time, warms up with every gift he passes on, and always keeps the third. Every gift you buy fills his Wellbeing by 8, whether he keeps it or not. If he passes on it, the 15 WC is still spent.</p>
       <ul>
         <li><strong>He likes it:</strong> it goes into his lunchbox with your name on it, and nobody can give it to him again this life. You get +5 bond.</li>
         <li><strong>He doesn't:</strong> it goes back to the Vault. Your coins are spent either way.</li>
@@ -459,6 +459,20 @@ footer { color: var(--muted); font-size: .9rem; border-top: 1px solid var(--line
       <p><span class="cmd">/wisp play craving</span>, or <em>Play</em> then <em>Wisp's Craving</em>, is a once-a-day snack guess in your room. He's craving one of the Vault snacks and gives you hints; you get 3 guesses, and 5 minutes for each. Guess it and that snack goes into your Snack Pack free. Win or lose, it raises his Wellbeing and your bond, and he remembers what he craved.</p>
     </div>
     <div class="qa">
+      <h3>How do the slots work?</h3>
+      <p>Each of your first 3 tracks of the day that feeds Wisp earns you one spin. Press <em>Slots</em> under <em>Play</em> in <span class="cmd">/wisp menu</span>, or type <span class="cmd">/wisp play slots</span>, and the spin plays out in your room.</p>
+      <ul>
+        <li>Three of a kind wins WC: 1 to 5, depending on the picture. Three ViiBR logos is the jackpot, 10 WC.</li>
+        <li>The bomb is wild and stands in for the third picture, except for the jackpot.</li>
+        <li>A spin you earned with a viibrmusic.com track pays 1.5 times as much, rounded up.</li>
+        <li>Spins you don't use are gone when the day resets.</li>
+      </ul>
+    </div>
+    <div class="qa">
+      <h3>What's Name That Song?</h3>
+      <p>When Wisp is in a bad mood, he sometimes sneaks a real song lyric into what he says, with a <em>Name that song</em> menu under it. Anyone who has run <span class="cmd">/wisp board</span> gets one guess, and the first right answer wins 3 WC. It happens from Child on, at most every 30 minutes, and the round closes after 2 hours.</p>
+    </div>
+    <div class="qa">
       <h3>What's the Music Fest race?</h3>
       <p><strong>The race is paused for now.</strong> Wisp isn't running any races at the moment. It'll be back, and this is how it works when it is.</p>
       <p>About once a day, taking turns between a European evening and an American one, Wisp wants a ride to the Music Fest in town. Once he's a Teen or older, he posts an invite in his House and tags the Caretakers 5 minutes before the start, then once more a minute before: press <em>Join</em> any time until it starts. It needs at least 3 racers (up to 8) and plays out in the <em>Music Fest Races</em> thread. Once 3 have joined, anyone can press <em>Start now</em> to go early. The first to the Fest wins a song Wisp makes for them, dropped in their storage locker and in <em>Jam Space</em>.</p>
@@ -524,7 +538,8 @@ footer { color: var(--muted); font-size: .9rem; border-top: 1px solid var(--line
             <tr><td><code>!wisp food</code></td><td>Changes how many meal points a viibrmusic.com or Suno track is worth</td></tr>
             <tr><td><code>!wisp faq</code> (or <code>/wispadmin faq</code>)</td><td>Rebuilds this FAQ thread</td></tr>
             <tr><td><code>!wisp freeze</code> · <code>unfreeze</code></td><td>Pauses his meters, chores and age (holidays, outages)</td></tr>
-            <tr><td><code>!wisp begin</code></td><td>Lays the next egg after an ending, like the Begin again button</td></tr>
+            <tr><td><code>!wisp begin</code></td><td>Lays the next egg after an ending, like the Begin again button. On a new server it lays his first life</td></tr>
+            <tr><td><code>!wisp launch</code></td><td>When his first life starts on a new server, and its name (like Beta). Alone, it shows what's still missing. Until then he lays no egg, so he can be set up quietly</td></tr>
             <tr><td><code>!wisp testlife</code></td><td>Plays one whole life on the real Wisp, step by step, so staff can see everything. It ends the current Wisp first, after a <code>confirm</code></td></tr>
             <tr><td><code>!wisp testdrawing</code></td><td>Draws one picture right where you type it, with the prompt it used. Add <code>@member</code> and a stage (like <code>rockstar</code>) if you want. Not counted, no ping</td></tr>
             <tr><td><code>!wisp punish</code> · <code>unban</code></td><td>The ban ladder</td></tr>
