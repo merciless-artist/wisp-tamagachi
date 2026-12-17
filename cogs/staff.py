@@ -226,6 +226,10 @@ _MENU: Final[tuple[tuple[str, tuple[_Entry, ...]], ...]] = (
             ),
             _Entry(("beta",), "Open or close beta testing."),
             _Entry(("faq",), "Repost the FAQ thread after its pictures change."),
+            _Entry(
+                ("limits",),
+                "How much WiSP chats: today's AI use, and the limits to change.",
+            ),
         ),
     ),
     (

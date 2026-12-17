@@ -45,6 +45,7 @@ _DEFINITIONS: dict[str, str] = {
         hall_thread_id BIGINT NULL,
         hall_message_id BIGINT NULL,
         hall_title_message_id BIGINT NULL,
+        limits_json TEXT NULL,
         PRIMARY KEY (guild_id)
     """,
     "qualifying_roles": """
@@ -410,6 +411,7 @@ _ADDED_COLUMNS: dict[str, dict[str, str]] = {
         "hall_thread_id": "BIGINT NULL",
         "hall_message_id": "BIGINT NULL",
         "hall_title_message_id": "BIGINT NULL",
+        "limits_json": "TEXT NULL",
     },
     "badges": {"removed_at": "DATETIME NULL"},
     "favorites": {"artist": "VARCHAR(100) NULL", "title": "VARCHAR(200) NULL"},

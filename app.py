@@ -54,6 +54,14 @@ from db.settings import SettingsRepo
 from db.slots import SlotRepo
 from db.story import LifeStoryRepo
 from db.suno import SunoRepo
+from wisp.limits import (
+    BUTTON_NUDGE,
+    AIGate,
+    GameGate,
+    Limits,
+    PressGate,
+    limits_from_json,
+)
 from wisp.lines import LinePicker
 from wisp.memories import MemoryStoreError
 from wisp.text import MESSAGE_LIMIT, USER_ERROR, clip
@@ -89,6 +97,7 @@ EXTENSIONS: tuple[str, ...] = (
     "cogs.lifetester",
     "cogs.drawings",
     "cogs.discipline",
+    "cogs.limits",
     "cogs.staff",
 )
 
@@ -242,6 +251,10 @@ class WispBot(commands.Bot):
         self.share_links = ShareLinkResolver()
         self.lines = LinePicker()
         self.talk = HouseTalk()
+        self.ai_gate = AIGate()
+        self.press_gate = PressGate()
+        self.game_gate = GameGate()
+        self._held_back: set[asyncio.Task[None]] = set()
         self.emojis_by_name: dict[str, discord.Emoji] = {}
         self._missing_emojis: set[str] = set()
         self.failing_displays: set[tuple[int, str]] = set()
@@ -262,6 +275,7 @@ class WispBot(commands.Bot):
         Most staff commands are text commands and are never synced. A cog that
         fails to load is logged now and posted in Wisp's House once ready.
         """
+        self._gate_presses()
         await self.db.connect()
         await create_tables(self.db)
         log.info("Database ready")
@@ -280,6 +294,49 @@ class WispBot(commands.Bot):
         self.tree.add_command(wispadmin)
         synced = await self.tree.sync()
         log.info("Synced %d commands", len(synced))
+
+    def _gate_presses(self) -> None:
+        """Hold back a member pressing Wisp's buttons too fast, before any runs.
+
+        discord.py offers no hook before a press reaches its button, so the
+        view store's dispatch is wrapped here, once, for every button and
+        select. A held-back press is answered quietly so Discord never says
+        "This interaction failed", and the member is told to ease up at most
+        once per `BUTTON_WINDOW`. Members with Manage Server are never held back.
+        """
+        store = self._connection._view_store
+        dispatch = store.dispatch_view
+
+        def gated(component_type: int, custom_id: str, interaction: Any) -> None:
+            if self.press_allowed(interaction, custom_id):
+                dispatch(component_type, custom_id, interaction)
+                return
+            task = asyncio.create_task(self._hold_back(interaction))
+            self._held_back.add(task)
+            task.add_done_callback(self._held_back.discard)
+
+        store.dispatch_view = gated  # type: ignore[method-assign]
+
+    def press_allowed(self, interaction: discord.Interaction, custom_id: str) -> bool:
+        """Whether a press goes through (see `_gate_presses`)."""
+        user = interaction.user
+        if isinstance(user, discord.Member) and user.guild_permissions.manage_guild:
+            return True
+        return self.press_gate.allow(user.id, custom_id, discord.utils.utcnow())
+
+    async def _hold_back(self, interaction: discord.Interaction) -> None:
+        """Answer a held-back press without running it; never raises."""
+        try:
+            if self.press_gate.nudge_due(interaction.user.id, discord.utils.utcnow()):
+                await interaction.response.send_message(BUTTON_NUDGE, ephemeral=True)
+            else:
+                await interaction.response.defer()
+        except discord.DiscordException:
+            log.debug("Could not answer a held-back press", exc_info=True)
+
+    async def limits(self, guild_id: int) -> Limits:
+        """The guild's limits: staff's changes, else the defaults."""
+        return limits_from_json((await self.settings.get(guild_id)).limits_json)
 
     async def _open_memory(self) -> None:
         """Open his long memory; if it cannot open, he talks on without it.

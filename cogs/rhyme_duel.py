@@ -10,7 +10,7 @@ import asyncio
 import random
 import re
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from functools import partial
 from typing import TYPE_CHECKING, Final
 
@@ -41,11 +41,13 @@ from cogs.players import (
     say_privately,
 )
 from cogs.slots import SlotsButton
+from cogs.staff import is_known_staff
 from cogs.vault import refresh_vault
 from db.activity import InteractionKind
 from wisp.duel_text import DUEL_TEXT, LANGUAGE_PICKER, DuelText
 from wisp.language import LANGUAGE_NAMES, Language
 from wisp.life import Life, Phase, mood
+from wisp.limits import game_wait_line
 from wisp.lines import RHYME_MOMENTS, Moment
 from wisp.rhymes import (
     clean_word,
@@ -389,6 +391,9 @@ async def start_duel(
     """Start a Rhyme Duel; a member's room runs one game at a time, a live
     Wisp's Craving included.
 
+    A member who started one less than their server's `game_gap` ago is
+    told how long to wait; staff never wait.
+
     `language` is one the member just chose, saved once the duel may start,
     and `picker` is the language picker they chose it on.
 
@@ -408,6 +413,12 @@ async def start_duel(
         if await craving_live(bot, guild_id, interaction.user.id, now):
             await say_privately(interaction, ROOM_BUSY)
             return
+        if not await is_known_staff(bot, interaction.user):
+            gap = timedelta(seconds=(await bot.limits(guild_id)).game_gap)
+            left = bot.game_gate.wait_left(guild_id, interaction.user.id, now, gap)
+            if left is not None:
+                await say_privately(interaction, game_wait_line(left))
+                return
         await _host(interaction, guild_id, language, picker)
     finally:
         bot.room_games.discard(key)

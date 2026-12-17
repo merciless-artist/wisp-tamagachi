@@ -41,6 +41,8 @@ class Settings:
     `hall_thread_id` is the Hall of Fame post in the Studio and
     `hall_message_id` its card; `hall_title_message_id` is never set, since
     the post began after cards lost their title posts.
+    `limits_json` holds the limits staff changed with `!wisp limits`, as
+    `wisp.limits.limits_to_json` writes them; None keeps every default.
     """
 
     tracks_channel_id: int | None = None
@@ -74,6 +76,7 @@ class Settings:
     hall_thread_id: int | None = None
     hall_message_id: int | None = None
     hall_title_message_id: int | None = None
+    limits_json: str | None = None
 
 
 _COLUMNS = tuple(field.name for field in fields(Settings))

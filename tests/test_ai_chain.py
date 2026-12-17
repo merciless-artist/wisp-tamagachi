@@ -831,3 +831,27 @@ def test_model_lists_read_from_the_environment(
     else:
         monkeypatch.setenv("WISP_TEST_MODELS", raw)
     assert config._models("WISP_TEST_MODELS", "a,b") == expected
+
+
+def test_flash_lite_answers_light_calls_first(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    for name, value in {
+        "GOOGLE_API_KEY": KEY,
+        "GOOGLE_CHAT_MODEL": "primary",
+        "GOOGLE_FALLBACK_MODEL": None,
+        "GOOGLE_EXTRA_MODELS": ("gemini-2.5-flash-lite",),
+        "GROQ_API_KEY": KEY,
+        "GROQ_MODEL": "big",
+        "GROQ_EXTRA_MODELS": (),
+        "NVIDIA_API_KEY": None,
+        "SAMBANOVA_API_KEY": None,
+        "OPENROUTER_API_KEY": None,
+        "ELECTRONHUB_API_KEY": None,
+    }.items():
+        monkeypatch.setattr(config, name, value)
+
+    ai = chain.chain_from_config()
+    lite = "gemini gemini-2.5-flash-lite"
+    assert [p.name for p in ai.order()] == ["groq", "gemini primary", lite]
+    assert [p.name for p in ai.order(light=True)] == [lite, "groq", "gemini primary"]

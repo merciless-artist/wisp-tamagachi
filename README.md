@@ -554,6 +554,30 @@ the purchase is undone and the points come back.
 - `/wisp play craving` (also Games, then **Wisp's Craving**) starts today's
   Wisp's Craving in your storage locker (see below).
 
+## Limits
+
+Wisp's AI runs on free tiers, so a day's answers are shared by the whole
+server (`wisp/limits.py`, numbers in `wisp/rules.py`). Staff are never limited.
+
+| `!wisp limits` name | Default | What it caps |
+|---|---|---|
+| `member-day` | 35 | AI answers one member gets a UTC day |
+| `server-day` | 350 | AI answers the whole server gets a UTC day |
+| `server-minute` | 10 | AI answers the whole server gets a minute |
+| `member-minute` | 6 | AI answers one member gets a minute |
+| `chat-chars` | 600 | characters of a message his AI reads |
+| `game-gap` | 30 | seconds between one member's Rhyme Duel starts |
+
+Mentions, pokes and chime-ins all count. Past a daily cap he says once that
+he's talked out for today; past a minute cap he says slow down at most once a
+minute; otherwise he says nothing. A poke past a cap still counts, without his
+AI reaction. Pokes and chime-ins ask Gemini Flash-Lite first. Pressing the
+same button again within 1.5 seconds, or more than 8 buttons in 10 seconds,
+does nothing but a rare private "Easy there!". `!wisp limits` shows the limits
+and today's use; `!wisp limits set <name> <number>` and
+`!wisp limits reset <name|all>` change them. Counts start over at midnight UTC
+and when Wisp restarts.
+
 ## Storage lockers (rooms)
 
 Each member gets one private thread off Wisp's House, their storage locker

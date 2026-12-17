@@ -7,6 +7,7 @@ import logging
 import random
 import re
 from collections.abc import Awaitable, Callable, Iterator, Sequence
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, cast
@@ -19,7 +20,7 @@ import pytest
 import app
 from ai.chain import AllProvidersFailed, ProviderError
 from ai.prompt import Prompt
-from cogs import assets
+from cogs import assets, conversation
 from cogs.assets import MoodGif
 from cogs.conversation import Conversation, PokeButton
 from cogs.pictures import sick_talk_image, talk_image, talk_mood
@@ -45,6 +46,13 @@ from wisp.chores import (
     wake,
 )
 from wisp.life import Life, Mood, Phase, new_egg
+from wisp.limits import (
+    SLOW_LINES,
+    TIRED_EGG_LINES,
+    TIRED_LINES,
+    Limits,
+    limits_to_json,
+)
 from wisp.lines import LINES, Moment
 from wisp.links import Track, TrackKind
 from wisp.rules import (
@@ -3507,3 +3515,209 @@ def test_the_first_face_with_a_gif_counts() -> None:
     text = "<:wisp_sad:1> then <:wisp_wink:2> <:wisp_happy:3>"
 
     assert talk_mood(living(), text, START) is MoodGif.COCKY
+
+
+# ---
+# Limits on his AI
+# ---
+
+
+@pytest.fixture
+def members_not_staff(monkeypatch: pytest.MonkeyPatch) -> AsyncMock:
+    """Every member counts as not staff, so the limits apply to them."""
+    check = AsyncMock(return_value=False)
+    monkeypatch.setattr(conversation, "is_known_staff", check)
+    return check
+
+
+async def set_limits(bot: app.WispBot, **values: int) -> None:
+    await bot.settings.update(
+        GUILD_ID, limits_json=limits_to_json(replace(Limits(), **values))
+    )
+
+
+async def test_a_member_past_their_daily_ai_hears_he_is_tired_once(
+    cog: Conversation,
+    bot: app.WispBot,
+    ai: AsyncMock,
+    message: MessageFactory,
+    clock: Clock,
+    members_not_staff: AsyncMock,
+) -> None:
+    await lay(bot)
+    await set_limits(bot, member_day=2)
+    for index in range(2):
+        clock.advance(TALK_COOLDOWN)
+        said = message.to_wisp(f"hi {index}")
+        await cog.on_message(said)
+        assert reply_text(said) == "hey you"
+
+    clock.advance(TALK_COOLDOWN)
+    third = message.to_wisp("one more?")
+    await cog.on_message(third)
+    assert reply_text(third) in TIRED_LINES
+
+    clock.advance(TALK_COOLDOWN)
+    fourth = message.to_wisp("pleeease")
+    await cog.on_message(fourth)
+    fourth.reply.assert_not_awaited()
+    assert ai.await_count == 2
+
+    someone_else = message.to_wisp("my turn", author=MEMBERS[SECOND])
+    await cog.on_message(someone_else)
+    assert reply_text(someone_else) == "hey you"
+
+    clock.advance(timedelta(days=1))
+    next_day = message.to_wisp("good morning")
+    await cog.on_message(next_day)
+    assert reply_text(next_day) == "hey you"
+
+
+async def test_staff_are_never_limited(
+    cog: Conversation,
+    bot: app.WispBot,
+    ai: AsyncMock,
+    message: MessageFactory,
+    clock: Clock,
+    members_not_staff: AsyncMock,
+) -> None:
+    await lay(bot)
+    await set_limits(bot, member_day=1, server_day=1)
+    members_not_staff.return_value = True
+    for index in range(3):
+        clock.advance(TALK_COOLDOWN)
+        said = message.to_wisp(f"staff here {index}")
+        await cog.on_message(said)
+        assert reply_text(said) == "hey you"
+    assert ai.await_count == 3
+
+
+async def test_the_server_running_out_tires_him_for_everyone(
+    cog: Conversation,
+    bot: app.WispBot,
+    ai: AsyncMock,
+    message: MessageFactory,
+    members_not_staff: AsyncMock,
+) -> None:
+    await lay(bot)
+    await set_limits(bot, server_day=1)
+    first = message.to_wisp("hi")
+    await cog.on_message(first)
+    assert reply_text(first) == "hey you"
+
+    second = message.to_wisp("me too", author=MEMBERS[SECOND])
+    await cog.on_message(second)
+    assert reply_text(second) in TIRED_LINES
+    assert ai.await_count == 1
+
+
+async def test_a_member_talking_too_fast_is_told_to_slow_down_once(
+    cog: Conversation,
+    bot: app.WispBot,
+    ai: AsyncMock,
+    message: MessageFactory,
+    clock: Clock,
+    members_not_staff: AsyncMock,
+) -> None:
+    await lay(bot)
+    await set_limits(bot, member_minute=2)
+    said = []
+    for index in range(4):
+        clock.advance(TALK_COOLDOWN)
+        said.append(message.to_wisp(f"quick {index}"))
+        await cog.on_message(said[-1])
+
+    assert ai.await_count == 2
+    assert reply_text(said[2]) in SLOW_LINES
+    said[3].reply.assert_not_awaited()
+
+    clock.advance(timedelta(minutes=1))
+    later = message.to_wisp("ok calm now")
+    await cog.on_message(later)
+    assert reply_text(later) == "hey you"
+
+
+async def test_the_egg_says_it_is_resting_in_its_own_way(
+    cog: Conversation,
+    bot: app.WispBot,
+    message: MessageFactory,
+    members_not_staff: AsyncMock,
+) -> None:
+    await lay(bot, Stage.EGG, Phase.EGG)
+    await set_limits(bot, server_day=1)
+    await cog.on_message(message.to_wisp("hi"))
+    other = message.to_wisp("hi egg", author=MEMBERS[SECOND])
+    await cog.on_message(other)
+    assert reply_text(other) in TIRED_EGG_LINES
+
+
+async def test_his_ai_reads_only_the_start_of_a_long_message(
+    cog: Conversation,
+    bot: app.WispBot,
+    ai: AsyncMock,
+    message: MessageFactory,
+    members_not_staff: AsyncMock,
+) -> None:
+    await lay(bot)
+    await set_limits(bot, chat_chars=50)
+    await cog.on_message(message.to_wisp("a" * 40 + " " + "TAILEND" * 100))
+    (prompt,) = prompts(ai)
+    assert "TAILENDTAILEND" not in prompt.user
+
+
+async def test_no_chime_in_once_the_server_has_used_its_ai(
+    cog: Conversation,
+    bot: app.WispBot,
+    ai: AsyncMock,
+    message: MessageFactory,
+    server: FakeServer,
+    clock: Clock,
+) -> None:
+    await lay(bot)
+    await set_limits(bot, server_day=1)
+    bot.ai_gate.spend(GUILD_ID, SECOND, clock.now)
+    cog.rng = FixedRandom(0.0)
+    await cog.on_message(message("this mix is wild"))
+    ai.assert_not_awaited()
+    server.house.send.assert_not_awaited()
+
+
+async def test_chime_ins_ask_the_light_providers_first(
+    cog: Conversation,
+    bot: app.WispBot,
+    ai: AsyncMock,
+    message: MessageFactory,
+) -> None:
+    await lay(bot)
+    cog.rng = FixedRandom(0.0)
+    await cog.on_message(message("this mix is wild"))
+    assert ai.await_args is not None
+    assert ai.await_args.kwargs == {"light": True}
+
+
+async def test_a_poke_past_the_limit_still_counts_without_ai(
+    bot: app.WispBot,
+    ai: AsyncMock,
+    clock: Clock,
+    server: FakeServer,
+    poke: Press,
+    members_not_staff: AsyncMock,
+) -> None:
+    await lay(bot)
+    await set_limits(bot, member_day=1)
+    await poke()
+    assert ai.await_args is not None
+    assert ai.await_args.kwargs == {"light": True}
+
+    clock.advance(TALK_COOLDOWN)
+    await poke()
+    clock.advance(TALK_COOLDOWN)
+    await poke()
+
+    assert ai.await_count == 1
+    posts = house_posts(server)
+    assert len(posts) == 3
+    tired = posts[1].split("\n", 1)[1]
+    assert tired in TIRED_LINES
+    assert "\n" not in posts[2]
+    assert posts[2].startswith(f"♪ <@{FIRST}> poked Wisp")
