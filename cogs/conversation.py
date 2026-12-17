@@ -40,6 +40,7 @@ from cogs.staff import is_command
 from db.players import Player
 from wisp.bond import tier_for
 from wisp.chores import is_napping
+from wisp.disclaimer import DISCLAIMER
 from wisp.life import Life, Sickness, mood, sickness
 from wisp.lines import Moment
 from wisp.rules import (
@@ -469,6 +470,7 @@ class Conversation(commands.Cog):
     ) -> None:
         """Answer someone talking to Wisp, as his stage allows.
 
+        The first time a member talks to him, the AI disclaimer comes first.
         A member answered or poked through within TALK_COOLDOWN gets nothing. A
         failure to post is reported in the House. The time from receiving the
         message to posting the answer is logged.
@@ -480,6 +482,13 @@ class Conversation(commands.Cog):
         player = await self.bot.players.get(guild.id, message.author.id)
         if player.is_banned(now):
             return
+        if await self.bot.players.see_disclaimer(guild.id, player.user_id, now):
+            try:
+                await _reply(self.bot, message, DISCLAIMER)
+            except discord.HTTPException as error:
+                await self.bot.report_error(
+                    guild, _CONTEXT, error, where=message.channel
+                )
         if not self.bot.talk.take_turn(guild.id, player.user_id, now):
             return
         if is_napping(life):

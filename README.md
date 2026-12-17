@@ -454,6 +454,8 @@ where the command was used.
 - `!wisp punish @member <reason>` bans a member from Wisp, on a rising ladder
   of offenses. The reason is the rest of the line, and the answer, reason
   included, is public.
+- `!wisp block @member <reason>` bans a member from Wisp for good at once,
+  skipping the ladder, for jailbreaking him or using him to cause harm.
 - `!wisp unban @member` lifts a member's ban.
 - `!wisp strip @member <points>` takes leaderboard points from a member.
 - `!wisp resetname @member` makes Wisp forget a member's name.

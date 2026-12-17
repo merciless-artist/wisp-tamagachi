@@ -34,6 +34,7 @@ class Player:
     room_pack_message_id: int | None = None
     rhyme_language: Language | None = None
     help_pings_off: bool = False
+    disclaimer_seen_at: datetime | None = None
 
     def is_banned(self, now: datetime) -> bool:
         """Whether the player is banned from Wisp at `now`."""
@@ -58,6 +59,7 @@ def _from_row(row: Row) -> Player:
             "banned_until": from_db_time(row["banned_until"]),
             "banned_forever": bool(row["banned_forever"]),
             "help_pings_off": bool(row["help_pings_off"]),
+            "disclaimer_seen_at": from_db_time(row["disclaimer_seen_at"]),
         }
     )
 
@@ -218,6 +220,17 @@ class PlayerRepo:
             "pickle_stance = %s",
             (None if stance is None else stance.value,),
         )
+
+    async def see_disclaimer(self, guild_id: int, user_id: int, at: datetime) -> bool:
+        """Record when the player was shown the AI disclaimer; the first time is
+        kept. Returns whether this was the first time."""
+        await self._ensure(guild_id, user_id)
+        changed = await self._db.execute(
+            f"UPDATE {self._db.t('players')} SET disclaimer_seen_at = %s "
+            "WHERE guild_id = %s AND user_id = %s AND disclaimer_seen_at IS NULL",
+            (to_db_time(at), guild_id, user_id),
+        )
+        return changed == 1
 
     async def mark_met(self, guild_id: int, user_id: int, at: datetime) -> None:
         """Record when Wisp met the player."""

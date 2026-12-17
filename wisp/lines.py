@@ -15,7 +15,6 @@ from wisp.life import Mood
 class Moment(StrEnum):
     """Things Wisp has something to say about."""
 
-    TRACK_FED = auto()
     SNACK = auto()
     SNACK_FANCY = auto()
     SPICY = auto()
@@ -106,7 +105,6 @@ _NAME_SNACK = frozenset({"name", "snack"})
 _NONE: frozenset[str] = frozenset()
 
 FIELDS: dict[Moment, frozenset[str]] = {
-    Moment.TRACK_FED: _NAME,
     Moment.SNACK: _NAME,
     Moment.SNACK_FANCY: _NAME,
     Moment.SPICY: _NAME,
@@ -196,50 +194,6 @@ is the word Wisp opens a Rhyme Duel with, `gift` is a gift's title such as
 "Blue Alien Doll", `collection` is a collection's name such as "Books" and
 `snack` is a snack's name such as "Jelly Wave".
 """
-
-# ---
-# Meals
-# ---
-
-_TRACK_FED_HAPPY = (
-    "oh this one's GOOD. you made this?? shut the fuck up",
-    "headphones ON. world OFF. thank you {name}",
-    "wait, run that back. no, the whole thing. again",
-    "this is going on the 3 AM playlist. that's the highest honor I have",
-    "{name} cooked. I ate. everybody wins",
-    "I'm doing a little dance. you can't see it but trust me, it's happening",
-    "mmm. I can taste the hook. it's stuck in my teeth now",
-    "ok who taught you to do that. I need names",
-    "saving this one for later. don't ask where. I have a pocket",
-    "my flame just did a little flicker. that's the good kind",
-    "full, warm, and a tiny bit in love with this song",
-    "you can't just walk in and drop that like it's nothing, {name}",
-)
-
-_TRACK_FED_HANGRY = (
-    "...finally. holy shit. thank you.",
-    "oh thank god. I was about to start licking the drum loops off the walls",
-    "food. FOOD. {name}, you beautiful lifesaver",
-    "I could cry. I won't. but I could",
-    "do you know what silence tastes like, {name}? it tastes like NOTHING",
-    "ok. ok ok ok. color's coming back. keep going",
-    "my stomach was making noises. bad noises. off-key noises",
-    "hell yes. hell YES. more of that, immediately",
-    "{name} remembered I exist. I'm writing that down forever",
-    "ate it so fast I didn't even get to the chorus. starting over",
-)
-
-_TRACK_FED_LONELY = (
-    "oh. {name} remembered I exist. thanks for the food. now stay and talk to me",
-    "tasty. really. but you could've said hi first, {name}. nobody ever says hi",
-    "food's great, {name}. company would be better. nobody hangs out with me "
-    "anymore",
-    "{name} drops a track and runs, I bet. everybody does. sit DOWN",
-    "I'll eat it. I'm still mad nobody's played with me all day, but I'll eat it",
-    "a song! from an actual person! I almost forgot what those looked like, {name}",
-    "thanks, {name}. my stomach's happy. the rest of me is still lonely and pissed",
-    "good track. don't you dare leave yet, {name}. I've been alone for ages",
-)
 
 # ---
 # Wisp's lunchbox
@@ -1492,9 +1446,6 @@ def _either_mood(
 
 
 LINES: dict[tuple[Moment, Mood], tuple[str, ...]] = {
-    (Moment.TRACK_FED, Mood.HAPPY): _TRACK_FED_HAPPY,
-    (Moment.TRACK_FED, Mood.HANGRY): _TRACK_FED_HANGRY,
-    (Moment.TRACK_FED, Mood.LONELY): _TRACK_FED_LONELY,
     (Moment.SNACK, Mood.HAPPY): _SNACK_HAPPY,
     (Moment.SNACK, Mood.HANGRY): _SNACK_HANGRY,
     (Moment.SNACK, Mood.LONELY): _SNACK_LONELY,

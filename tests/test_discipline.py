@@ -211,6 +211,43 @@ async def test_a_lighter_ban_does_not_replace_a_longer_offense_history(
     assert player.banned_until - discord.utils.utcnow() > timedelta(days=6)
 
 
+async def test_block_bans_for_good_at_once_and_says_nothing_in_the_house(
+    bot: app.WispBot, server: FakeServer
+) -> None:
+    await lay(bot)
+    ctx = make_ctx(bot)
+
+    await run(discipline.block, ctx, make_member(), reason="jailbreaking him")
+
+    player = await bot.players.get(GUILD_ID, MEMBER_ID)
+    assert (player.offenses, player.banned_forever) == (1, True)
+    assert player.is_banned(discord.utils.utcnow())
+    server.house.send.assert_not_awaited()
+    assert replies(ctx) == [
+        f"♪ <@{STAFF_ID}> blocked <@{MEMBER_ID}> from Wisp for good: "
+        "jailbreaking him"
+    ]
+
+
+async def test_block_refuses_a_bot(bot: app.WispBot) -> None:
+    ctx = make_ctx(bot)
+
+    await run(discipline.block, ctx, make_member(bot=True), reason="spam")
+
+    assert not (await bot.players.get(GUILD_ID, MEMBER_ID)).banned_forever
+
+
+async def test_unban_lifts_a_block(bot: app.WispBot) -> None:
+    await lay(bot)
+    await run(discipline.block, make_ctx(bot), make_member(), reason="harm")
+
+    await run(discipline.unban, make_ctx(bot), make_member())
+
+    assert not (await bot.players.get(GUILD_ID, MEMBER_ID)).is_banned(
+        discord.utils.utcnow()
+    )
+
+
 async def test_punish_announces_in_the_house_without_the_reason(
     bot: app.WispBot, server: FakeServer
 ) -> None:
