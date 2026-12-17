@@ -16,6 +16,7 @@ import discord
 from cogs.announce import display_name, say_in_mealtime
 from cogs.channels import show_where_asked
 from cogs.groups import require_guild, wisp
+from cogs.one_header import one_header
 from cogs.players import bot_of, press
 from db.lunchbox import Favorite
 from wisp.life import Life, mood
@@ -221,7 +222,7 @@ def _layout(text: str) -> discord.ui.LayoutView:
     """The lunchbox as one Components V2 message of its text."""
     layout = discord.ui.LayoutView(timeout=None)
     layout.add_item(discord.ui.TextDisplay(text))
-    return layout
+    return one_header(layout)
 
 
 async def _send_privately(interaction: discord.Interaction, text: str) -> None:

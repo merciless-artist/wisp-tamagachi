@@ -286,12 +286,12 @@ async def say_in_mealtime(
 
 def _fields(
     moment: Moment,
-    version: int,
+    version: str,
     event: Event | None,
     name: str | None,
     snack: str | None,
 ) -> dict[str, str]:
-    available = {"version": str(version)}
+    available = {"version": version}
     if event is not None and event.stage is not None:
         available["stage"] = event.stage.value
     if name is not None:
@@ -310,7 +310,7 @@ def _line(
     snack: str | None = None,
 ) -> str:
     return bot.lines.pick(
-        moment, mood(life), **_fields(moment, life.version, event, name, snack)
+        moment, mood(life), **_fields(moment, life.label, event, name, snack)
     )
 
 
@@ -666,18 +666,45 @@ def begin_view(*, disabled: bool = False) -> discord.ui.View:
     return view
 
 
-async def lay_first_egg(bot: "WispBot", guild_id: int, now: datetime) -> None:
-    """Lay the first egg of a server that has never had a Wisp.
+async def lay_first_egg(bot: "WispBot", guild_id: int, now: datetime) -> Life | None:
+    """Lay the first real egg of a server at its launch time, if that has come.
 
-    It is the only egg laid without staff: once any life exists, the one after
-    it waits for Begin again, so nothing happens here then.
-    Takes `bot.guild_lock`, so it must be called outside it.
+    Nothing is laid until staff set a launch time with `!wisp launch` and it
+    has passed, so Wisp can be set up quietly ahead of a launch; staff can
+    also lay it any time with `!wisp begin`. Once a real life exists, the one
+    after it waits for Begin again, so nothing happens here then. Returns the
+    egg, or None when none was laid. Takes `bot.guild_lock`, so it must be
+    called outside it.
     """
+    if guild_id in bot.test_runs:
+        return None
+    settings = await bot.settings.get(guild_id)
+    if settings.launch_at is None or now < settings.launch_at:
+        return None
     async with bot.guild_lock(guild_id):
-        if await bot.lives.current(guild_id) is not None:
-            return
-        egg = await _lay_after(bot, guild_id, None, now)
+        if await bot.lives.has_real(guild_id):
+            return None
+        egg = await _lay_first(bot, guild_id, now)
     await _announce_egg(bot, _House(bot, guild_id), egg)
+    return egg
+
+
+async def _lay_first(bot: "WispBot", guild_id: int, now: datetime) -> Life:
+    """Lay a server's first real egg, v1, as a fresh start; call under the lock.
+
+    Staff test lives played before it are forgotten, and so is every wisp
+    coin, bond and Rhyme Duel score earned before it (`LifeRepo.clear_tests`,
+    `PlayerRepo.start_over`), so testing ahead of a launch never shows. The
+    egg takes the name staff gave the first life, such as "Beta".
+    """
+    settings = await bot.settings.get(guild_id)
+    await bot.lives.clear_tests(guild_id)
+    await bot.players.start_over(guild_id)
+    egg = egg_after(None, await bot.lives.next_version(guild_id), now)
+    egg.name = settings.first_life_name
+    egg = await bot.lives.insert(guild_id, egg)
+    await start_new_game(bot, guild_id)
+    return egg
 
 
 async def begin_again(bot: "WispBot", guild_id: int, now: datetime) -> Life | None:
@@ -693,12 +720,18 @@ async def begin_again(bot: "WispBot", guild_id: int, now: datetime) -> Life | No
 
     Each new egg is a new game: every wallet goes back to the starter coins
     and every Snack Pack is emptied, while keepsakes, pictures, bond and the
-    Hall of Fame stay. A staff test life starts no new game.
+    Hall of Fame stay. A staff test life starts no new game. On a server that
+    has never had a real life, outside a test run, it lays the first real
+    egg instead (`_lay_first`).
     """
     async with bot.guild_lock(guild_id):
         ended = await bot.lives.current(guild_id)
         if ended is not None and not is_over(ended):
             return None
+        if guild_id not in bot.test_runs and not await bot.lives.has_real(guild_id):
+            egg = await _lay_first(bot, guild_id, now)
+            await _announce_egg(bot, _House(bot, guild_id), egg)
+            return egg
         embers = await _give_last_embers(bot, guild_id, ended, now)
         egg = await _lay_after(bot, guild_id, ended, now)
         if guild_id not in bot.test_runs:

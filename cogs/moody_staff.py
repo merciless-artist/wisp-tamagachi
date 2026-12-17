@@ -1,7 +1,8 @@
-"""Staff's /wispadmin moody: add, list and remove the moody phrases.
+"""Staff's /wispadmin moody: add, list, remove and copy the moody phrases.
 
-Each server keeps its own phrases, by stage from Child on. The answers are
-private. The game itself is in `cogs.moody`.
+Each server keeps its own phrases, by stage from Child on, so a new server
+copies them from another one Wisp is in. The answers are private. The game
+itself is in `cogs.moody`.
 """
 
 from collections.abc import Sequence
@@ -11,7 +12,7 @@ import discord
 from discord import app_commands
 
 from cogs.groups import moody, require_guild
-from cogs.staff import refused
+from cogs.staff import is_staff, refused
 from wisp.moody import Phrase, credit, problem, songs_short
 from wisp.rules import MOODY_STAGES, Stage
 from wisp.text import MESSAGE_LIMIT, count, text_length
@@ -126,6 +127,45 @@ async def remove_phrase(interaction: discord.Interaction["WispBot"], id: int) ->
         await _answer(interaction, f"♪ Moody phrase #{id} removed.")
     else:
         await _answer(interaction, f"♪ There is no moody phrase #{id} here.")
+
+
+@moody.command(name="copy", description="Copy the song phrases from another server.")
+@app_commands.describe(server="The id of the server to copy from")
+async def copy_phrases(
+    interaction: discord.Interaction["WispBot"], server: str
+) -> None:
+    """Copy every moody phrase of another server Wisp is in, answered privately.
+
+    The member must be staff in that server too. Phrases this server already
+    has are skipped, so copying twice is safe.
+    """
+    if await refused(interaction):
+        return
+    guild_id = require_guild(interaction)
+    await interaction.response.defer(ephemeral=True)
+    answer = await copy_answer(interaction.client, guild_id, interaction.user, server)
+    await _answer(interaction, answer)
+
+
+async def copy_answer(
+    bot: "WispBot", guild_id: int, user: discord.abc.User, server: str
+) -> str:
+    """Copy the phrases of server `server` here when `user` is staff there."""
+    source = bot.get_guild(int(server)) if server.strip().isdigit() else None
+    if source is None:
+        return "♪ Wisp isn't in a server with that id."
+    if source.id == guild_id:
+        return "♪ That's this server."
+    member = source.get_member(user.id)
+    if member is None:
+        try:
+            member = await source.fetch_member(user.id)
+        except discord.HTTPException:
+            member = None
+    if member is None or not await is_staff(bot, member):
+        return f"♪ You need to be Wisp staff in {source.name} to copy from it."
+    copied = await bot.moody.copy(source.id, guild_id, user.id, discord.utils.utcnow())
+    return f"♪ Copied {count(copied, 'moody phrase')} from {source.name}."
 
 
 async def setup(bot: "WispBot") -> None:

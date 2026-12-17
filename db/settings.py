@@ -3,9 +3,10 @@
 import json
 import logging
 from dataclasses import dataclass, fields
+from datetime import datetime
 from typing import Any
 
-from db.database import Database
+from db.database import Database, from_db_time, to_db_time
 from wisp import rules
 from wisp.links import TrackKind
 
@@ -41,6 +42,10 @@ class Settings:
     `hall_thread_id` is the Hall of Fame post in the Studio and
     `hall_message_id` its card; `hall_title_message_id` is never set, since
     the post began after cards lost their title posts.
+    `launch_at` is when a server that has never had a real Wisp lays its
+    first egg by itself; None means only staff's `!wisp begin` lays it, so
+    Wisp can be set up quietly ahead of a launch. `first_life_name` is the
+    name that first real life gets, such as "Beta".
     """
 
     tracks_channel_id: int | None = None
@@ -74,6 +79,8 @@ class Settings:
     hall_thread_id: int | None = None
     hall_message_id: int | None = None
     hall_title_message_id: int | None = None
+    launch_at: datetime | None = None
+    first_life_name: str | None = None
 
 
 _COLUMNS = tuple(field.name for field in fields(Settings))
@@ -87,6 +94,8 @@ def _to_column(name: str, value: Any) -> Any:
     """A settings value as its column stores it."""
     if name in _ID_LISTS and value is not None:
         return json.dumps(list(value))
+    if isinstance(value, datetime):
+        return to_db_time(value)
     return value
 
 
@@ -113,6 +122,7 @@ def _from_row(guild_id: int, row: dict[str, Any]) -> Settings:
         name: _id_list(guild_id, name, value) if name in _ID_LISTS else value
         for name, value in row.items()
     }
+    values["launch_at"] = from_db_time(row["launch_at"])
     return Settings(**{**values, "frozen": bool(row["frozen"])})
 
 

@@ -968,7 +968,9 @@ def test_ill_be_bach_picture_is_in_the_assets() -> None:
 async def test_first_life_is_a_fresh_egg_without_asking(
     bot: app.WispBot, server: FakeServer, assets: Path
 ) -> None:
-    await lay_first_egg(bot, GUILD_ID, discord.utils.utcnow())
+    now = discord.utils.utcnow()
+    await bot.settings.update(GUILD_ID, launch_at=now)
+    await lay_first_egg(bot, GUILD_ID, now)
 
     egg = await current_life(bot)
     assert (egg.version, egg.phase, egg.from_coal) == (1, Phase.EGG, False)
@@ -985,11 +987,39 @@ async def test_the_first_egg_is_only_for_a_server_that_never_had_a_wisp(
     bot: app.WispBot, server: FakeServer, assets: Path, phase: Phase
 ) -> None:
     life = await ended_life(bot, phase)
+    now = discord.utils.utcnow()
+    await bot.settings.update(GUILD_ID, launch_at=now)
 
-    await lay_first_egg(bot, GUILD_ID, discord.utils.utcnow())
+    await lay_first_egg(bot, GUILD_ID, now)
 
     assert (await current_life(bot)).id == life.id
     server.house.send.assert_not_awaited()
+
+
+async def test_begin_on_a_server_that_never_launched_lays_its_named_first_life(
+    bot: app.WispBot, server: FakeServer, assets: Path
+) -> None:
+    await bot.settings.update(GUILD_ID, first_life_name="Beta")
+    test = new_egg(1, discord.utils.utcnow())
+    test.is_test, test.phase = True, Phase.COLD
+    await bot.lives.insert(GUILD_ID, test)
+
+    egg = await begin_again(bot, GUILD_ID, discord.utils.utcnow())
+
+    assert egg is not None
+    assert (egg.version, egg.name, egg.is_test) == (1, "Beta", False)
+    assert [life.id for life in await bot.lives.history(GUILD_ID)] == [egg.id]
+
+
+async def test_a_test_run_never_lays_the_first_real_life(
+    bot: app.WispBot, server: FakeServer, assets: Path
+) -> None:
+    await bot.settings.update(GUILD_ID, first_life_name="Beta")
+    bot.test_runs[GUILD_ID] = MagicMock()
+
+    egg = await begin_again(bot, GUILD_ID, discord.utils.utcnow())
+
+    assert egg is not None and egg.name is None
 
 
 async def test_a_new_egg_is_announced_with_the_egg_picture(

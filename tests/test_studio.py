@@ -31,6 +31,7 @@ from cogs.studio import (
 from db.badges import BadgeRepo
 from db.database import Database
 from db.lives import LifeRepo
+from db.moody import MoodyRepo
 from db.players import PlayerRepo
 from db.settings import SettingsRepo
 from db.story import LifeStoryRepo
@@ -491,6 +492,7 @@ def bot(
     wisp_bot.lives = LifeRepo(db)
     wisp_bot.story = LifeStoryRepo(db)
     wisp_bot.players = PlayerRepo(db)
+    wisp_bot.moody = MoodyRepo(db)
     monkeypatch.setattr(wisp_bot, "get_guild", lambda _id: server.guild)
     monkeypatch.setattr(wisp_bot, "fetch_channel", server.fetch_channel)
     yield wisp_bot

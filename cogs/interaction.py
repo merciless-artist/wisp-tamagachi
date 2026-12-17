@@ -14,6 +14,7 @@ import discord
 from cogs.channels import show_where_asked
 from cogs.conversation import PokeButton
 from cogs.groups import require_guild, wisp
+from cogs.one_header import one_header
 from cogs.rhyme_duel import PlayButton
 from cogs.snacks import FeedButton, ShopButton, SnackPackButton
 from cogs.wisp_lunchbox import LunchboxButton
@@ -56,7 +57,7 @@ def interaction_layout() -> discord.ui.LayoutView:
     for text, button in interaction_lines():
         layout.add_item(discord.ui.TextDisplay(text))
         layout.add_item(discord.ui.ActionRow(button))
-    return layout
+    return one_header(layout)
 
 
 # ---
