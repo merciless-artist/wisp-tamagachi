@@ -50,6 +50,7 @@ from wisp.rules import (
     TALK_COOLDOWN,
     VISION_EMBED_WAIT,
     VISION_TYPES,
+    WAIT_REACTION,
 )
 from wisp.story import life_story, member_ids, past_lives
 from wisp.text import channel_or, count, meter_receipt, strip_emoji
@@ -470,10 +471,11 @@ class Conversation(commands.Cog):
     ) -> None:
         """Answer someone talking to Wisp, as his stage allows.
 
-        A member answered or poked through within TALK_COOLDOWN gets nothing,
-        since two quick lines are one thought. One held back by a limit
-        (`AIGate`) is told so in his voice now and then, and otherwise gets
-        nothing. Only the first `chat_chars` of the message reach
+        A member answered or poked through within TALK_COOLDOWN gets only
+        WAIT_REACTION on their message, so they know to wait a moment. One
+        held back by a limit (`AIGate`) is told so in his voice now and then;
+        otherwise a minute limit gets WAIT_REACTION and a daily one nothing.
+        Only the first `chat_chars` of the message reach
         his AI. A failure to post is reported in the House. The time from receiving the
         message to posting the answer is logged.
         """
@@ -485,6 +487,7 @@ class Conversation(commands.Cog):
         if player.is_banned(now):
             return
         if not self.bot.talk.take_turn(guild.id, player.user_id, now):
+            await self._react_wait(message, guild)
             return
         if is_napping(life):
             await self._snore(message, guild, life)
@@ -537,10 +540,19 @@ class Conversation(commands.Cog):
         NUDGE_GAP (see `AIGate.should_tell`); otherwise he says nothing.
         """
         if not self.bot.ai_gate.should_tell(guild.id, message.author.id, found, now):
+            if not found.for_today:
+                await self._react_wait(message, guild)
             return
         line = limit_line(found, self.bot.talk.rng, egg=level is Talk.EGG)
         try:
             await _reply(self.bot, message, line)
+        except discord.HTTPException as error:
+            await self.bot.report_error(guild, _CONTEXT, error, where=message.channel)
+
+    async def _react_wait(self, message: discord.Message, guild: discord.Guild) -> None:
+        """Put WAIT_REACTION on a message he skipped; a failure is only reported."""
+        try:
+            await message.add_reaction(WAIT_REACTION)
         except discord.HTTPException as error:
             await self.bot.report_error(guild, _CONTEXT, error, where=message.channel)
 

@@ -55,8 +55,18 @@ _COLUMNS = (
     "woken_left",
     "frozen_seconds",
     "is_test",
+    "name",
 )
 _SELECT = f"SELECT id, {', '.join(_COLUMNS)} FROM"
+# What a staff test life leaves behind, cleared before a guild's first real
+# life (`LifeRepo.clear_tests`).
+_TEST_LIFE_TABLES = (
+    "feeds",
+    "interactions",
+    "life_story",
+    "gift_attempts",
+    "drawings",
+)
 
 
 def _from_row(row: Row) -> Life:
@@ -105,6 +115,7 @@ def _from_row(row: Row) -> Life:
         woken_left=row["woken_left"],
         frozen_seconds=row["frozen_seconds"],
         is_test=bool(row["is_test"]),
+        name=row["name"],
     )
 
 
@@ -154,6 +165,7 @@ def _values(life: Life) -> tuple[Any, ...]:
         life.woken_left,
         life.frozen_seconds,
         life.is_test,
+        life.name,
     )
 
 
@@ -201,6 +213,46 @@ class LifeRepo:
             (guild_id,),
         )
         return [_from_row(row) for row in rows]
+
+    async def has_real(self, guild_id: int) -> bool:
+        """Whether the guild has ever had a life that was not a staff test."""
+        row = await self._db.fetchone(
+            f"SELECT 1 AS found FROM {self._db.t('lives')} "
+            "WHERE guild_id = %s AND NOT is_test LIMIT 1",
+            (guild_id,),
+        )
+        return row is not None
+
+    async def clear_tests(self, guild_id: int) -> None:
+        """Forget a guild's staff test lives, for its first real life.
+
+        Only for a guild that has never had a real life: the test lives, what
+        was fed, played, given and drawn with them, every keepsake and every
+        wisp coin earned there all go, so the first real life is v1 and starts
+        from nothing. Badges and magazines bought stay as a past life's.
+        """
+        db = self._db
+        rows = await db.fetchall(
+            f"SELECT id FROM {db.t('lives')} WHERE guild_id = %s AND is_test",
+            (guild_id,),
+        )
+        ids = [row["id"] for row in rows]
+        if ids:
+            marks = ", ".join(["%s"] * len(ids))
+            for table in _TEST_LIFE_TABLES:
+                await db.execute(
+                    f"DELETE FROM {db.t(table)} "
+                    f"WHERE guild_id = %s AND life_id IN ({marks})",
+                    (guild_id, *ids),
+                )
+            await db.execute(
+                f"DELETE FROM {db.t('lives')} WHERE guild_id = %s AND is_test",
+                (guild_id,),
+            )
+        for table in ("earnings", "keepsakes"):
+            await db.execute(
+                f"DELETE FROM {db.t(table)} WHERE guild_id = %s", (guild_id,)
+            )
 
     async def next_version(self, guild_id: int) -> int:
         """Return the version number for a guild's next egg, cold ones included."""

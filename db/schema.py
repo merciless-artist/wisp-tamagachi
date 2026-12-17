@@ -46,6 +46,8 @@ _DEFINITIONS: dict[str, str] = {
         hall_message_id BIGINT NULL,
         hall_title_message_id BIGINT NULL,
         limits_json TEXT NULL,
+        launch_at DATETIME NULL,
+        first_life_name VARCHAR(40) NULL,
         PRIMARY KEY (guild_id)
     """,
     "qualifying_roles": """
@@ -106,6 +108,7 @@ _DEFINITIONS: dict[str, str] = {
         woken_left DOUBLE NOT NULL DEFAULT 0,
         frozen_seconds DOUBLE NOT NULL DEFAULT 0,
         is_test BOOL NOT NULL DEFAULT 0,
+        name VARCHAR(40) NULL,
         PRIMARY KEY (id),
         UNIQUE KEY uq_guild_version (guild_id, version)
     """,
@@ -412,6 +415,8 @@ _ADDED_COLUMNS: dict[str, dict[str, str]] = {
         "hall_message_id": "BIGINT NULL",
         "hall_title_message_id": "BIGINT NULL",
         "limits_json": "TEXT NULL",
+        "launch_at": "DATETIME NULL",
+        "first_life_name": "VARCHAR(40) NULL",
     },
     "badges": {"removed_at": "DATETIME NULL"},
     "favorites": {"artist": "VARCHAR(100) NULL", "title": "VARCHAR(200) NULL"},
@@ -445,6 +450,7 @@ _ADDED_COLUMNS: dict[str, dict[str, str]] = {
         "woken_left": "DOUBLE NOT NULL DEFAULT 0",
         "frozen_seconds": "DOUBLE NOT NULL DEFAULT 0",
         "is_test": "BOOL NOT NULL DEFAULT 0",
+        "name": "VARCHAR(40) NULL",
     },
     "races": {"last_call_message_id": "BIGINT NULL"},
 }

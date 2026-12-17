@@ -225,10 +225,15 @@ _MENU: Final[tuple[tuple[str, tuple[_Entry, ...]], ...]] = (
                 "his House posts.",
             ),
             _Entry(("beta",), "Open or close beta testing."),
+            _Entry(
+                ("launch",),
+                "When his first real life starts here, and its name (like Beta). "
+                "Alone, it shows what's still missing.",
+            ),
             _Entry(("faq",), "Repost the FAQ thread after its pictures change."),
             _Entry(
                 ("limits",),
-                "How much WiSP chats: today's AI use, and the limits to change.",
+                "His chat limits and today's AI use.",
             ),
         ),
     ),

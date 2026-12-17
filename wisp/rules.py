@@ -496,6 +496,14 @@ SNACK_BY_KEY: dict[str, Snack] = {snack.key: snack for snack in SNACKS}
 PAID_SNACKS: tuple[Snack, ...] = tuple(snack for snack in SNACKS if snack.cost > 0)
 
 # ---
+# Launch
+# ---
+
+# The longest name staff can give a server's first real life, such as "Beta";
+# `lives.name` and `settings.first_life_name` hold this many characters.
+FIRST_LIFE_NAME_MAX = 40
+
+# ---
 # Wisp's lunchbox
 # ---
 
@@ -898,6 +906,8 @@ DRAWING_FILE_NAME = "wisp_drawing.jpg"
 # ---
 
 TALK_COOLDOWN = timedelta(seconds=4)
+# Wisp's reaction on a message he skipped for going too fast: wait a moment.
+WAIT_REACTION: Final = "\N{HOURGLASS WITH FLOWING SAND}"
 BOARD_NOTICE_LIFETIME = timedelta(seconds=8)
 EGG_LINE_CHARS = 120
 CHIME_IN_CHANCE = 0.04

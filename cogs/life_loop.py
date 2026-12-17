@@ -31,7 +31,6 @@ from cogs.drawings import DailyDrawings
 from cogs.feeding import refresh_rules
 from cogs.groups import require_guild
 from cogs.headers import Buttons
-from cogs.pictures import status_banner
 from cogs.players import (
     EXPECTED_FAILURES,
     bot_of,
@@ -158,6 +157,7 @@ class LifeLoop(commands.Cog):
         if guild is None:
             return
         frozen = settings.frozen
+        await lay_first_egg(bot, guild_id, now)
         ticked: Life | None = None
         events: list[Event] = []
         chores: list[ChoreEvent] = []
@@ -166,9 +166,7 @@ class LifeLoop(commands.Cog):
             if life is not None and not is_over(life):
                 events, chores = await self._advance(guild_id, life, now, frozen)
                 ticked = life
-        if ticked is None:
-            await lay_first_egg(bot, guild_id, now)
-        else:
+        if ticked is not None:
             await post_events(bot, guild_id, events)
             await post_chores(bot, guild_id, ticked, chores)
         await sweep_badges(bot, guild_id, now)
@@ -296,18 +294,15 @@ class LifeLoop(commands.Cog):
 async def show_status_card(
     bot: "WispBot", guild_id: int, life: Life, now: datetime
 ) -> None:
-    """Show `life` in the Status post: its Status banner first, then the card.
+    """Show `life`'s card in the Status post.
 
-    The banner is his stage's (`status_banner`), so the Studio's gallery shows
-    how far he has grown. While he goes on the card is his live card with its
-    WiSP's House button (`status_buttons`). Once his life is over the banner
-    stays his last stage's and the card says Wisp is waiting for staff to begin again
-    and carries only the Begin again button, so staff always have one to press
-    even when the House's question was never posted or is gone. With the
-    banner missing the post has no picture.
+    While he goes on the card is his live card with its WiSP's House button
+    (`status_buttons`). Once his life is over the card says Wisp is waiting
+    for staff to begin again and carries only the Begin again button, so
+    staff always have one to press even when the House's question was never
+    posted or is gone.
     """
     rows: Buttons
-    image = status_banner(life)
     if is_over(life):
         content = waiting(frame_of(bot.emoji))
         rows = [[begin_button()]]
@@ -315,9 +310,7 @@ async def show_status_card(
         content = await status_text(bot, guild_id, life, now)
         house_id = (await bot.settings.get(guild_id)).house_channel_id
         rows = status_buttons(post_url(guild_id, house_id))
-    await show_status(
-        bot, guild_id, content, rows, image, clear_image=image is None and is_over(life)
-    )
+    await show_status(bot, guild_id, content, rows)
 
 
 # ---
@@ -388,11 +381,11 @@ async def _begin_for(interaction: discord.Interaction, guild_id: int) -> None:
     if egg is None:
         await say_privately(interaction, _ALREADY_HERE)
         return
-    await _show_egg(bot, guild_id, egg, now)
+    await show_egg(bot, guild_id, egg, now)
     await say_privately(interaction, _ON_ITS_WAY)
 
 
-async def _show_egg(bot: "WispBot", guild_id: int, egg: Life, now: datetime) -> None:
+async def show_egg(bot: "WispBot", guild_id: int, egg: Life, now: datetime) -> None:
     """Show a new egg on the status card and House panel now, not on the next tick."""
     await show_status_card(bot, guild_id, egg, now)
     await refresh_house_panel(bot, guild_id, egg)
@@ -434,7 +427,7 @@ async def begin(ctx: StaffContext) -> None:
     if egg is None:
         await reply(ctx, _ALREADY_HERE)
         return
-    await _show_egg(bot, guild_id, egg, now)
+    await show_egg(bot, guild_id, egg, now)
     if run is not None:
         run.wake()
     await reply(ctx, _ON_ITS_WAY)

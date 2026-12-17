@@ -162,6 +162,19 @@ class PlayerRepo:
             (starter_coins, guild_id),
         )
 
+    async def start_over(self, guild_id: int) -> None:
+        """Wipe what members earned before a guild's first real life.
+
+        Lifetime wisp coins (the Hall of Fame), bond and best Rhyme Duel
+        scores go back to 0, so staff testing ahead of a launch never counts.
+        Names, rooms and bans stay.
+        """
+        await self._db.execute(
+            f"UPDATE {self._db.t('players')} SET lifetime_points = 0, bond = 0, "
+            "best_rhyme_score = 0 WHERE guild_id = %s",
+            (guild_id,),
+        )
+
     async def spend(self, guild_id: int, user_id: int, cost: int) -> bool:
         """Take `cost` from the balance; False, and no change, when it is short."""
         if cost == 0:

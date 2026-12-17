@@ -55,7 +55,7 @@ async def _save(bot: "WispBot", guild_id: int, limits: Limits) -> None:
     name="limits",
     invoke_without_command=True,
     case_insensitive=True,
-    usage=f"set <{_NAMES}> <number> | reset <name | all>",
+    usage="set <name> <number> | reset <name | all>",
 )
 async def limits(ctx: StaffContext) -> None:
     """Show the server's limits and today's AI use."""

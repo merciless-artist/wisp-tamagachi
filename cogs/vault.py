@@ -17,6 +17,7 @@ from cogs.help_pings import HelpPingsButton, board_toggle
 from cogs.players import say_privately
 from cogs.rooms import RoomError, open_room
 from cogs.snacks import vault_buttons
+from cogs.studio import HALL_LINE, LEADERBOARD_LINE
 from wisp.bond import tier_for
 from wisp.life import Life, Phase, age_days
 from wisp.rules import LEADERBOARD_SIZE, RHYME_LEADERBOARD_SIZE, STARTER_COINS
@@ -38,7 +39,7 @@ _CARD: Final = HeadedCard(
     title_attr="vault_title_message_id",
     card_attr="vault_message_id",
     label="Leaderboard card",
-    post="Leaderboard",
+    post=LEADERBOARD_LINE.removeprefix("♪ "),
     pinned=False,
 )
 _HALL_TITLE: Final = "Hall of Fame"
@@ -46,7 +47,7 @@ _HALL_CARD: Final = HeadedCard(
     title_attr="hall_title_message_id",
     card_attr="hall_message_id",
     label="Hall of Fame card",
-    post="Hall of Fame",
+    post=HALL_LINE.removeprefix("♪ "),
     pinned=False,
 )
 _NO_PING: Final = discord.AllowedMentions.none()
@@ -72,7 +73,7 @@ def _intro(frame: Frame, private: bool) -> str:
 
 def version_line(life: Life, now: datetime) -> str:
     """Describe one of Wisp's versions in a single line, starting `v{n} ・ `."""
-    prefix = f"v{life.version} ・ "
+    prefix = f"v{life.label} ・ "
     match life.phase:
         case Phase.EGG:
             return prefix + (

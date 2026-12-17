@@ -19,6 +19,7 @@ from cogs.badges import ensure_badge_roles
 from cogs.channels import where_of
 from cogs.faq import FAQ_PICTURE_COUNT, fill_faq
 from cogs.groups import MENU, wispadmin
+from cogs.launch_check import launch_line, song_lines
 from cogs.pictures import Picture, art_kwargs, life_image
 from cogs.rooms import RoomError, ensure_rooms
 from cogs.speech import POKE_ID, poke_view
@@ -247,14 +248,16 @@ class StudioThread:
     the plain name Wisp uses for it in his messages. `content` is the first
     post's text when the thread is created. `image` is the first post's one
     picture, Myra's banner for the post, which the forum shows as the post's
-    thumbnail, relative to the ASSETS folder. The Status post has none here:
-    its banner follows Wisp's stage, so the status card shows it
-    (`cogs.status_card`). The `pinned_post` stays at the top of the forum and
-    every other post is unpinned, since Discord pins one post per forum; the
-    posts are ensured in order, so the old pin comes off before the new one
-    goes on. The card in `message_attr`
-    is pinned in its thread unless `pin_card` is False, as for the
-    Leaderboard, whose card must stay the thread's last post.
+    thumbnail, relative to the ASSETS folder. The Status, Leaderboard, Hall
+    of Fame and ViiBR Vault posts have none: their banners spelled out the
+    card's own title, a second header, so their first message is plain text
+    and a banner an older post still has is taken off.
+
+    The `pinned_post` stays at the top of the forum and every other post is
+    unpinned, since Discord pins one post per forum; the posts are ensured in
+    order, so the old pin comes off before the new one goes on. The card in
+    `message_attr` is pinned in its thread unless `pin_card` is False, as for
+    the Leaderboard, whose card must stay the thread's last post.
     """
 
     attr: str
@@ -278,6 +281,13 @@ VAULT_WINDOW: Final = (
 )
 """What the ViiBR Vault post's first message says, over the shelf pictures."""
 
+LEADERBOARD_LINE: Final = "♪ Who's winning this life. The board is the last post here."
+"""The Leaderboard post's first message: plain text, so the card's title is
+the post's one header."""
+
+HALL_LINE: Final = "♪ Every life's legends, all time. The board is the last post here."
+"""The Hall of Fame post's first message, plain text like the Leaderboard's."""
+
 STUDIO_THREADS: tuple[StudioThread, ...] = (
     StudioThread(
         "status_thread_id",
@@ -298,18 +308,16 @@ STUDIO_THREADS: tuple[StudioThread, ...] = (
         "vault_thread_id",
         "🏆 | LEADERBOARD (ᴡʜᴏ ɪꜱ ᴡɪɴɴɪɴɢ)",
         "Leaderboard",
-        "The Leaderboard is opening.",
+        LEADERBOARD_LINE,
         message_attr="vault_message_id",
-        image=f"{BANNERS}/leaderboard.png",
         pin_card=False,
     ),
     StudioThread(
         "hall_thread_id",
         "🌟 | HALL OF FAME (ᴀʟʟ ᴛɪᴍᴇ ʟᴇɢᴇɴᴅꜱ)",
         "Hall of Fame",
-        "The Hall of Fame is opening.",
+        HALL_LINE,
         message_attr="hall_message_id",
-        image=f"{BANNERS}/halloffame.png",
         pin_card=False,
     ),
     StudioThread(
@@ -332,7 +340,6 @@ STUDIO_THREADS: tuple[StudioThread, ...] = (
         "🛍️ | ViiBR VAULT (ꜱʜᴏᴘ ꜰᴏʀ ᴛᴏʏꜱ | ꜱɴᴀᴄᴋꜱ | ᴇɴᴛᴇʀᴛᴀɪɴᴍᴇɴᴛ)",
         "ViiBR Vault",
         VAULT_WINDOW,
-        image=f"{BANNERS}/viibrvault.png",
     ),
 )
 
@@ -512,18 +519,24 @@ async def _finish_thread(
 async def _set_banner(
     bot: "WispBot", guild: discord.Guild, thread: discord.Thread, spec: StudioThread
 ) -> None:
-    """Make the banner the thread's first post's only picture.
+    """Make the banner the thread's first post's only picture, or take an old
+    banner off a post that has none now.
 
     A post that already has just the banner, by upload name, is left alone;
-    otherwise its attachments, such as Wisp's older art, are replaced. A forum
-    thread's first post has the thread's id. A post that is gone, or a thread
-    with no banner, is left alone. The file is closed once the edit is done or
-    failed.
+    otherwise its attachments, such as Wisp's older art, are replaced. A post
+    with no banner keeps every attachment but a banner, and says its spec's
+    text when it had only the picture. A forum thread's first post has the
+    thread's id. A post that is gone, or a banner file that is missing, is
+    left alone. The file is closed once the edit is done or failed.
     """
-    if (path := _banner(spec)) is None:
+    path = _banner(spec)
+    if spec.image is not None and path is None:
         return
     try:
         starter = await thread.fetch_message(thread.id)
+        if path is None:
+            await _drop_banner(starter, spec)
+            return
         have = [attachment.filename for attachment in starter.attachments]
         if have == [_upload_name(path)]:
             return
@@ -535,9 +548,24 @@ async def _set_banner(
     except discord.NotFound:
         return
     except discord.HTTPException as error:
-        await bot.report_error(
-            guild, f"adding the banner to {spec.title}", error, where=thread
-        )
+        step = "adding the banner to" if spec.image else "taking the banner off"
+        await bot.report_error(guild, f"{step} {spec.title}", error, where=thread)
+
+
+async def _drop_banner(starter: discord.Message, spec: StudioThread) -> None:
+    """Take any Studio banner off `starter`, keeping its other attachments."""
+    keep = [
+        attachment
+        for attachment in starter.attachments
+        if not attachment.filename.startswith(f"{BANNERS}_")
+    ]
+    if len(keep) == len(starter.attachments):
+        return
+    await starter.edit(
+        content=starter.content or spec.content,
+        attachments=keep,
+        allowed_mentions=discord.AllowedMentions.none(),
+    )
 
 
 async def _build_faq(
@@ -952,6 +980,8 @@ async def set_up(
             *permissions_line,
             *lockers_line,
             *badge_lines,
+            *await song_lines(bot, guild.id),
+            await launch_line(bot, guild),
         ]
     )
 

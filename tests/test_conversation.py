@@ -76,6 +76,7 @@ from wisp.rules import (
     POX_PICTURES,
     SICK_TALK_PICTURE_CHANCE,
     TALK_COOLDOWN,
+    WAIT_REACTION,
     WELLBEING_PER_POKE,
     WOKEN_FOR,
     Chore,
@@ -195,6 +196,7 @@ class MessageFactory:
             message.reference = MagicMock(spec=discord.MessageReference)
             message.reference.resolved = replying_to
         message.reply = AsyncMock()
+        message.add_reaction = AsyncMock()
         message.attachments = []
         message.stickers = []
         message.embeds = []
@@ -755,6 +757,9 @@ async def test_cooldown_stops_mention_spam(
     assert reply_text(spam[0]) == "hey you"
     spam[1].reply.assert_not_awaited()
     spam[2].reply.assert_not_awaited()
+    spam[0].add_reaction.assert_not_awaited()
+    spam[1].add_reaction.assert_awaited_once_with(WAIT_REACTION)
+    spam[2].add_reaction.assert_awaited_once_with(WAIT_REACTION)
 
     someone_else = message.to_wisp("my turn", author=MEMBERS[SECOND])
     await cog.on_message(someone_else)
@@ -3561,6 +3566,7 @@ async def test_a_member_past_their_daily_ai_hears_he_is_tired_once(
     fourth = message.to_wisp("pleeease")
     await cog.on_message(fourth)
     fourth.reply.assert_not_awaited()
+    fourth.add_reaction.assert_not_awaited()
     assert ai.await_count == 2
 
     someone_else = message.to_wisp("my turn", author=MEMBERS[SECOND])
@@ -3630,6 +3636,7 @@ async def test_a_member_talking_too_fast_is_told_to_slow_down_once(
     assert ai.await_count == 2
     assert reply_text(said[2]) in SLOW_LINES
     said[3].reply.assert_not_awaited()
+    said[3].add_reaction.assert_awaited_once_with(WAIT_REACTION)
 
     clock.advance(timedelta(minutes=1))
     later = message.to_wisp("ok calm now")

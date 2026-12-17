@@ -31,6 +31,7 @@ from cogs.studio import (
 from db.badges import BadgeRepo
 from db.database import Database
 from db.lives import LifeRepo
+from db.moody import MoodyRepo
 from db.players import PlayerRepo
 from db.settings import SettingsRepo
 from db.story import LifeStoryRepo
@@ -78,11 +79,8 @@ OLD_NAMES = (
 )
 BANNERS = {
     MEALTIME: "wisp-studio-rooms/mealtime.png",
-    VAULT: "wisp-studio-rooms/leaderboard.png",
-    HALL: "wisp-studio-rooms/halloffame.png",
     JAM: "wisp-studio-rooms/jamspace.png",
     FAQ: "wisp-studio-rooms/faq.png",
-    SHOP: "wisp-studio-rooms/viibrvault.png",
 }
 STAND_IN_DIGEST = hashlib.sha256(b"png").hexdigest()[:8]
 """The stand-in banners are all the bytes b"png", so they share one digest."""
@@ -90,8 +88,9 @@ UPLOADED = {
     name: relative.removesuffix(".png").replace("/", "_") + f"_{STAND_IN_DIGEST}.png"
     for name, relative in BANNERS.items()
 }
-"""Each post's banner as Discord names it. The Status post's banner is the
-status card's, so setup gives it none."""
+"""Each post's banner as Discord names it. The Status, Leaderboard, Hall of
+Fame and ViiBR Vault posts have none: their banners spelled out the card's
+title, a second header."""
 FAQ_PICTURES = (
     "00_how_wisp_works_1.png",
     "01_basics_1.png",
@@ -134,13 +133,15 @@ FAQ_PICTURES = (
     "09_games_3.png",
     "09_games_4.png",
     "09_games_5.png",
+    "09_games_6.png",
+    "09_games_7.png",
     "10_ending_1.png",
     "10_ending_2.png",
     "10_ending_3.png",
     "11_fair_1.png",
     "11_fair_2.png",
 )
-FAQ_SECTION_SIZES = (1, 4, 4, 5, 3, 3, 4, 6, 6, 5, 3, 2)
+FAQ_SECTION_SIZES = (1, 4, 4, 5, 3, 3, 4, 6, 6, 7, 3, 2)
 OLD_FAQ_PICTURES = (
     "00_how_wisp_works.png",
     "01_the_basics.png",
@@ -491,6 +492,7 @@ def bot(
     wisp_bot.lives = LifeRepo(db)
     wisp_bot.story = LifeStoryRepo(db)
     wisp_bot.players = PlayerRepo(db)
+    wisp_bot.moody = MoodyRepo(db)
     monkeypatch.setattr(wisp_bot, "get_guild", lambda _id: server.guild)
     monkeypatch.setattr(wisp_bot, "fetch_channel", server.fetch_channel)
     yield wisp_bot
@@ -1358,7 +1360,7 @@ def sends_without_pinging(kwargs: dict[str, Any]) -> bool:
 
 
 def assert_faq_built(posts: list[MagicMock]) -> list[MagicMock]:
-    """Check the posts are the 46 FAQ pictures, one each, then the rules post."""
+    """Check the posts are the 48 FAQ pictures, one each, then the rules post."""
     *sections, rules_post = posts
     assert [section.attachments for section in sections] == [
         [name] for name in FAQ_PICTURES
@@ -1604,7 +1606,7 @@ async def test_every_picture_is_one_file_in_a_message_of_its_own(
 
     *pictures_posted, rules_post = server.live_posts(server.thread_named(FAQ))
 
-    assert len(pictures_posted) == len(FAQ_PICTURES) == 46
+    assert len(pictures_posted) == len(FAQ_PICTURES) == 48
     for post in pictures_posted:
         assert "file" in post.sent_kwargs
         assert "files" not in post.sent_kwargs
@@ -1667,7 +1669,7 @@ async def test_one_per_section_posts_from_before_are_deleted_on_the_rebuild(
 
 @pytest.mark.parametrize("count", [0, 11, 45, 47])
 def test_the_table_of_contents_needs_one_id_per_picture(count: int) -> None:
-    with pytest.raises(ValueError, match="46 picture messages"):
+    with pytest.raises(ValueError, match="48 picture messages"):
         faq.table_of_contents(GUILD_ID, 1, tuple(range(count)))
 
 
@@ -2491,8 +2493,8 @@ def test_rules_text_numbers_come_from_the_rules(
 # ---
 
 
-def vault_spec() -> studio.StudioThread:
-    return next(spec for spec in studio.STUDIO_THREADS if spec.name == VAULT)
+def spec_named(name: str) -> studio.StudioThread:
+    return next(spec for spec in studio.STUDIO_THREADS if spec.name == name)
 
 
 def kept_files(mock: AsyncMock, field: str) -> list[discord.File]:
@@ -2523,12 +2525,12 @@ async def test_a_new_threads_banner_is_closed_after_creating_it(
 
     if fails:
         with pytest.raises(discord.HTTPException):
-            await studio._create_thread(bot, forum, vault_spec())
+            await studio._create_thread(bot, forum, spec_named(MEALTIME))
     else:
-        await studio._create_thread(bot, forum, vault_spec())
+        await studio._create_thread(bot, forum, spec_named(MEALTIME))
 
     (banner,) = kept_files(forum.create_thread, "file")
-    assert banner.filename == UPLOADED[VAULT]
+    assert banner.filename == UPLOADED[MEALTIME]
     assert banner.fp.closed
 
 
@@ -2548,10 +2550,12 @@ async def test_an_added_banner_is_closed_after_the_edit(
     thread = MagicMock(spec=discord.Thread)
     thread.fetch_message = AsyncMock(return_value=starter)
 
-    await studio._set_banner(bot, MagicMock(spec=discord.Guild), thread, vault_spec())
+    await studio._set_banner(
+        bot, MagicMock(spec=discord.Guild), thread, spec_named(MEALTIME)
+    )
 
     (banner,) = kept_files(starter.edit, "attachments")
-    assert banner.filename == UPLOADED[VAULT]
+    assert banner.filename == UPLOADED[MEALTIME]
     assert banner.fp.closed
     assert bot.report_error.await_count == (1 if fails else 0)
 
@@ -2583,3 +2587,36 @@ async def test_every_faq_picture_is_closed_after_its_post(
     pictures = kept_files(thread.send, "file")
     assert len(pictures) == (len(FAQ_PICTURES) if failing is None else failing + 1)
     assert all(picture.fp.closed for picture in pictures)
+
+
+@pytest.mark.parametrize("name", [VAULT, HALL, SHOP])
+async def test_an_old_title_banner_is_taken_off_and_other_pictures_stay(
+    bot: app.WispBot, name: str
+) -> None:
+    spec = spec_named(name)
+    banner = MagicMock(spec=discord.Attachment)
+    banner.filename = "wisp-studio-rooms_leaderboard_1a2b3c4d.png"
+    other = MagicMock(spec=discord.Attachment)
+    other.filename = "shelf.png"
+    starter = MagicMock(spec=discord.Message, content="", attachments=[banner, other])
+    starter.edit = AsyncMock()
+    thread = MagicMock(spec=discord.Thread)
+    thread.fetch_message = AsyncMock(return_value=starter)
+
+    await studio._set_banner(bot, MagicMock(spec=discord.Guild), thread, spec)
+
+    edit = starter.edit.await_args.kwargs
+    assert (edit["content"], edit["attachments"]) == (spec.content, [other])
+
+
+async def test_a_post_with_no_banner_left_is_not_edited(bot: app.WispBot) -> None:
+    starter = MagicMock(spec=discord.Message, content="hi", attachments=[])
+    starter.edit = AsyncMock()
+    thread = MagicMock(spec=discord.Thread)
+    thread.fetch_message = AsyncMock(return_value=starter)
+
+    await studio._set_banner(
+        bot, MagicMock(spec=discord.Guild), thread, spec_named(VAULT)
+    )
+
+    starter.edit.assert_not_awaited()
