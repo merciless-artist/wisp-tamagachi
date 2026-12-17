@@ -25,9 +25,8 @@ from cogs import announce, assets, life_loop, pictures
 from cogs.announce import BEGIN_AGAIN
 from cogs.chores import ChoreButton
 from cogs.life_loop import BeginButton, LifeLoop
-from cogs.pictures import status_banner
 from cogs.staff import staff_check
-from cogs.status_card import status_buttons
+from cogs.status_card import STATUS_FIRST_LINE, status_buttons
 from cogs.studio import HOUSE_PANEL
 from db.activity import ActivityRepo, InteractionKind
 from db.badges import BadgeRepo
@@ -729,9 +728,9 @@ async def test_a_card_from_before_the_title_is_brought_over(
     await cog.run_tick(NOW + FULL_GAP)
 
     first, *_ = server.starter_edit.await_args_list
-    assert first.kwargs["content"] is None
+    assert first.kwargs["content"] == STATUS_FIRST_LINE
     assert first.kwargs["view"] is None
-    assert post_pictures(server) == [["baby-status.png"]]
+    assert post_pictures(server) == [[]]
     assert len(posted_cards(server)) == 1
     settings = await bot.settings.get(GUILD_ID)
     assert settings.status_message_id == REPOSTED_CARD_ID
@@ -754,7 +753,7 @@ async def test_a_new_post_with_no_picture_keeps_a_line_of_text(
     await cog.run_tick(NOW)
 
     starter = server.starter_edit.await_args.kwargs
-    assert (starter["content"], starter["attachments"]) == ("♪ Wisp's status", [])
+    assert (starter["content"], starter["attachments"]) == (STATUS_FIRST_LINE, [])
     assert len(posted_cards(server)) == 1
 
 
@@ -773,64 +772,23 @@ def add_banners(assets_dir: Path, *stages: str) -> None:
         path.write_bytes(b"png")
 
 
-@pytest.fixture
-def banner_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """A stand-in ASSETS folder with every Status banner and nothing else."""
+async def test_the_status_post_has_no_banner_so_the_card_title_is_the_one_header(
+    cog: LifeLoop,
+    bot: app.WispBot,
+    server: FakeServer,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     monkeypatch.setattr(pictures, "ASSETS_DIR", tmp_path)
-    add_banners(tmp_path, *(stage.value for stage in Stage))
-    return tmp_path
-
-
-@pytest.mark.parametrize("stage", list(Stage))
-def test_a_living_wisp_shows_his_stages_status_banner(
-    banner_dir: Path, stage: Stage
-) -> None:
-    life = new_egg(1, NOW)
-    life.phase, life.stage = Phase.ALIVE, stage
-
-    assert status_banner(life) == banner_path(banner_dir, stage.value)
-
-
-@pytest.mark.parametrize("phase", [Phase.EGG, Phase.HATCHING])
-@pytest.mark.parametrize("from_coal", [False, True])
-def test_an_egg_shows_the_egg_status_banner(
-    banner_dir: Path, phase: Phase, from_coal: bool
-) -> None:
-    life = new_egg(1, NOW)
-    life.phase, life.from_coal = phase, from_coal
-
-    assert status_banner(life) == banner_path(banner_dir, "egg")
-
-
-@pytest.mark.parametrize("phase", [Phase.DEAD, Phase.COLD, Phase.PASSED])
-def test_an_ended_life_keeps_the_banner_of_its_last_stage(
-    banner_dir: Path, phase: Phase
-) -> None:
-    life = new_egg(1, NOW)
-    life.phase, life.stage = phase, Stage.ADULT
-
-    assert status_banner(life) == banner_path(banner_dir, "adult")
-
-
-def test_a_missing_status_banner_is_none(banner_dir: Path) -> None:
-    banner_path(banner_dir, "teen").unlink()
-    life = new_egg(1, NOW)
-    life.phase, life.stage = Phase.ALIVE, Stage.TEEN
-
-    assert status_banner(life) is None
-
-
-async def test_the_status_post_shows_only_the_banner_for_his_stage(
-    cog: LifeLoop, bot: app.WispBot, server: FakeServer, banner_dir: Path
-) -> None:
+    add_banners(tmp_path, "teen")
     await configure(bot)
     await bot.settings.update(GUILD_ID, status_message_id=STATUS_ID)
     await lay(bot, stage=Stage.TEEN)
 
     await cog.run_tick(NOW)
 
-    assert post_pictures(server) == [["teen-status.png"]]
-    assert server.starter_edit.await_args.kwargs["content"] is None
+    starter = server.starter_edit.await_args.kwargs
+    assert (starter["content"], starter["attachments"]) == (STATUS_FIRST_LINE, [])
 
 
 async def test_edited_status_keeps_its_house_button(
@@ -1099,14 +1057,14 @@ async def test_a_refused_panel_picture_falls_back_and_is_reported_once(
     )
 
 
-async def test_the_card_shows_the_egg_picture(
+async def test_the_status_posts_first_message_has_no_picture(
     cog: LifeLoop, bot: app.WispBot, server: FakeServer, stage_art: Path
 ) -> None:
     await configure(bot)
 
     await cog.run_tick(NOW)
 
-    assert post_pictures(server) == [["egg-status.png"]]
+    assert post_pictures(server) == [[]]
 
 
 async def test_the_card_switches_to_the_baby_on_hatch_and_skips_unchanged_ticks(
@@ -1127,7 +1085,7 @@ async def test_the_card_switches_to_the_baby_on_hatch_and_skips_unchanged_ticks(
     await cog.run_tick(NOW + timedelta(minutes=4) + FULL_GAP)
 
     assert (await current_life(bot)).phase is Phase.ALIVE
-    assert post_pictures(server) == [["egg-status.png"], ["baby-status.png"]]
+    assert post_pictures(server) == [[]]
 
 
 async def test_missing_art_never_breaks_the_card(
@@ -1140,7 +1098,7 @@ async def test_missing_art_never_breaks_the_card(
 
     await cog.run_tick(NOW)
 
-    assert post_pictures(server) == []
+    assert post_pictures(server) == [[]]
     content = card_text(server.card_edit.await_args.kwargs)
     assert "LIFE STAGE ・ TEEN" in content
     assert house_reports(server) == []
@@ -1251,7 +1209,7 @@ async def test_an_ending_whose_question_never_came_can_still_begin_from_the_card
     assert_house_button(shown["view"])
 
 
-async def test_a_waiting_card_keeps_the_banner_of_his_last_stage(
+async def test_a_waiting_card_keeps_the_plain_first_line(
     cog: LifeLoop, bot: app.WispBot, server: FakeServer, stage_art: Path
 ) -> None:
     await configure(bot)
@@ -1264,8 +1222,8 @@ async def test_a_waiting_card_keeps_the_banner_of_his_last_stage(
     for edit in (waiting, still_waiting):
         assert card_text(edit.kwargs) == WAITING
         assert edit.kwargs["attachments"] == []
-    assert post_pictures(server) == [["baby-status.png"]]
-    assert server.starter_edit.await_args.kwargs["content"] is None
+    assert post_pictures(server) == [[]]
+    assert server.starter_edit.await_args.kwargs["content"] == STATUS_FIRST_LINE
 
 
 async def test_no_favorite_song_is_picked_while_waiting(
@@ -1328,7 +1286,7 @@ async def test_an_ended_life_waits_through_every_tick(
     edits = server.card_edit.await_args_list
     assert [card_text(edit.kwargs) for edit in edits] == [WAITING] * 3
     assert all(button_ids(edit.kwargs["view"]) == ["wisp:begin"] for edit in edits)
-    assert post_pictures(server) == [["egg-status.png"], ["egg-status.png"]]
+    assert post_pictures(server) == [[], []]
     assert all(edit.kwargs["attachments"] == [] for edit in edits)
     server.vault.send.assert_awaited()
 
@@ -1408,7 +1366,7 @@ async def test_a_legacy_child_catches_his_cold_on_the_next_tick(
         call for call in server.house.send.await_args_list if call.args[0] in sick_lines
     ]
     assert post.kwargs["file"].filename == "sick_child.png"
-    assert post_pictures(server) == [["child-status.png"]]
+    assert post_pictures(server) == [[]]
 
 
 async def test_a_frozen_child_gets_his_cold_scheduled_but_not_started(

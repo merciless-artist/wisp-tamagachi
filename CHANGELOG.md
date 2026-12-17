@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-17 (One header on the Studio posts)
+
+- **Asked:** Myra's one-header rule: keep the card's title, never a picture
+  title over it.
+- **Changed:** the Status, Leaderboard, Hall of Fame and ViiBR Vault posts
+  no longer show their banners (STATUS, LEADERBOARD, HALL OF FAME, ViiBR
+  VAULT spelled the card's own title). Their first message is a plain line
+  of text instead, and setup takes an old banner off. Mealtime, Jam Space
+  and FAQ keep theirs. The banner files stay in ASSETS.
+
 ## 2026-12-17 (Ready for Beta's launch on the real server)
 
 - **Asked:** Myra: audit WiSP before his Beta debut (private on the ViiBR

@@ -17,6 +17,7 @@ from discord import app_commands
 import app
 from cogs import groups, vault
 from cogs.snacks import ShopButton, SnackPackButton
+from cogs.studio import LEADERBOARD_LINE
 from cogs.vault import (
     refresh_vault,
     render_hall_of_fame,
@@ -833,7 +834,7 @@ async def test_a_first_post_with_no_picture_keeps_its_name(
 
     await refresh_vault(bot, GUILD_ID)
 
-    assert server.starter.edit.await_args.kwargs["content"] == "♪ Leaderboard"
+    assert server.starter.edit.await_args.kwargs["content"] == LEADERBOARD_LINE
     assert server.deleted == []
 
 
