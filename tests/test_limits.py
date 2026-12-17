@@ -63,9 +63,11 @@ def test_unknown_saved_limits_are_ignored() -> None:
     assert limits_from_json('{"nope": 3, "server_day": 9}') == Limits(server_day=9)
 
 
-def test_no_line_has_an_em_dash() -> None:
+def test_his_lines_have_no_em_dash_and_no_unicode_emoji() -> None:
     lines = (*TIRED_LINES, *TIRED_EGG_LINES, *BUSY_LINES, *SLOW_LINES, EGG_SLOW_LINE)
-    assert not any("—" in line for line in lines)
+    for line in lines:
+        assert "—" not in line
+        assert all(ord(char) < 0x2000 or char in "♪" for char in line), line
 
 
 # ---
@@ -304,7 +306,7 @@ async def test_the_bot_holds_back_a_button_mashed_too_fast() -> None:
 
 
 def test_the_card_shows_every_limit_and_todays_use() -> None:
-    card = limits_cog.limits_card(Limits(member_day=5), 12, [(BOB, 4)])
+    card = limits_cog.limits_card(Limits(member_day=5), 12, [(BOB, 4)], NOW)
     assert "`member-day` **5**" in card and "(changed)" in card
     assert f"`server-day` **{rules.AI_PER_SERVER_DAY}**" in card
     assert f"**12** of {rules.AI_PER_SERVER_DAY}" in card
@@ -347,7 +349,7 @@ async def test_staff_set_and_reset_limits(db: Database) -> None:
 
 def test_old_presses_are_forgotten() -> None:
     gate = PressGate()
-    for user in range(10_001):
+    for user in range(rules.PRESSES_KEPT + 1):
         gate.allow(user, "button", NOW)
     gate.nudge_due(5, NOW)
     later = NOW + rules.BUTTON_WINDOW

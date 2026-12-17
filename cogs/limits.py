@@ -1,13 +1,16 @@
 """Staff's `!wisp limits`: see today's AI use and change a server's limits."""
 
 from dataclasses import asdict, replace
+from datetime import datetime
 from typing import TYPE_CHECKING
 
 import discord
 from discord.ext import commands
 
 from cogs.staff import PREFIX, StaffContext, guild_of, reply, usage_line
-from wisp.limits import LIMIT_MAX, LIMIT_NAMES, Limits, limits_to_json
+from wisp.limits import LIMIT_NAMES, Limits, limits_to_json
+from wisp.rules import LIMIT_MAX
+from wisp.text import daily_reset
 
 if TYPE_CHECKING:
     from app import WispBot
@@ -19,6 +22,7 @@ def limits_card(
     limits: Limits,
     used_today: int,
     busiest: list[tuple[int, int]],
+    now: datetime,
 ) -> str:
     """The limits as staff see them, with how much of today's AI is used."""
     values = asdict(limits)
@@ -37,8 +41,8 @@ def limits_card(
         "",
         f"Change one with `{PREFIX}limits set <name> <number>`, "
         f"put it back with `{PREFIX}limits reset <name>` "
-        f"(or `{PREFIX}limits reset all`). Counts start over at midnight UTC "
-        "and when WiSP restarts.",
+        f"(or `{PREFIX}limits reset all`). Counts start over "
+        f"{daily_reset(now)} and when WiSP restarts.",
     ]
     return "\n".join(lines)
 
@@ -64,6 +68,7 @@ async def limits(ctx: StaffContext) -> None:
             await bot.limits(guild_id),
             bot.ai_gate.used_today(guild_id, now),
             bot.ai_gate.busiest(guild_id, now),
+            now,
         ),
     )
 

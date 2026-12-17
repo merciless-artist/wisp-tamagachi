@@ -45,7 +45,6 @@ LIMIT_NAMES: Final[Mapping[str, tuple[str, str]]] = {
     "chat-chars": ("chat_chars", "characters of a message his AI reads"),
     "game-gap": ("game_gap", "seconds between one member's Rhyme Duels"),
 }
-LIMIT_MAX: Final = 100_000
 
 
 def limits_from_json(text: str | None) -> Limits:
@@ -63,7 +62,7 @@ def limits_from_json(text: str | None) -> Limits:
     chosen = {
         name: value
         for name, value in saved.items()
-        if name in known and isinstance(value, int) and 1 <= value <= LIMIT_MAX
+        if name in known and isinstance(value, int) and 1 <= value <= rules.LIMIT_MAX
     }
     return replace(Limits(), **chosen)
 
@@ -97,9 +96,6 @@ class Verdict(Enum):
         return self in (Verdict.MEMBER_DAY, Verdict.SERVER_DAY)
 
 
-_MINUTE: Final = timedelta(minutes=1)
-
-
 class AIGate:
     """Counts each server's AI answers, by UTC day and by the minute.
 
@@ -128,7 +124,7 @@ class AIGate:
 
     @staticmethod
     def _within_minute(recent: deque[datetime], now: datetime) -> int:
-        while recent and now - recent[0] >= _MINUTE:
+        while recent and now - recent[0] >= rules.AI_MINUTE:
             recent.popleft()
         return len(recent)
 
@@ -260,7 +256,7 @@ class PressGate:
             return False
         recent.append(now)
         self._last[(user_id, custom_id)] = now
-        if len(self._last) > 10_000:
+        if len(self._last) > rules.PRESSES_KEPT:
             self._forget(now)
         return True
 
@@ -312,36 +308,35 @@ class GameGate:
 # When a member, or the whole server, has had all his AI for today.
 TIRED_LINES: Final = (
     "*yaaawn* I've talked so much with you today my voice is all used up... "
-    "come find me tomorrow, ok? 💤",
-    "ok I'm officially talked out 😵 my brain needs to recharge. "
+    "come find me tomorrow, ok?",
+    "ok I'm officially talked out. my brain needs to recharge. "
     "come back tomorrow and I'm all yours again!",
-    "*flops over* no more words left in me today... tomorrow! "
-    "we'll talk tomorrow! 🎧💤",
+    "*flops over* no more words left in me today... tomorrow! " "we'll talk tomorrow!",
     "I'm sooo sleepy from all this chatting. I gotta rest my voice, "
-    "catch me tomorrow 🌙",
-    "my battery is at like 1% 🔋 I need to recharge overnight. "
+    "catch me tomorrow",
+    "my battery is at like 1%, I need to recharge overnight. "
     "talk tomorrow, promise!",
 )
 TIRED_EGG_LINES: Final = (
     "♪ The egg has wobbled itself out for today. It'll be ready to listen "
-    "again tomorrow 💤",
-    "♪ The egg goes very, very still. It's resting until tomorrow 🌙",
+    "again tomorrow.",
+    "♪ The egg goes very, very still. It's resting until tomorrow.",
 )
 EGG_SLOW_LINE: Final = (
     "♪ The egg is still wobbling from the last one. Give it a minute."
 )
 # When everyone is talking to him at once.
 BUSY_LINES: Final = (
-    "whoa whoa, everyone's talking at once! 😵‍💫 give me a minute to catch up",
-    "hold on hold on, my head is spinning from all this chatter 🎧 "
+    "whoa whoa, everyone's talking at once! give me a minute to catch up",
+    "hold on hold on, my head is spinning from all this chatter. "
     "try me again in a minute!",
-    "too many voices!! 🙉 give me a sec and ask me again",
+    "too many voices!! give me a sec and ask me again",
 )
 # When one member is going too fast.
 SLOW_LINES: Final = (
-    "slow down slow down! 😵 I can only answer so fast. one at a time!",
-    "hey easy, let me breathe 😤 give me a minute and talk to me again",
-    "you're going too fast for me! 🌀 try again in a minute",
+    "slow down slow down! I can only answer so fast. one at a time!",
+    "hey easy, let me breathe. give me a minute and talk to me again",
+    "you're going too fast for me! try again in a minute",
 )
 BUTTON_NUDGE: Final = "♪ Easy there! Give the buttons a second to catch up."
 

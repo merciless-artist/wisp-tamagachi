@@ -838,6 +838,10 @@ AI_PER_SERVER_DAY = 350
 AI_PER_SERVER_MINUTE = 20
 # Mentions and pokes one member may get AI answers for in a minute.
 AI_PER_MEMBER_MINUTE = 6
+# The window the per-minute limits count over.
+AI_MINUTE = timedelta(minutes=1)
+# The biggest number staff may set a limit to.
+LIMIT_MAX = 100_000
 # How much of a message his AI reads; the rest is never sent.
 CHAT_INPUT_CHARS = 600
 # The same button pressed again by the same member inside this gap is ignored.
@@ -846,6 +850,8 @@ BUTTON_GAP = timedelta(seconds=1.5)
 # rest are ignored until the window has passed.
 BUTTON_BURST = 8
 BUTTON_WINDOW = timedelta(seconds=10)
+# Past this many remembered presses, the old ones are dropped.
+PRESSES_KEPT = 10_000
 # Between a member's Rhyme Duel starts.
 GAME_GAP = timedelta(seconds=30)
 # A "slow down" note goes to a member at most this often.
