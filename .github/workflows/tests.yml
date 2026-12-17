@@ -1,0 +1,41 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: wisp
+          MYSQL_DATABASE: wisptest
+        ports: ["3306:3306"]
+        options: >-
+          --health-cmd="mysqladmin ping -pwisp"
+          --health-interval=5s --health-timeout=5s --health-retries=20
+    env:
+      DISCORD_BOT_TOKEN: unused-in-tests
+      MYSQL_HOST: 127.0.0.1
+      MYSQL_PORT: "3306"
+      MYSQL_USER: root
+      MYSQL_PASSWORD: wisp
+      MYSQL_DATABASE: wisptest
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+      - run: pip install -r requirements-dev.txt
+      - run: black --check .
+      - run: isort --check-only .
+      - run: flake8
+      - run: mypy --strict .
+      - run: pytest -q -p no:cacheprovider

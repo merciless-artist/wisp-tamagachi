@@ -46,6 +46,7 @@ from cogs.magazines import (
     on_the_shelf,
 )
 from cogs.menus import ClosedMenu, ClosedPage, Lasting, menu_id, page_id
+from cogs.one_header import one_header
 from cogs.players import (
     EXPECTED_FAILURES,
     NOT_TAKING,
@@ -374,6 +375,7 @@ class VaultLayout(Lasting, discord.ui.LayoutView):
                 self.add_item(discord.ui.ActionRow(select))
         if buttons:
             self.add_item(discord.ui.ActionRow(*buttons))
+        one_header(self)
 
     async def on_error(
         self,

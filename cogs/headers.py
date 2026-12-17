@@ -20,6 +20,7 @@ from typing import TYPE_CHECKING, Any, Final
 
 import discord
 
+from cogs.one_header import one_header, one_title
 from cogs.studio import StudioError, studio_thread
 
 if TYPE_CHECKING:
@@ -56,13 +57,14 @@ def framed_layout(text: str, rows: Buttons = ()) -> discord.ui.LayoutView:
     """A menu as one Components V2 message: its text, then its button rows.
 
     It takes no picture. The text's title line is the menu's one header and
-    its footer line closes it, so no menu can show two headers.
+    its footer line closes it; a second title line is made a section heading
+    (`one_title`), so no menu can show two headers.
     """
     layout = discord.ui.LayoutView(timeout=None)
-    layout.add_item(discord.ui.TextDisplay(text))
+    layout.add_item(discord.ui.TextDisplay(one_title(text)))
     for row in rows:
         layout.add_item(discord.ui.ActionRow(*row))
-    return layout
+    return one_header(layout)
 
 
 async def send_framed(

@@ -90,6 +90,25 @@ class MoodyRepo:
             ),
         )
 
+    async def copy(
+        self, source_id: int, guild_id: int, added_by: int, now: datetime
+    ) -> int:
+        """Copy every phrase of server `source_id` to `guild_id`; return how many.
+
+        A phrase the server already has for the same stage is skipped, so
+        copying twice adds nothing the second time.
+        """
+        table = self._db.t("moody_phrases")
+        return await self._db.execute(
+            f"INSERT INTO {table} "
+            "(guild_id, stage, phrase, artist, song, year, added_by, added_at) "
+            "SELECT %s, src.stage, src.phrase, src.artist, src.song, src.year, %s, %s "
+            f"FROM {table} AS src WHERE src.guild_id = %s AND NOT EXISTS ("
+            f"SELECT 1 FROM {table} AS have WHERE have.guild_id = %s "
+            "AND have.stage = src.stage AND have.phrase = src.phrase)",
+            (guild_id, added_by, to_db_time(now), source_id, guild_id),
+        )
+
     async def for_stage(self, guild_id: int, stage: Stage) -> list[Phrase]:
         """The server's phrases for `stage`, oldest first."""
         rows = await self._db.fetchall(

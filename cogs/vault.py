@@ -72,7 +72,7 @@ def _intro(frame: Frame, private: bool) -> str:
 
 def version_line(life: Life, now: datetime) -> str:
     """Describe one of Wisp's versions in a single line, starting `v{n} ・ `."""
-    prefix = f"v{life.version} ・ "
+    prefix = f"v{life.label} ・ "
     match life.phase:
         case Phase.EGG:
             return prefix + (

@@ -1,5 +1,38 @@
 # Changelog
 
+## 2026-12-17 (Ready for Beta's launch on the real server)
+
+- **Asked:** Myra: audit WiSP before his Beta debut (private on the ViiBR
+  server before Jan 1, public that day), then fix the launch blockers.
+- **No egg until launch:** a server that has never had a real Wisp no longer
+  lays an egg by itself as soon as `!wisp setup` runs, even frozen. Staff
+  set `!wisp launch YYYY-MM-DD HH:MM Beta` (UTC) and the first egg comes at
+  that time, or lay it any time with `!wisp begin` (or `!wisp launch now`).
+  `!wisp launch` alone says where the launch stands and what is still
+  missing. Servers that already had a Wisp are unchanged.
+- **Named first life:** the name given with `!wisp launch` goes on the first
+  life (`lives.name`), shown as "v1 Beta" in his House lines, the Versions
+  list and his memory of past lives.
+- **Testing never counts:** staff test lives played before the launch are
+  forgotten when the first real egg is laid: they no longer use up version
+  numbers, and every WC, bond, Rhyme Duel score and keepsake from before the
+  launch is wiped, so the Hall of Fame starts clean.
+- **Name That Song on a new server:** `/wispadmin moody copy` copies the
+  lyrics from another server Wisp is in (for staff of both). Setup and
+  `!wisp launch` say which stages still need songs.
+- **One header, enforced:** every page Wisp builds goes through
+  `one_header` (`cogs/one_header.py`): a second title line becomes a section
+  heading. `tests/test_headers.py` now fails on any layout built without it,
+  any embed with a title or author, and any Studio banner used outside the
+  Studio posts. The race board's embed lost its title (its turn line is the
+  header).
+- **Tests on GitHub:** `.github/workflows/tests.yml` runs black, isort,
+  flake8, mypy and every test against MySQL on each pull request and push.
+- **FAQ:** seven Studio posts (Hall of Fame), a refused gift keeps the WC,
+  new questions for the slots and Name That Song, `!wisp launch` for staff.
+  Redrawn: `01_basics_1`, `04_lunchbox_2`, `09_games_4` to `09_games_7`.
+  Run `!wisp faq` after it is live.
+
 ## 2026-12-17 (More free AI providers)
 
 - **Asked:** Myra: hook up every free AI provider we can, to raise how many

@@ -75,6 +75,7 @@ STAFF_ROLE_ID = 4343
 WISP_ID = 5000
 WISP = MagicMock(spec=discord.ClientUser, id=WISP_ID)
 NOW = datetime(2026, 10, 22, 12, 0, tzinfo=UTC)
+LAUNCHED = NOW - timedelta(days=1)
 FULL_GAP = rules.MAX_CREDITED_GAP
 # 10pm Pacific on the 21st.
 NAP_TIME = datetime(2026, 10, 22, 5, 0, tzinfo=UTC)
@@ -198,9 +199,13 @@ def cog(bot: app.WispBot) -> LifeLoop:
     return LifeLoop(bot)
 
 
-async def configure(bot: app.WispBot, *, frozen: bool = False) -> None:
+async def configure(
+    bot: app.WispBot, *, frozen: bool = False, launch_at: datetime | None = LAUNCHED
+) -> None:
+    """Set the guild up; it launched before NOW unless `launch_at` says else."""
     await bot.settings.update(
         GUILD_ID,
+        launch_at=launch_at,
         house_channel_id=HOUSE_ID,
         studio_forum_id=FORUM_ID,
         status_thread_id=STATUS_ID,
@@ -326,6 +331,66 @@ async def test_first_run_lays_egg_v1(
     )
     assert button_ids(server.house.send.await_args.kwargs["view"]) == ["wisp:poke"]
     assert "LIFE STAGE ・ EGG" in card_text(server.card_edit.await_args.kwargs)
+
+
+async def test_a_server_with_no_launch_time_lays_no_egg(
+    cog: LifeLoop, bot: app.WispBot, server: FakeServer
+) -> None:
+    await configure(bot, launch_at=None)
+
+    await cog.run_tick(NOW)
+
+    assert await bot.lives.current(GUILD_ID) is None
+    server.house.send.assert_not_awaited()
+
+
+async def test_the_first_egg_waits_for_the_launch_time(
+    cog: LifeLoop, bot: app.WispBot, server: FakeServer
+) -> None:
+    await configure(bot, launch_at=NOW + timedelta(minutes=3))
+    await bot.settings.update(GUILD_ID, first_life_name="Beta")
+
+    await cog.run_tick(NOW)
+    assert await bot.lives.current(GUILD_ID) is None
+
+    await cog.run_tick(NOW + timedelta(minutes=5))
+    egg = await current_life(bot)
+    assert (egg.version, egg.name, egg.label) == (1, "Beta", "1 Beta")
+    assert "1 Beta" in house_texts(server)[0]
+
+
+async def test_the_launch_forgets_staff_test_lives_and_what_they_earned(
+    cog: LifeLoop, bot: app.WispBot, server: FakeServer
+) -> None:
+    await configure(bot, launch_at=NOW)
+    for version in (1, 2):
+        test = new_egg(version, NOW - timedelta(days=1))
+        test.is_test = True
+        test.phase = Phase.DEAD
+        await bot.lives.insert(GUILD_ID, test)
+    await bot.players.add_points(GUILD_ID, USER_ID, 40)
+    await bot.players.add_bond(GUILD_ID, USER_ID, 9)
+    await bot.players.record_rhyme_score(GUILD_ID, USER_ID, 12)
+
+    await cog.run_tick(NOW)
+
+    (egg,) = await bot.lives.history(GUILD_ID)
+    assert (egg.version, egg.is_test, egg.phase) == (1, False, Phase.EGG)
+    player = await bot.players.get(GUILD_ID, USER_ID)
+    assert (player.lifetime_points, player.bond, player.best_rhyme_score) == (0, 0, 0)
+    assert await bot.players.top_lifetime(GUILD_ID, 10) == []
+
+
+async def test_a_server_that_launched_never_launches_again(
+    cog: LifeLoop, bot: app.WispBot, server: FakeServer
+) -> None:
+    await configure(bot)
+    await lay(bot, phase=Phase.DEAD)
+
+    await cog.run_tick(NOW)
+
+    (life,) = await bot.lives.history(GUILD_ID)
+    assert life.phase is Phase.DEAD
 
 
 async def test_unconfigured_guilds_are_skipped_silently(

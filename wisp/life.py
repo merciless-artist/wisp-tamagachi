@@ -210,6 +210,13 @@ class Life:
     cranky_until: datetime | None = None
     frozen_seconds: float = 0.0
     is_test: bool = False
+    name: str | None = None
+
+    @property
+    def label(self) -> str:
+        """His version as members see it after a "v": `1`, or `1 Beta` when
+        staff named this life."""
+        return str(self.version) if self.name is None else f"{self.version} {self.name}"
 
 
 # ---

@@ -89,6 +89,7 @@ EXTENSIONS: tuple[str, ...] = (
     "cogs.lifetester",
     "cogs.drawings",
     "cogs.discipline",
+    "cogs.launch",
     "cogs.staff",
 )
 

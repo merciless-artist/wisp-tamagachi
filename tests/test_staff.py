@@ -9,6 +9,7 @@ import importlib
 import io
 from collections.abc import AsyncIterator, Iterable
 from dataclasses import fields
+from datetime import UTC, datetime
 from types import SimpleNamespace
 from typing import Any, cast
 from unittest.mock import ANY, AsyncMock, MagicMock
@@ -19,13 +20,16 @@ import pytest
 from discord.ext import commands
 
 import app
-from cogs import discipline, feeding, groups, moody_staff, staff, studio
+from cogs import discipline, feeding, groups, launch, moody_staff, staff, studio
 from db.database import Database
 from db.lives import LifeRepo
+from db.moody import MoodyRepo
 from db.players import PlayerRepo
 from db.settings import Settings, SettingsRepo
 from db.story import LifeStoryRepo
-from wisp.rules import MEAL_POINTS_MAX
+from wisp import rules
+from wisp.life import new_egg
+from wisp.rules import MEAL_POINTS_MAX, Stage
 from wisp.text import MESSAGE_LIMIT, text_length
 
 WISP_ID = 900000000000000001
@@ -160,6 +164,7 @@ async def bot(
     wisp_bot.lives = LifeRepo(db)
     wisp_bot.story = LifeStoryRepo(db)
     wisp_bot.players = PlayerRepo(db)
+    wisp_bot.moody = MoodyRepo(db)
     wisp_bot.owner_id = OWNER_ID
     wisp = server.member(WISP_ID, bot=True)
     monkeypatch.setattr(app.WispBot, "user", wisp)
@@ -168,7 +173,7 @@ async def bot(
     await wisp_bot.settings.update(
         GUILD_ID, house_channel_id=HOUSE_ID, tracks_channel_id=TRACKS_ID
     )
-    for extension in (studio, feeding, discipline, staff):
+    for extension in (studio, feeding, discipline, launch, staff):
         await extension.setup(wisp_bot)
     yield wisp_bot
 
@@ -658,7 +663,13 @@ async def test_setup(
         "・No helper role yet, so nobody is pinged when Wisp needs a hand. "
         "Set one with !wisp helperrole @role.\n"
         "・New storage lockers: 0\n"
-        "・Badge roles: all 2 ready"
+        "・Badge roles: all 2 ready\n"
+        "・Name That Song won't play yet: Child needs 3 more songs, Teen needs 3 "
+        "more songs, Adult needs 3 more songs, Rockstar needs 3 more songs, Old "
+        "Fogey needs 3 more songs. Add lyrics with /wispadmin moody add, or copy "
+        "them with /wispadmin moody copy\n"
+        "♪ Wisp hasn't launched here and no launch time is set, so he lays no egg "
+        "until staff run !wisp launch or !wisp begin."
     ]
 
 
@@ -1200,6 +1211,7 @@ def test_the_staff_slash_group_has_setup_faq_and_the_moody_phrases() -> None:
         "wispadmin moody add",
         "wispadmin moody list",
         "wispadmin moody remove",
+        "wispadmin moody copy",
     }
     assert group.get_command("moody") is groups.moody
     assert groups.moody.get_command("add") is moody_staff.add_phrase
@@ -1433,3 +1445,130 @@ async def test_say_is_staff_only(bot: app.WispBot, server: FakeServer) -> None:
 
     message.delete.assert_not_awaited()
     assert all(call.args != ("hi",) for call in server.here.send.await_args_list)
+
+
+# ---
+# Launch
+# ---
+
+_NOT_LAUNCHED = (
+    "♪ Wisp hasn't launched here and no launch time is set, so he lays no egg "
+    "until staff run !wisp launch or !wisp begin."
+)
+
+
+def test_a_launch_reads_a_utc_time_and_a_name() -> None:
+    now = datetime(2026, 12, 17, tzinfo=UTC)
+
+    assert launch.parse_launch("2027-01-01 08:00 Beta", now) == (
+        datetime(2027, 1, 1, 8, 0, tzinfo=UTC),
+        "Beta",
+    )
+    assert launch.parse_launch("now", now) == (now, None)
+    assert launch.parse_launch("now Big Beta", now) == (now, "Big Beta")
+    assert launch.parse_launch("tomorrow", now) is None
+    assert launch.parse_launch("2027-13-01 08:00", now) is None
+    long = launch.parse_launch("now " + "x" * 60, now)
+    assert long is not None and long[1] == "x" * rules.FIRST_LIFE_NAME_MAX
+
+
+async def test_launch_alone_says_where_the_launch_stands(
+    bot: app.WispBot, server: FakeServer, boss: MagicMock
+) -> None:
+    await say(bot, server.message("!wisp launch", boss))
+
+    (answer,) = sent(server.here)
+    assert answer.startswith(_NOT_LAUNCHED + "\n**Still to do**\n")
+    assert "・No feeding roles: !wisp roles add @role" in answer
+    assert "Name That Song won't play yet" in answer
+
+
+async def test_launch_sets_the_first_lifes_time_and_name(
+    bot: app.WispBot, server: FakeServer, boss: MagicMock
+) -> None:
+    await say(bot, server.message("!wisp launch 2099-01-01 08:00 Beta", boss))
+
+    settings = await bot.settings.get(GUILD_ID)
+    when = datetime(2099, 1, 1, 8, 0, tzinfo=UTC)
+    assert (settings.launch_at, settings.first_life_name) == (when, "Beta")
+    assert await bot.lives.current(GUILD_ID) is None
+    (answer,) = sent(server.here)
+    stamp = int(when.timestamp())
+    assert answer.startswith(
+        f"♪ Wisp's first egg is set for <t:{stamp}:F> (<t:{stamp}:R>). "
+        "His first life will be called Beta."
+    )
+
+
+async def test_launch_off_and_a_bad_time(
+    bot: app.WispBot, server: FakeServer, boss: MagicMock
+) -> None:
+    await bot.settings.update(GUILD_ID, launch_at=datetime(2099, 1, 1, tzinfo=UTC))
+
+    await say(bot, server.message("!wisp launch soon", boss))
+    await say(bot, server.message("!wisp launch off", boss))
+
+    assert (await bot.settings.get(GUILD_ID)).launch_at is None
+    assert sent(server.here) == [
+        "♪ Type `!wisp launch YYYY-MM-DD HH:MM [name]` (UTC), "
+        "`!wisp launch now [name]` or `!wisp launch off`.",
+        "♪ No launch time now. Wisp lays no egg here until !wisp begin.",
+    ]
+
+
+async def test_a_server_with_a_real_wisp_has_nothing_to_launch(
+    bot: app.WispBot, server: FakeServer, boss: MagicMock
+) -> None:
+    await bot.lives.insert(GUILD_ID, new_egg(1, datetime(2026, 12, 1, tzinfo=UTC)))
+
+    await say(bot, server.message("!wisp launch now Beta", boss))
+
+    assert (await bot.settings.get(GUILD_ID)).launch_at is None
+    assert sent(server.here) == [
+        "♪ This server already has a real Wisp, so there is nothing to launch. "
+        "A launch only lays a server's first life."
+    ]
+
+
+# ---
+# Copying the moody phrases from another server
+# ---
+
+
+async def test_moody_phrases_copy_from_a_server_where_the_member_is_staff(
+    bot: app.WispBot, server: FakeServer, boss: MagicMock
+) -> None:
+    other = MagicMock(spec=discord.Guild)
+    other.id, other.name = GUILD_ID + 7, "Testing"
+    other.get_member.return_value = boss
+    guilds = {other.id: other, GUILD_ID: server.guild}
+    bot.get_guild = guilds.get  # type: ignore[method-assign]
+    now = datetime(2026, 12, 17, tzinfo=UTC)
+    for song in ("one", "two"):
+        await bot.moody.add(
+            other.id, Stage.CHILD, f"la {song}", "A", song, 2000, 1, now
+        )
+    await bot.moody.add(GUILD_ID, Stage.CHILD, "la one", "A", "one", 2000, 1, now)
+
+    answer = await moody_staff.copy_answer(bot, GUILD_ID, boss, str(other.id))
+
+    assert answer == "♪ Copied 1 moody phrase from Testing."
+    here = await bot.moody.for_stage(GUILD_ID, Stage.CHILD)
+    assert sorted(phrase.text for phrase in here) == ["la one", "la two"]
+
+
+async def test_moody_phrases_never_copy_for_someone_not_staff_there(
+    bot: app.WispBot, server: FakeServer
+) -> None:
+    member = server.member(MEMBER_ID)
+    other = MagicMock(spec=discord.Guild)
+    other.id, other.name = GUILD_ID + 7, "Testing"
+    other.get_member.return_value = member
+    bot.get_guild = {other.id: other}.get  # type: ignore[method-assign]
+
+    answer = await moody_staff.copy_answer(bot, GUILD_ID, member, str(other.id))
+
+    assert answer == "♪ You need to be Wisp staff in Testing to copy from it."
+    assert await moody_staff.copy_answer(bot, GUILD_ID, member, "nope") == (
+        "♪ Wisp isn't in a server with that id."
+    )

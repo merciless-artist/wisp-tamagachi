@@ -19,6 +19,7 @@ from cogs.badges import ensure_badge_roles
 from cogs.channels import where_of
 from cogs.faq import FAQ_PICTURE_COUNT, fill_faq
 from cogs.groups import MENU, wispadmin
+from cogs.launch_check import launch_line, song_lines
 from cogs.pictures import Picture, art_kwargs, life_image
 from cogs.rooms import RoomError, ensure_rooms
 from cogs.speech import POKE_ID, poke_view
@@ -952,6 +953,8 @@ async def set_up(
             *permissions_line,
             *lockers_line,
             *badge_lines,
+            *await song_lines(bot, guild.id),
+            await launch_line(bot, guild),
         ]
     )
 

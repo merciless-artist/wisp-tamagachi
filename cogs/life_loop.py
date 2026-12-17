@@ -158,6 +158,7 @@ class LifeLoop(commands.Cog):
         if guild is None:
             return
         frozen = settings.frozen
+        await lay_first_egg(bot, guild_id, now)
         ticked: Life | None = None
         events: list[Event] = []
         chores: list[ChoreEvent] = []
@@ -166,9 +167,7 @@ class LifeLoop(commands.Cog):
             if life is not None and not is_over(life):
                 events, chores = await self._advance(guild_id, life, now, frozen)
                 ticked = life
-        if ticked is None:
-            await lay_first_egg(bot, guild_id, now)
-        else:
+        if ticked is not None:
             await post_events(bot, guild_id, events)
             await post_chores(bot, guild_id, ticked, chores)
         await sweep_badges(bot, guild_id, now)
@@ -388,11 +387,11 @@ async def _begin_for(interaction: discord.Interaction, guild_id: int) -> None:
     if egg is None:
         await say_privately(interaction, _ALREADY_HERE)
         return
-    await _show_egg(bot, guild_id, egg, now)
+    await show_egg(bot, guild_id, egg, now)
     await say_privately(interaction, _ON_ITS_WAY)
 
 
-async def _show_egg(bot: "WispBot", guild_id: int, egg: Life, now: datetime) -> None:
+async def show_egg(bot: "WispBot", guild_id: int, egg: Life, now: datetime) -> None:
     """Show a new egg on the status card and House panel now, not on the next tick."""
     await show_status_card(bot, guild_id, egg, now)
     await refresh_house_panel(bot, guild_id, egg)
@@ -434,7 +433,7 @@ async def begin(ctx: StaffContext) -> None:
     if egg is None:
         await reply(ctx, _ALREADY_HERE)
         return
-    await _show_egg(bot, guild_id, egg, now)
+    await show_egg(bot, guild_id, egg, now)
     if run is not None:
         run.wake()
     await reply(ctx, _ON_ITS_WAY)

@@ -214,5 +214,5 @@ def _past_line(life: Life) -> str:
     days = count(age_days(life, life.ended_at or life.last_tick_at), "day")
     stage = with_article(life.peak_stage.label)
     if life.phase is Phase.PASSED:
-        return f"- Wisp v{life.version} grew into {stage} and passed on after {days}."
-    return f"- Wisp v{life.version} faded away as {stage} after {days}."
+        return f"- Wisp v{life.label} grew into {stage} and passed on after {days}."
+    return f"- Wisp v{life.label} faded away as {stage} after {days}."

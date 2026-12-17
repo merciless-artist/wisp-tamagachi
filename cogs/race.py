@@ -987,9 +987,9 @@ def board_embed(
         description = _board_text(race, deadline, cheer, news_languages, turn_languages)
         if text_length(description) <= _EMBED_TEXT_LIMIT:
             break
-    embed = discord.Embed(
-        title="WiSP's Music Fest race", description=description, color=_COLOR
-    )
+    # No embed title: the turn line above the board is the message's one
+    # header, and the race's invite names the race.
+    embed = discord.Embed(description=description, color=_COLOR)
     if deadline is not None:
         embed.set_footer(text="\n".join(every_language(turn_languages, _legend)))
     if picture is not None:
