@@ -1,4 +1,5 @@
-"""Wisp's AI provider chain: Groq, Gemini, OpenRouter, then ElectronHub."""
+"""Wisp's AI provider chain: free tiers first (Groq, Gemini, NVIDIA, SambaNova,
+OpenRouter), then ElectronHub."""
 
 import logging
 import time
@@ -30,6 +31,8 @@ GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta"
 GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
 OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
 ELECTRONHUB_URL = "https://api.electronhub.ai/v1/chat/completions"
+NVIDIA_URL = "https://integrate.api.nvidia.com/v1/chat/completions"
+SAMBANOVA_URL = "https://api.sambanova.ai/v1/chat/completions"
 
 # Groq sits behind Cloudflare, which refuses requests that have no User-Agent.
 USER_AGENT = "WispBot/1.0"
@@ -44,6 +47,8 @@ GEMINI_NO_THINKING: Mapping[str, Any] = {"thinkingBudget": 0}
 GROQ_OPTIONS: Mapping[str, Any] = {"reasoning_effort": "none"}
 OPENROUTER_OPTIONS: Mapping[str, Any] = {"reasoning": {"enabled": False}}
 ELECTRONHUB_OPTIONS: Mapping[str, Any] = {"reasoning_effort": "none"}
+# gpt-oss models cannot switch thinking off, so they are asked to keep it short.
+GPT_OSS_OPTIONS: Mapping[str, Any] = {"reasoning_effort": "low"}
 # How each API says an answer stopped at the output limit.
 GEMINI_CUT_OFF = "MAX_TOKENS"
 CHAT_CUT_OFF = "length"
@@ -292,12 +297,35 @@ class AIChain(SessionOwner):
         raise AllProvidersFailed(failures)
 
 
+def thinking_options(
+    model: str, options: Mapping[str, Any] | None = None
+) -> Mapping[str, Any] | None:
+    """The options that keep `model` from thinking, given the API's usual ones."""
+    if "gpt-oss" in model.lower():
+        return GPT_OSS_OPTIONS
+    return options
+
+
+def _unique(models: Sequence[str | None], skip: Sequence[str | None] = ()) -> list[str]:
+    """The models that are set, in order, without repeats or any in `skip`."""
+    seen = {model for model in skip if model}
+    kept: list[str] = []
+    for model in models:
+        if model and model not in seen:
+            seen.add(model)
+            kept.append(model)
+    return kept
+
+
 def chain_from_config() -> AIChain:
     """Build the chain from the environment, skipping providers that lack settings.
 
-    Groq goes first, as the fastest, then the Gemini fallback model, the Gemini
-    chat model and OpenRouter. ElectronHub is last, since it is the one that
-    costs money and is a different company from the rest.
+    Every free tier comes before ElectronHub, the one that costs money. Groq
+    goes first, as the fastest, then its extra models, since each Groq model
+    has its own daily allowance. Then the Gemini models (also one allowance
+    each), NVIDIA, SambaNova and OpenRouter, whose free models all share one
+    small allowance. Cloudflare is left out on purpose: its free allowance is
+    kept for Wisp's drawings.
     """
     providers: list[Provider] = []
     if config.GROQ_API_KEY and config.GROQ_MODEL:
@@ -310,11 +338,48 @@ def chain_from_config() -> AIChain:
                 GROQ_OPTIONS,
             )
         )
+    if config.GROQ_API_KEY:
+        providers += [
+            ChatProvider(
+                f"groq {model}",
+                GROQ_URL,
+                model,
+                config.GROQ_API_KEY,
+                thinking_options(model, GROQ_OPTIONS),
+            )
+            for model in _unique(config.GROQ_EXTRA_MODELS, skip=[config.GROQ_MODEL])
+        ]
     if config.GOOGLE_API_KEY:
         providers += [
             GeminiProvider(model, config.GOOGLE_API_KEY)
-            for model in (config.GOOGLE_FALLBACK_MODEL, config.GOOGLE_CHAT_MODEL)
-            if model
+            for model in _unique(
+                [
+                    config.GOOGLE_FALLBACK_MODEL,
+                    config.GOOGLE_CHAT_MODEL,
+                    *config.GOOGLE_EXTRA_MODELS,
+                ]
+            )
+        ]
+    if config.NVIDIA_API_KEY and config.NVIDIA_MODEL:
+        providers.append(
+            ChatProvider(
+                "nvidia",
+                NVIDIA_URL,
+                config.NVIDIA_MODEL,
+                config.NVIDIA_API_KEY,
+                thinking_options(config.NVIDIA_MODEL),
+            )
+        )
+    if config.SAMBANOVA_API_KEY:
+        providers += [
+            ChatProvider(
+                f"sambanova {model}",
+                SAMBANOVA_URL,
+                model,
+                config.SAMBANOVA_API_KEY,
+                thinking_options(model),
+            )
+            for model in _unique(config.SAMBANOVA_MODELS)
         ]
     if config.OPENROUTER_API_KEY and config.OPENROUTER_MODEL:
         providers.append(
