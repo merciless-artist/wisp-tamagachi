@@ -306,7 +306,7 @@ async def test_viibr_track_feeds_five_and_forwards(
     (text,) = server.mealtime.send.await_args.args
     first, second = text.split("\n")
     assert first == f"♪ <@{FIRST_USER}> fed Wisp ・ {VIIBR_URL}"
-    assert second and not second.startswith("♪")
+    assert second.startswith("This fed Wisp. Here's what it earned you: 5 WC")
     assert sends_without_pinging(server.mealtime.send.await_args.kwargs)
     assert post.method_calls == []
     server.house.send.assert_not_awaited()
@@ -456,7 +456,7 @@ async def test_a_fed_track_schedules_a_mess(
     assert life.mess_left == 0.0
 
 
-async def test_forward_line_uses_chosen_name_and_hangry_mood(
+async def test_receipt_shows_what_a_hangry_feed_earned(
     cog: Feeding,
     bot: app.WispBot,
     server: FakeServer,
@@ -465,25 +465,49 @@ async def test_forward_line_uses_chosen_name_and_hangry_mood(
 ) -> None:
     await configure(bot)
     await activate(bot)
-    await bot.players.set_name(GUILD_ID, FIRST_USER, "Sparkle")
     await start_life(bot, health=5.0)
-    emojis = {"wisp_hangry": "<:wisp_hangry:1>", "wisp_happy": "<:wisp_happy:2>"}
-    monkeypatch.setattr(bot, "emoji", lambda name: emojis[name])
-    picked: list[tuple[Any, ...]] = []
-
-    def pick(moment: Any, mood: Any, **fields: str) -> str:
-        picked.append((moment, mood, fields))
-        return "line"
-
-    monkeypatch.setattr(bot.lines, "pick", pick)
+    emojis = {"wisp_hangry": "<:wisp_hangry:1>", "wisp_coin_mini": "<:coin:3>"}
+    monkeypatch.setattr(bot, "emoji", lambda name: emojis.get(name, ""))
 
     await cog.on_message(message(SUNO_URL))
 
-    assert [(m.value, mood.value, f) for m, mood, f in picked] == [
-        ("track_fed", "hangry", {"name": "Sparkle"})
-    ]
     (text,) = server.mealtime.send.await_args.args
-    assert text.split("\n")[1] == "<:wisp_hangry:1> line"
+    assert text.split("\n")[1] == (
+        "<:wisp_hangry:1> This fed Wisp. Here's what it earned you: "
+        "<:coin:3> 1 WC ・ 1 slot spin"
+    )
+
+
+async def test_receipt_counts_viibr_bond(
+    cog: Feeding,
+    bot: app.WispBot,
+    server: FakeServer,
+    message: MessageFactory,
+    ready: Life,
+) -> None:
+    await cog.on_message(message(VIIBR_URL))
+
+    (text,) = server.mealtime.send.await_args.args
+    assert text.split("\n")[1] == (
+        "This fed Wisp. Here's what it earned you: "
+        f"5 WC ・ {rules.BOND_PER_VIIBR_TRACK} bond ・ 1 slot spin"
+    )
+
+
+async def test_receipt_drops_the_spin_after_the_days_spins(
+    cog: Feeding,
+    bot: app.WispBot,
+    server: FakeServer,
+    message: MessageFactory,
+    ready: Life,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr("cogs.feeding.SLOT_SPINS_PER_DAY", 0)
+
+    await cog.on_message(message(SUNO_URL))
+
+    (text,) = server.mealtime.send.await_args.args
+    assert text.split("\n")[1] == "This fed Wisp. Here's what it earned you: 1 WC"
 
 
 async def test_happy_mood_gets_the_happy_emoji(
@@ -501,7 +525,7 @@ async def test_happy_mood_gets_the_happy_emoji(
     await cog.on_message(message(SUNO_URL))
 
     (text,) = server.mealtime.send.await_args.args
-    assert text.split("\n")[1].startswith("<:wisp_happy:2> ")
+    assert text.split("\n")[1].startswith("<:wisp_happy:2> This fed Wisp.")
 
 
 async def test_suno_track_feeds_one_no_bond(

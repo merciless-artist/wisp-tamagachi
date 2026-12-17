@@ -1,5 +1,18 @@
 # Changelog
 
+## 2026-12-17 (Simple feed receipts and the AI disclaimer)
+
+- **Asked:** Myra: drop the canned lines on track drop receipts (they didn't
+  match his stages) and add an AI disclaimer, with a way to block misusers.
+- **Receipts:** a fed track's Mealtime post now says "This fed Wisp. Here's
+  what it earned you:" with the WC, the bond (viibrmusic.com tracks) and the
+  slot spin (first 3 tracks of the day). The TRACK_FED lines are gone.
+- **Disclaimer:** shown once per member, the first time they mention Wisp in
+  his House or run `/wisp board`; saved as `players.disclaimer_seen_at`.
+  New FAQ question "Can I trust what he says?" (08_talking_7.png).
+- **Block:** `!wisp block @member <reason>` bans a member for good at once,
+  skipping the ladder; `!wisp unban` lifts it.
+
 ## 2026-12-17 (One header on the Studio posts)
 
 - **Asked:** Myra's one-header rule: keep the card's title, never a picture

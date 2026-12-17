@@ -32,6 +32,7 @@ from db.settings import SettingsRepo
 from db.story import LifeStoryRepo
 from tests.layout import assert_is_a_menu, layout_text
 from tests.layout import section as menu_section
+from wisp.disclaimer import DISCLAIMER
 from wisp.life import Life, Phase, new_egg
 from wisp.links import Track, TrackKind
 from wisp.rules import STARTER_COINS, Stage
@@ -264,6 +265,7 @@ async def test_board_activates_once(bot: app.WispBot) -> None:
     first.response.defer.assert_awaited_once_with(ephemeral=True)
     radar, board = followups(first)
     assert "radar" in radar and f"{STARTER_COINS} WC to start" in radar
+    assert radar.endswith(f"\n\n{DISCLAIMER}")
     assert board.startswith(INTRO[0])
     assert (await bot.players.get(GUILD_ID, FIRST_USER)).balance == STARTER_COINS
 
@@ -273,6 +275,17 @@ async def test_board_activates_once(bot: app.WispBot) -> None:
     assert board_only.startswith(INTRO[0])
     player = await bot.players.get(GUILD_ID, FIRST_USER)
     assert (player.activated_at, player.balance) == (activated, STARTER_COINS)
+
+
+async def test_board_skips_a_disclaimer_already_seen(bot: app.WispBot) -> None:
+    await lay(bot)
+    await bot.players.see_disclaimer(GUILD_ID, FIRST_USER, discord.utils.utcnow())
+
+    first = make_interaction(bot)
+    await run(vault.wisp_board, first)
+
+    radar, _ = followups(first)
+    assert DISCLAIMER not in radar
 
 
 async def test_board_puts_the_buttons_on_the_leaderboard_only(
