@@ -38,6 +38,34 @@ OPENROUTER_API_KEY: str | None = _optional("OPENROUTER_API_KEY")
 OPENROUTER_MODEL: str | None = _optional("OPENROUTER_MODEL")
 ELECTRONHUB_API_KEY: str | None = _optional("ELECTRONHUB_API_KEY")
 ELECTRONHUB_MODEL: str | None = _optional("ELECTRONHUB_MODEL")
+
+
+def _models(name: str, default: str) -> tuple[str, ...]:
+    """Return a comma-separated list of model names, or the default list.
+
+    "none" turns the list off.
+    """
+    raw = _optional(name) or default
+    if raw.strip().lower() == "none":
+        return ()
+    return tuple(model.strip() for model in raw.split(",") if model.strip())
+
+
+# Each free model has its own daily allowance, so more models means more
+# replies a day. These only take effect when the provider's key is set.
+GROQ_EXTRA_MODELS: tuple[str, ...] = _models(
+    "GROQ_EXTRA_MODELS",
+    "qwen/qwen3.8-27b,openai/gpt-oss-120b,openai/gpt-oss-20b",
+)
+GOOGLE_EXTRA_MODELS: tuple[str, ...] = _models(
+    "GOOGLE_EXTRA_MODELS", "gemini-2.5-flash,gemini-2.5-flash-lite"
+)
+NVIDIA_API_KEY: str | None = _optional("NVIDIA_API_KEY")
+NVIDIA_MODEL: str = _optional("NVIDIA_MODEL") or "meta/llama-3.3-70b-instruct"
+SAMBANOVA_API_KEY: str | None = _optional("SAMBANOVA_API_KEY")
+SAMBANOVA_MODELS: tuple[str, ...] = _models(
+    "SAMBANOVA_MODELS", "gemma-4-31B-it,gpt-oss-120b"
+)
 CF_IMAGE_WORKER_URL: str | None = _optional("CF_IMAGE_WORKER_URL")
 MEMORY_PATH: str = _optional("WISP_MEMORY_PATH") or str(
     Path(__file__).parent / "data" / "memory"

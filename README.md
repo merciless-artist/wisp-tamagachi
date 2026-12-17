@@ -292,7 +292,12 @@ and `mp4s/`) are not committed.
      `GOOGLE_CHAT_MODEL`, `GOOGLE_FALLBACK_MODEL`, `GOOGLE_VISION_MODEL`,
      `GOOGLE_EMBEDDING_MODEL`,
      `GROQ_API_KEY`, `GROQ_MODEL`, `OPENROUTER_API_KEY`, `OPENROUTER_MODEL`,
-     `ELECTRONHUB_API_KEY`, `ELECTRONHUB_MODEL`
+     `ELECTRONHUB_API_KEY`, `ELECTRONHUB_MODEL`,
+     `NVIDIA_API_KEY` (optional `NVIDIA_MODEL`), `SAMBANOVA_API_KEY` (optional
+     `SAMBANOVA_MODELS`), and the extra free models `GROQ_EXTRA_MODELS` and
+     `GOOGLE_EXTRA_MODELS` (comma lists with built-in defaults; `none` turns
+     one off). Every free provider is tried before ElectronHub, and one
+     without a key is skipped. Cloudflare is kept for drawings only.
      and `CF_IMAGE_WORKER_URL` (the picture worker, whose source is
      `tools/cloudflare_wispimages_worker.js`; it has no sign-in, so keep its
      address in `.env` only)

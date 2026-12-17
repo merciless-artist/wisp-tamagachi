@@ -605,6 +605,15 @@ async def test_each_answer_is_logged_with_its_provider_and_time(
 # ---
 
 
+@pytest.fixture(autouse=True)
+def no_new_providers(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Start each test with the extra models and new providers switched off."""
+    monkeypatch.setattr(config, "GROQ_EXTRA_MODELS", ())
+    monkeypatch.setattr(config, "GOOGLE_EXTRA_MODELS", ())
+    monkeypatch.setattr(config, "NVIDIA_API_KEY", None)
+    monkeypatch.setattr(config, "SAMBANOVA_API_KEY", None)
+
+
 def test_chain_from_config_skips_providers_without_keys(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -704,3 +713,121 @@ async def test_chain_from_config_asks_every_chat_provider_not_to_think(
     assert bodies[0]["reasoning_effort"] == "none"
     assert bodies[1]["reasoning"] == {"enabled": False}
     assert bodies[2]["reasoning_effort"] == "none"
+
+
+def test_chain_from_config_orders_the_free_providers_before_electronhub(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    values: dict[str, Any] = {
+        "GOOGLE_API_KEY": KEY,
+        "GOOGLE_CHAT_MODEL": "primary",
+        "GOOGLE_FALLBACK_MODEL": "backup",
+        "GOOGLE_EXTRA_MODELS": ("lite", "primary"),
+        "GROQ_API_KEY": KEY,
+        "GROQ_MODEL": "big",
+        "GROQ_EXTRA_MODELS": ("big", "openai/gpt-oss-120b", "qwen"),
+        "NVIDIA_API_KEY": KEY,
+        "NVIDIA_MODEL": "llama",
+        "SAMBANOVA_API_KEY": KEY,
+        "SAMBANOVA_MODELS": ("gemma", "gpt-oss-120b"),
+        "OPENROUTER_API_KEY": KEY,
+        "OPENROUTER_MODEL": "free",
+        "ELECTRONHUB_API_KEY": KEY,
+        "ELECTRONHUB_MODEL": "last",
+    }
+    for name, value in values.items():
+        monkeypatch.setattr(config, name, value)
+
+    names = [p.name for p in chain.chain_from_config().providers]
+    assert names == [
+        "groq",
+        "groq openai/gpt-oss-120b",
+        "groq qwen",
+        "gemini backup",
+        "gemini primary",
+        "gemini lite",
+        "nvidia",
+        "sambanova gemma",
+        "sambanova gpt-oss-120b",
+        "openrouter",
+        "electronhub",
+    ]
+
+
+def test_chain_from_config_skips_new_providers_without_keys(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    for name in (
+        "GOOGLE_API_KEY",
+        "GROQ_API_KEY",
+        "OPENROUTER_API_KEY",
+        "ELECTRONHUB_API_KEY",
+    ):
+        monkeypatch.setattr(config, name, None)
+    monkeypatch.setattr(config, "GROQ_EXTRA_MODELS", ("qwen",))
+    monkeypatch.setattr(config, "GOOGLE_EXTRA_MODELS", ("lite",))
+    monkeypatch.setattr(config, "SAMBANOVA_MODELS", ("gemma",))
+
+    assert chain.chain_from_config().providers == ()
+
+
+async def test_new_providers_send_their_keys_and_keep_gpt_oss_thinking_low(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    seen: list[tuple[str, dict[str, Any]]] = []
+
+    async def handler(request: web.Request) -> web.Response:
+        seen.append((request.headers["Authorization"], await request.json()))
+        return web.json_response({"error": "busy"}, status=500)
+
+    async with serve(chat=handler) as url:
+        for name in ("GROQ_URL", "NVIDIA_URL", "SAMBANOVA_URL"):
+            monkeypatch.setattr(chain, name, f"{url}/chat/completions")
+        for name, value in {
+            "GROQ_API_KEY": "groq-key",
+            "GROQ_MODEL": None,
+            "GROQ_EXTRA_MODELS": ("qwen", "openai/gpt-oss-20b"),
+            "NVIDIA_API_KEY": "nvidia-key",
+            "NVIDIA_MODEL": "llama",
+            "SAMBANOVA_API_KEY": "samba-key",
+            "SAMBANOVA_MODELS": ("gemma", "gpt-oss-120b"),
+            "GOOGLE_API_KEY": None,
+            "OPENROUTER_API_KEY": None,
+            "ELECTRONHUB_API_KEY": None,
+        }.items():
+            monkeypatch.setattr(config, name, value)
+        ai = chain.chain_from_config()
+        try:
+            with pytest.raises(AllProvidersFailed):
+                await ai.complete(PROMPT)
+        finally:
+            await ai.close()
+
+    assert [(auth, body["model"]) for auth, body in seen] == [
+        ("Bearer groq-key", "qwen"),
+        ("Bearer groq-key", "openai/gpt-oss-20b"),
+        ("Bearer nvidia-key", "llama"),
+        ("Bearer samba-key", "gemma"),
+        ("Bearer samba-key", "gpt-oss-120b"),
+    ]
+    efforts = [body.get("reasoning_effort") for _, body in seen]
+    assert efforts == ["none", "low", None, None, "low"]
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        (None, ("a", "b")),
+        ("", ("a", "b")),
+        (" x , ,y ", ("x", "y")),
+        ("None", ()),
+    ],
+)
+def test_model_lists_read_from_the_environment(
+    monkeypatch: pytest.MonkeyPatch, raw: str | None, expected: tuple[str, ...]
+) -> None:
+    if raw is None:
+        monkeypatch.delenv("WISP_TEST_MODELS", raising=False)
+    else:
+        monkeypatch.setenv("WISP_TEST_MODELS", raw)
+    assert config._models("WISP_TEST_MODELS", "a,b") == expected
