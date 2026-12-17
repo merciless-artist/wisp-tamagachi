@@ -563,7 +563,7 @@ server (`wisp/limits.py`, numbers in `wisp/rules.py`). Staff are never limited.
 |---|---|---|
 | `member-day` | 35 | AI answers one member gets a UTC day |
 | `server-day` | 350 | AI answers the whole server gets a UTC day |
-| `server-minute` | 10 | AI answers the whole server gets a minute |
+| `server-minute` | 20 | AI answers the whole server gets a minute |
 | `member-minute` | 6 | AI answers one member gets a minute |
 | `chat-chars` | 600 | characters of a message his AI reads |
 | `game-gap` | 30 | seconds between one member's Rhyme Duel starts |

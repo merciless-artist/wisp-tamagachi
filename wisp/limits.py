@@ -277,7 +277,15 @@ class PressGate:
         self._last = {
             key: at for key, at in self._last.items() if now - at < rules.BUTTON_GAP
         }
+        for recent in self._recent.values():
+            while recent and now - recent[0] >= rules.BUTTON_WINDOW:
+                recent.popleft()
         self._recent = {user: dq for user, dq in self._recent.items() if dq}
+        self._nudged_at = {
+            user: at
+            for user, at in self._nudged_at.items()
+            if now - at < rules.BUTTON_WINDOW
+        }
 
 
 class GameGate:

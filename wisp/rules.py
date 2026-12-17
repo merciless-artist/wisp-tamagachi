@@ -833,7 +833,9 @@ AI_MAX_CHARS = 600
 # a few chatty members using up everyone's Wisp. Staff are never limited.
 AI_PER_MEMBER_DAY = 35
 AI_PER_SERVER_DAY = 350
-AI_PER_SERVER_MINUTE = 10
+# The chain can take roughly 30 to 40 replies a minute across its providers
+# before most of them start refusing, so a busy House stays well under that.
+AI_PER_SERVER_MINUTE = 20
 # Mentions and pokes one member may get AI answers for in a minute.
 AI_PER_MEMBER_MINUTE = 6
 # How much of a message his AI reads; the rest is never sent.

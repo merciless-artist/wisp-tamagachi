@@ -7,7 +7,7 @@
   chain in one day, and fairness between players, are. No canned lines at
   the cap: he says he's tired once, then stays quiet for that member.
 - **His AI:** each member gets 35 AI answers a UTC day, the server 350, at
-  most 10 a minute server-wide and 6 a minute per member. Mentions, pokes and
+  most 20 a minute server-wide and 6 a minute per member. Mentions, pokes and
   chime-ins all count. Past a daily cap he says (once a day) he's talked out,
   come back tomorrow; past a minute cap he says slow down or "everyone's
   talking at once" (at most once a minute); otherwise he's quiet. A poke past

@@ -343,3 +343,14 @@ async def test_staff_set_and_reset_limits(db: Database) -> None:
     )
     assert replies[3].startswith("♪ Usage:") or "limits set" in replies[3]
     assert replies[4] == "♪ Every limit is back to its default."
+
+
+def test_old_presses_are_forgotten() -> None:
+    gate = PressGate()
+    for user in range(10_001):
+        gate.allow(user, "button", NOW)
+    gate.nudge_due(5, NOW)
+    later = NOW + rules.BUTTON_WINDOW
+    gate.allow(1, "button", later)
+    assert set(gate._recent) == {1}
+    assert gate._nudged_at == {}
