@@ -31,7 +31,6 @@ from cogs.drawings import DailyDrawings
 from cogs.feeding import refresh_rules
 from cogs.groups import require_guild
 from cogs.headers import Buttons
-from cogs.pictures import status_banner
 from cogs.players import (
     EXPECTED_FAILURES,
     bot_of,
@@ -295,18 +294,15 @@ class LifeLoop(commands.Cog):
 async def show_status_card(
     bot: "WispBot", guild_id: int, life: Life, now: datetime
 ) -> None:
-    """Show `life` in the Status post: its Status banner first, then the card.
+    """Show `life`'s card in the Status post.
 
-    The banner is his stage's (`status_banner`), so the Studio's gallery shows
-    how far he has grown. While he goes on the card is his live card with its
-    WiSP's House button (`status_buttons`). Once his life is over the banner
-    stays his last stage's and the card says Wisp is waiting for staff to begin again
-    and carries only the Begin again button, so staff always have one to press
-    even when the House's question was never posted or is gone. With the
-    banner missing the post has no picture.
+    While he goes on the card is his live card with its WiSP's House button
+    (`status_buttons`). Once his life is over the card says Wisp is waiting
+    for staff to begin again and carries only the Begin again button, so
+    staff always have one to press even when the House's question was never
+    posted or is gone.
     """
     rows: Buttons
-    image = status_banner(life)
     if is_over(life):
         content = waiting(frame_of(bot.emoji))
         rows = [[begin_button()]]
@@ -314,9 +310,7 @@ async def show_status_card(
         content = await status_text(bot, guild_id, life, now)
         house_id = (await bot.settings.get(guild_id)).house_channel_id
         rows = status_buttons(post_url(guild_id, house_id))
-    await show_status(
-        bot, guild_id, content, rows, image, clear_image=image is None and is_over(life)
-    )
+    await show_status(bot, guild_id, content, rows)
 
 
 # ---
