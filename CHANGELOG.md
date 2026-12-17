@@ -1,5 +1,18 @@
 # Changelog
 
+## 2026-12-17 (More free AI providers)
+
+- **Asked:** Myra: hook up every free AI provider we can, to raise how many
+  replies Wisp can give a day. Free tiers only; ElectronHub stays last.
+- **Chain now:** Groq (qwen, then gpt-oss-120b and gpt-oss-20b, each with
+  its own daily allowance), Gemini 3.6 and 3.8 flash then 2.5 flash and 2.5
+  flash-lite, NVIDIA (Llama 3.3 70B), SambaNova (Gemma 4 31B, gpt-oss-120b),
+  OpenRouter, ElectronHub. A provider with no key is skipped; an expired key
+  just fails over to the next one.
+- **Left out:** Cloudflare (kept for drawings only, Myra's call), Cerebras,
+  GitHub Models, Mistral, Hugging Face, Z.ai, Cohere (no usable free tier
+  as of Dec 2026).
+
 ## 2026-12-14 ("i'll be bach" after every ending)
 
 - **Asked:** Myra: after Wisp dies each time, before it asks to start again,
