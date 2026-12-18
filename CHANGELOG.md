@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-18 (Child's crying gif)
+
+- **Asked:** Myra: Child already has a crying gif (`ASSETS/moments/grumpy.gif`,
+  his lonely and tantrum picture), so copy it for his moods.
+- **Art:** `ASSETS/wispmoods/gifs/childcry.gif` is that gif at 160 x 160, so
+  Child shows it for sad moments in chat too. No code change.
+
 ## 2026-12-17 (Rate limits and chat limits)
 
 - **Asked:** Myra: set up rate limits and chat limits before Beta goes to the
