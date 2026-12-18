@@ -453,7 +453,7 @@ async def test_staff_add_list_and_remove_phrases_privately(
     await list_command.callback(listed, stage_choice(Stage.TEEN))
     assert private(listed) == [
         "♪ Moody phrases for Teen\n"
-        "・Wisp needs 2 more different songs to use them.\n"
+        "・WiSP needs 2 more different songs to use them.\n"
         f"#{phrase.id} ・ Phrase One ・ Artist A, Song A (1999)"
     ]
 
@@ -908,7 +908,7 @@ async def test_a_member_who_never_opened_the_board_is_refused(
     refused = await guess(bot, server, round_id, answer, STRANGER_ID)
 
     assert private(refused) == [
-        "♪ Open /wisp board first so Wisp can give you a storage locker."
+        "♪ Open /wisp board first so WiSP can give you a storage locker."
     ]
     assert await bot.moody.take_guess(round_id, STRANGER_ID) is True
     stored = await bot.moody.get_round(GUILD_ID, round_id)

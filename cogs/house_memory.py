@@ -18,7 +18,7 @@ if TYPE_CHECKING:
 
 log = logging.getLogger("wisp")
 
-_CONTEXT: Final = "using Wisp's long memory"
+_CONTEXT: Final = "using WiSP's long memory"
 _FAILURES: Final = (ProviderError, MemoryStoreError)
 
 

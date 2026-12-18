@@ -28,7 +28,7 @@ _USAGE: Final = (
     "`!wisp launch now [name]` or `!wisp launch off`."
 )
 _ALREADY_LIVE: Final = (
-    "♪ This server already has a real Wisp, so there is nothing to launch. "
+    "♪ This server already has a real WiSP, so there is nothing to launch. "
     "A launch only lays a server's first life."
 )
 
@@ -86,7 +86,7 @@ async def launch(ctx: StaffContext, *, text: str = "") -> None:
     egg = await lay_first_egg(bot, guild.id, now) if when <= now else None
     if egg is not None:
         await show_egg(bot, guild.id, egg, now)
-        await reply(ctx, f"♪ Wisp v{egg.label} is here. His egg is in the House.")
+        await reply(ctx, f"♪ WiSP v{egg.label} is here. His egg is in the House.")
         return
     await reply(ctx, await launch_status(bot, guild))
 
@@ -95,7 +95,7 @@ async def launch(ctx: StaffContext, *, text: str = "") -> None:
 async def launch_off(ctx: StaffContext) -> None:
     """Clear the launch time, so only !wisp begin lays the first egg."""
     await ctx.bot.settings.update(guild_of(ctx).id, launch_at=None)
-    await reply(ctx, "♪ No launch time now. Wisp lays no egg here until !wisp begin.")
+    await reply(ctx, "♪ No launch time now. WiSP lays no egg here until !wisp begin.")
 
 
 async def setup(bot: "WispBot") -> None:

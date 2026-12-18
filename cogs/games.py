@@ -74,7 +74,7 @@ async def check_game(
         return f"♪ {FROZEN_REASON}"
     if is_napping(life):
         until = timestamp(nap_ends_at(life, now))
-        return f"♪ Wisp is napping until {until}. Poke him awake first."
+        return f"♪ WiSP is napping until {until}. Poke him awake first."
     return life
 
 

@@ -24,13 +24,13 @@ class KeepsakeKind(StrEnum):
 
 
 _TITLES: Final = {
-    KeepsakeKind.LAST_EMBER: "Wisp v{version}'s Last Ember",
-    KeepsakeKind.EGGSHELL: "Wisp v{version}'s Eggshell",
-    KeepsakeKind.FIRST_SPARK: "Wisp v{version}'s First Spark",
-    KeepsakeKind.TEEN_SPARK: "Wisp v{version}'s Teen Spark",
-    KeepsakeKind.ADULT_SPARK: "Wisp v{version}'s Adult Spark",
-    KeepsakeKind.GUITAR_PICK: "Wisp v{version}'s Guitar Pick",
-    KeepsakeKind.TIME_PIECE: "Wisp v{version}'s Time Piece",
+    KeepsakeKind.LAST_EMBER: "WiSP v{version}'s Last Ember",
+    KeepsakeKind.EGGSHELL: "WiSP v{version}'s Eggshell",
+    KeepsakeKind.FIRST_SPARK: "WiSP v{version}'s First Spark",
+    KeepsakeKind.TEEN_SPARK: "WiSP v{version}'s Teen Spark",
+    KeepsakeKind.ADULT_SPARK: "WiSP v{version}'s Adult Spark",
+    KeepsakeKind.GUITAR_PICK: "WiSP v{version}'s Guitar Pick",
+    KeepsakeKind.TIME_PIECE: "WiSP v{version}'s Time Piece",
 }
 
 

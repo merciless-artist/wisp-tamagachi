@@ -151,7 +151,7 @@ FAREWELL_MOMENTS = [
 ]
 ALL_KEYS = sorted(LINES)
 GROWN_STAGES = [Stage.CHILD, Stage.TEEN, Stage.ADULT, Stage.ROCKSTAR]
-STAGE_NOUNS = ("Wisp", "era", "years", "phase")
+STAGE_NOUNS = ("WiSP", "era", "years", "phase")
 STAGE_UP_LINES = [
     line
     for (moment, _), lines in LINES.items()

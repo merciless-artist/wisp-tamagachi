@@ -75,9 +75,9 @@ if TYPE_CHECKING:
 _NO_PING: Final = discord.AllowedMentions.none()
 _CUT: Final = "..."
 _RHYME_DUEL_ID: Final = "wisp:play:rhyme"
-_PICK_A_GAME: Final = "♪ Pick a game to play with Wisp."
+_PICK_A_GAME: Final = "♪ Pick a game to play with WiSP."
 
-_BANNED: Final = "♪ Wisp is not dueling with you right now."
+_BANNED: Final = "♪ WiSP is not dueling with you right now."
 _NOT_COUNTED: Final = "♪ This duel didn't count toward his Wellbeing: "
 _NO_RHYME: Final = "you didn't score a rhyme."
 _LANGUAGE_ID: Final = re.compile(
@@ -424,7 +424,7 @@ async def start_duel(
         bot.room_games.discard(key)
 
 
-@play.command(name="rhyme", description="Trade rhymes with Wisp in a Rhyme Duel.")
+@play.command(name="rhyme", description="Trade rhymes with WiSP in a Rhyme Duel.")
 @app_commands.describe(language="The language to rhyme in.")
 @app_commands.choices(
     language=[

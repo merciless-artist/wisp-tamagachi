@@ -37,7 +37,7 @@ VAULT_ID: Final = "wisp:vault"
 PLAY_ID: Final = "wisp:play"
 VAULT_LABEL: Final = "ViiBR Vault"
 _OUTAGE_STREAK: Final = "ai"
-_CONTEXT: Final = "Wisp's AI voice"
+_CONTEXT: Final = "WiSP's AI voice"
 # Tries for a line that doesn't just parrot the chat back.
 _ECHO_TRIES: Final = 2
 
@@ -169,7 +169,7 @@ class HouseTalk:
         return streak
 
 
-def poke_button(label: str = "Poke Wisp") -> "discord.ui.Button[discord.ui.View]":
+def poke_button(label: str = "Poke WiSP") -> "discord.ui.Button[discord.ui.View]":
     """The Poke Wisp button. Presses reach `PokeButton` by its custom id."""
     return discord.ui.Button(
         label=label, style=discord.ButtonStyle.secondary, custom_id=POKE_ID

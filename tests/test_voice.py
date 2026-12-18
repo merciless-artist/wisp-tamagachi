@@ -181,7 +181,7 @@ def test_only_adult_and_older_chime_in_and_keep_notes() -> None:
 def test_prompt_has_persona_stage_and_hangry_layers() -> None:
     child = prompt_for(Stage.CHILD).system
     fogey = prompt_for(Stage.OLD_FOGEY).system
-    for persona in ("Wisp", "ViiBR", "headphones", "sick beats", "never cruel"):
+    for persona in ("WiSP", "ViiBR", "headphones", "sick beats", "never cruel"):
         assert persona in child and persona in fogey
     assert "five years old" in child and "little kid" in child
     assert "life lessons" in fogey
@@ -538,9 +538,9 @@ def test_prompt_asks_for_short_plain_text_without_pings() -> None:
 def test_every_stage_speaks_only_for_wisp(stage: Stage) -> None:
     system = prompt_for(stage).system
     rules = system[system.index("How to write your reply:") :]
-    assert "You are only Wisp." in rules
+    assert "You are only WiSP." in rules
     assert "Never write what anyone else says, does or thinks" in rules
-    assert system.count("You are only Wisp.") == 1
+    assert system.count("You are only WiSP.") == 1
 
 
 def test_prompt_offers_the_no_u_gif_and_expressions() -> None:
@@ -900,7 +900,7 @@ def test_egg_prompt_asks_for_wordless_action_without_tags(
     ):
         assert rule in system
     assert not re.search(r"you swear", system, re.IGNORECASE)
-    assert "You are Wisp" not in system
+    assert "You are WiSP" not in system
     assert "<note>" not in system and "<pickles>" not in system
     assert NO_U_GIF not in system
     assert "expressions" not in system.lower()
@@ -1246,7 +1246,7 @@ def note_for(name: str) -> str:
             MINI_COIN_EMOJI,
             "wisp_coin_mini, which is the coin members spend in the ViiBR Vault",
         ),
-        ("WispLove", "WispLove, which is a ViiBR emote of Wisp"),
+        ("WispLove", "WispLove, which is a ViiBR emote of WiSP"),
     ],
 )
 def test_his_own_emoji_reaches_the_prompt_with_its_meaning(
@@ -1261,7 +1261,7 @@ def test_his_own_emoji_reaches_the_prompt_with_its_meaning(
 )
 def test_a_server_emotes_name_is_never_read_out_as_words(name: str) -> None:
     assert note_for(name) == (
-        f"(they used your own emoji: {name}, which is a ViiBR emote of Wisp)"
+        f"(they used your own emoji: {name}, which is a ViiBR emote of WiSP)"
     )
 
 
@@ -1292,7 +1292,7 @@ def test_the_egg_sees_its_own_emoji() -> None:
     )
     assert prompt.user.endswith(
         "Myra pokes the egg and says: look :wisp_egg: "
-        "(they used Wisp's own emoji: wisp_egg, which is Wisp's egg face)"
+        "(they used WiSP's own emoji: wisp_egg, which is WiSP's egg face)"
     )
 
 
@@ -1303,7 +1303,7 @@ def test_no_note_without_his_emojis() -> None:
 
 def test_goodbye_prompt_speaks_to_the_member_with_their_notes() -> None:
     prompt = goodbye_prompt(3, "Myra", [NOTE])
-    assert "Wisp v3" in prompt.system or "Wisp v3" in prompt.user
+    assert "WiSP v3" in prompt.system or "WiSP v3" in prompt.user
     assert "Myra" in prompt.user and NOTE in prompt.user
     assert "Last Ember" in prompt.user
     assert "<note>" not in prompt.system and "<pickles>" not in prompt.system
@@ -1605,7 +1605,7 @@ def test_a_sick_prompt_holds_the_hours_left(feeling: Feeling, stage: Stage) -> N
 def test_a_sick_prompt_points_to_the_wisp_faq(feeling: Feeling, stage: Stage) -> None:
     system = sick_system(stage, feeling, 7)
     sickness = system.split("talks to you or pokes you", 1)[1]
-    assert "the Wisp FAQ in Wisp's Studio" in sickness
+    assert "the WiSP FAQ in WiSP's Studio" in sickness
     assert "Burrito" not in system
 
 

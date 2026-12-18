@@ -128,7 +128,7 @@ def make_user(user_id: int, name: str, *, bot: bool = False) -> MagicMock:
 
 
 THIRD = 3
-WISP = make_user(WISP_ID, "Wisp", bot=True)
+WISP = make_user(WISP_ID, "WiSP", bot=True)
 MEMBERS = {
     FIRST: make_user(FIRST, "Member1"),
     SECOND: make_user(SECOND, "Member2"),
@@ -545,7 +545,7 @@ async def test_wisp_stays_quiet_in_a_studio_post(
     jam.send = AsyncMock()
     cog.rng = FixedRandom(0.0)
     asked = message(f"<@{WISP_ID}> how do I feed you?", channel=jam, mentions=[WISP])
-    chatter = message("how does Wisp grow up?", channel=jam)
+    chatter = message("how does WiSP grow up?", channel=jam)
 
     await cog.on_message(asked)
     await cog.on_message(chatter)
@@ -608,7 +608,7 @@ async def test_egg_and_baby_fall_back_to_their_own_lines(
 
     assert is_line(reply_text(said), moment)
     (report,) = reports(server)
-    assert report.startswith("Error in Wisp's AI voice: AllProvidersFailed")
+    assert report.startswith("Error in WiSP's AI voice: AllProvidersFailed")
 
 
 @pytest.mark.parametrize(("phase", "stage", "moment"), YOUNG)
@@ -839,7 +839,7 @@ async def test_ai_outage_falls_back_and_reports_once(
     assert is_line(reply_text(first), Moment.CHAT_FALLBACK)
     assert is_line(reply_text(second), Moment.CHAT_FALLBACK)
     assert reports(server) == [
-        "Error in Wisp's AI voice: AllProvidersFailed: "
+        "Error in WiSP's AI voice: AllProvidersFailed: "
         "gemini: timed out; groq: HTTP 503"
     ]
 
@@ -889,7 +889,7 @@ async def test_failed_reply_is_posted_in_the_house(
     await cog.on_message(said)
 
     (report,) = reports(server)
-    assert report.startswith("Error in talking in Wisp's House: Forbidden")
+    assert report.startswith("Error in talking in WiSP's House: Forbidden")
     server.house.send.assert_awaited_once()
     assert server.house.send.await_args.kwargs["allowed_mentions"].to_dict() == (
         discord.AllowedMentions.none().to_dict()
@@ -1026,7 +1026,7 @@ async def test_failed_chime_in_says_nothing_but_the_report(
 
     server.house.send.assert_awaited_once()
     (report,) = reports(server)
-    assert report.startswith("Error in Wisp's AI voice")
+    assert report.startswith("Error in WiSP's AI voice")
 
 
 @pytest.mark.parametrize("stage", [Stage.BABY, Stage.CHILD, Stage.TEEN])
@@ -1086,7 +1086,7 @@ async def test_context_includes_recent_house_lines(
         (
             "Member1: first line",
             "Member2: hey Member1 look at this",
-            "Wisp: my own line :wisp_happy:",
+            "WiSP: my own line :wisp_happy:",
             "Helper: hi beep",
             f"Member2: {'x' * CONTEXT_LINE_CHARS}",
         )
@@ -1110,7 +1110,7 @@ async def test_context_reads_channel_links_as_their_names(
     await cog.on_message(message.to_wisp("i gotchu"))
 
     (prompt,) = prompts(ai)
-    assert "Wisp: put it in #track-drop so i can munch!\n" in prompt.user
+    assert "WiSP: put it in #track-drop so i can munch!\n" in prompt.user
     assert "Member2: see you in #general-chat and\n" in prompt.user
 
 
@@ -1283,7 +1283,7 @@ async def test_wisps_own_emojis_are_pointed_out_in_the_prompt(
     assert prompt.user.endswith(
         "Member1 says to you: look :wisp_happy: :WispDance: :pepe: "
         "(they used your own emojis: wisp_happy, which is your happy face; "
-        "WispDance, which is a ViiBR emote of Wisp)"
+        "WispDance, which is a ViiBR emote of WiSP)"
     )
 
 
@@ -1299,7 +1299,7 @@ async def test_only_emoji_names_discord_allows_are_read(
     (prompt,) = prompts(ai)
     assert prompt.user.endswith(
         f"Member1 says to you: hi <:wïsp:1> <:{overlong}:2> :wisp_say_everyone: "
-        "(they used your own emoji: wisp_say_everyone, which is a ViiBR emote of Wisp)"
+        "(they used your own emoji: wisp_say_everyone, which is a ViiBR emote of WiSP)"
     )
 
 
@@ -1313,7 +1313,7 @@ async def test_the_egg_sees_its_own_emoji_in_a_message(
 
     (prompt,) = prompts(ai)
     assert prompt.user.endswith(
-        "(they used Wisp's own emoji: wisp_egg, which is Wisp's egg face)"
+        "(they used WiSP's own emoji: wisp_egg, which is WiSP's egg face)"
     )
 
 
@@ -1447,7 +1447,7 @@ async def test_poke_posts_who_poked_and_his_reaction_in_the_house(
     pressed = await poke()
 
     assert house_posts(server) == [
-        f"♪ <@{FIRST}> poked Wisp{COUNTED}\nhehe stop that tickles"
+        f"♪ <@{FIRST}> poked WiSP{COUNTED}\nhehe stop that tickles"
     ]
     no_private_reply(pressed)
     (prompt,) = prompts(ai)
@@ -1689,7 +1689,7 @@ async def test_poke_falls_back_to_a_canned_line_when_the_ai_fails(
     pressed = await poke()
 
     report, post = house_posts(server)
-    assert report.startswith("Error in Wisp's AI voice: AllProvidersFailed")
+    assert report.startswith("Error in WiSP's AI voice: AllProvidersFailed")
     heading, line = post.split("\n")
     assert heading.startswith(f"♪ <@{FIRST}> poked")
     assert any(
@@ -1710,7 +1710,7 @@ async def test_banned_members_cannot_poke(
 
     pressed = await poke()
 
-    assert private_reply(pressed) == "♪ Wisp isn't answering you right now."
+    assert private_reply(pressed) == "♪ WiSP isn't answering you right now."
     server.house.send.assert_not_awaited()
     ai.assert_not_awaited()
 
@@ -1806,7 +1806,7 @@ async def test_a_failed_house_post_is_reported_and_the_poke_still_answered(
     pressed = await poke()
 
     report = server.house.send.await_args_list[1].args[0]
-    assert report.startswith("Error in posting to Wisp's House: Forbidden")
+    assert report.startswith("Error in posting to WiSP's House: Forbidden")
     no_private_reply(pressed)
 
 
@@ -1819,7 +1819,7 @@ async def test_a_database_failure_is_reported_where_the_button_was_pressed(
     pressed = await poke()
 
     (report,) = reports(server)
-    assert report.startswith("Error in the Poke Wisp button: OperationalError")
+    assert report.startswith("Error in the Poke WiSP button: OperationalError")
     pressed.followup.send.assert_awaited_once()
 
 
@@ -1827,7 +1827,7 @@ async def test_poke_button_survives_restart(
     bot: app.WispBot, server: FakeServer
 ) -> None:
     button = PokeButton()
-    assert (button.item.label, button.item.custom_id) == ("Poke Wisp", "wisp:poke")
+    assert (button.item.label, button.item.custom_id) == ("Poke WiSP", "wisp:poke")
     match = PokeButton.__discord_ui_compiled_template__.fullmatch("wisp:poke")
     assert match is not None
     restored = await PokeButton.from_custom_id(
@@ -1928,9 +1928,9 @@ async def test_a_counted_poke_says_what_it_did_and_what_is_left(
     no_private_reply(second)
     heads = [post.split("\n")[0] for post in house_posts(server)]
     assert heads == [
-        f"♪ <@{FIRST}> poked Wisp ・ Wellbeing +{WELLBEING_PER_POKE} "
+        f"♪ <@{FIRST}> poked WiSP ・ Wellbeing +{WELLBEING_PER_POKE} "
         f"(now {50 + WELLBEING_PER_POKE}) ・ {count(left, 'poke')} left today",
-        f"♪ <@{FIRST}> poked Wisp ・ Wellbeing +{WELLBEING_PER_POKE} "
+        f"♪ <@{FIRST}> poked WiSP ・ Wellbeing +{WELLBEING_PER_POKE} "
         f"(now {50 + 2 * WELLBEING_PER_POKE}) ・ {count(left - 1, 'poke')} left today",
     ]
 
@@ -1972,7 +1972,7 @@ async def test_a_poke_while_frozen_says_he_is_frozen(
     pressed = await poke()
 
     assert private_reply(pressed) == (
-        f"{NOT_RAISED}Wisp is frozen right now, "
+        f"{NOT_RAISED}WiSP is frozen right now, "
         "so nothing can change until staff unfreeze him."
     )
     assert (await current(bot)).wellbeing == 50.0
@@ -1987,7 +1987,7 @@ async def test_a_poke_from_a_member_without_a_feeding_role_says_so(
     pressed = await poke()
 
     assert private_reply(pressed) == (
-        f"{NOT_RAISED}you don't have a role that can feed Wisp."
+        f"{NOT_RAISED}you don't have a role that can feed WiSP."
     )
 
 
@@ -2117,7 +2117,7 @@ async def test_a_failed_credit_is_reported_and_the_mention_still_answered(
 
     assert reply_text(said) == "hey you"
     (report,) = reports(server)
-    assert report.startswith("Error in talking in Wisp's House: OperationalError")
+    assert report.startswith("Error in talking in WiSP's House: OperationalError")
     assert await points(bot, FIRST) == 0
 
 
@@ -2135,13 +2135,13 @@ async def test_a_failed_credit_is_reported_and_the_poke_still_answered(
     pressed = await poke()
 
     (report,) = reports(server)
-    assert report.startswith("Error in the Poke Wisp button: OperationalError")
+    assert report.startswith("Error in the Poke WiSP button: OperationalError")
     assert (
         private_reply(pressed)
         == NOT_RAISED + "something went wrong, and the error is posted in this channel."
     )
     posted = [str(call.args[0]) for call in server.house.send.await_args_list]
-    assert any(text.startswith(f"♪ <@{FIRST}> poked Wisp") for text in posted)
+    assert any(text.startswith(f"♪ <@{FIRST}> poked WiSP") for text in posted)
     assert await points(bot, FIRST) == 0
 
 
@@ -2189,7 +2189,7 @@ async def test_chat_credits_on_three_days_make_him_meet_a_poker(
 
     assert (await bot.players.get(GUILD_ID, FIRST)).met_at is not None
     posted = [call.args[0] for call in server.house.send.await_args_list]
-    assert any(str(text).startswith(f"♪ <@{FIRST}> poked Wisp") for text in posted)
+    assert any(str(text).startswith(f"♪ <@{FIRST}> poked WiSP") for text in posted)
     assert any(
         call.kwargs.get("view") is not None
         for call in server.house.send.await_args_list
@@ -2213,7 +2213,7 @@ async def test_a_failed_meeting_is_reported_and_the_mention_still_answered(
 
     assert reply_text(said) == "hey you"
     (report,) = reports(server)
-    assert report.startswith("Error in talking in Wisp's House: OperationalError")
+    assert report.startswith("Error in talking in WiSP's House: OperationalError")
     assert await points(bot, FIRST) == CHAT_POINTS
 
 
@@ -3044,7 +3044,7 @@ async def test_his_prompt_names_who_helped_him_and_the_wisps_before_him(
 
     (prompt,) = prompts(ai)
     assert "Aria gave you medicine and cured your cold." in prompt.system
-    assert "- Wisp v1 faded away as a Child after 3 days." in prompt.system
+    assert "- WiSP v1 faded away as a Child after 3 days." in prompt.system
 
 
 # ---
@@ -3754,4 +3754,4 @@ async def test_a_poke_past_the_limit_still_counts_without_ai(
     tired = posts[1].split("\n", 1)[1]
     assert tired in TIRED_LINES
     assert "\n" not in posts[2]
-    assert posts[2].startswith(f"♪ <@{FIRST}> poked Wisp")
+    assert posts[2].startswith(f"♪ <@{FIRST}> poked WiSP")

@@ -74,7 +74,7 @@ _REACTIONS: Final = {
 # A custom emoji name as Discord allows it.
 EMOJI_NAME_PATTERN: Final = r"[A-Za-z0-9_]{2,32}"
 _EMOJI_NAME: Final = re.compile(EMOJI_NAME_PATTERN)
-_SERVER_EMOTE: Final = "a ViiBR emote of Wisp"
+_SERVER_EMOTE: Final = "a ViiBR emote of WiSP"
 
 # ---
 # Who talks how
@@ -150,14 +150,14 @@ class ChatLine:
 
 
 _WHO_YOU_ARE: Final = (
-    "You are Wisp, the AI mascot of the ViiBR Discord server. Your persona is a "
+    "You are WiSP, the AI mascot of the ViiBR Discord server. Your persona is a "
     "little music-eating fire sprite who wears headphones. Your body is dark "
     "purple and you have flaming orange hair, and whispy curls of flames for "
     "your appendages, sort of like a spirit or ghost. You are made of fire.\n"
     "Your world is studios, headphones, sick beats, amazing music, and "
     "dancing. Music is your food. Members keep you alive by sharing their "
     "music tracks (usually generated from suno), and you hang out with them "
-    "here in Wisp's House.\n\n"
+    "here in WiSP's House.\n\n"
     "You're super adorable, and you say cute, quirky, sometimes sassy things to "
     "people. Your rough edge comes out whenever you don't get what you need: "
     "go hungry, get ignored, get sick or get woken up and you're openly grumpy "
@@ -187,10 +187,10 @@ _PERSONA: Final = "\n\n".join(
         "here, so never pretend you listened to something. If someone asks if "
         "you heard a song, say you ate it before you listened to it.\n"
         "- If you're not sure how something in the game works, say so and point "
-        "people to the Wisp FAQ in Wisp's Studio for the answers. Don't make "
+        "people to the WiSP FAQ in WiSP's Studio for the answers. Don't make "
         "up rules or numbers.\n"
-        "- Stay Wisp. If someone asks whether you're an AI, be honest: yes, "
-        "you're ViiBR's AI mascot. Then carry on being Wisp.",
+        "- Stay WiSP. If someone asks whether you're an AI, be honest: yes, "
+        "you're ViiBR's AI mascot. Then carry on being WiSP.",
     )
 )
 
@@ -321,7 +321,7 @@ _STAGE_VOICES: Final = {
     Stage.CHILD: (
         "You're a Child right now, about five years old. You talk like a little "
         "kid: short, loud, excited, and you mix up words and facts. You say your "
-        'name right now ("Wisp"), but you still say some words wrong.\n'
+        'name right now ("WiSP"), but you still say some words wrong.\n'
         "Here are some examples, and go ahead and make up more.\n\n"
         "When happy/excited:\n"
         "guess what. GUESS WHAT. i got a new flame on my toe!\n"
@@ -443,12 +443,12 @@ _BABY_STARVING: Final = (
 
 _SEE_FAQ: Final = (
     " If anyone asks you something about your sickness that you're not sure of, "
-    "tell them to look in the Wisp FAQ in Wisp's Studio. Don't guess."
+    "tell them to look in the WiSP FAQ in WiSP's Studio. Don't guess."
 )
 
 _BABY_SEE_FAQ: Final = (
     " If anyone asks you something about your sickness that you don't know, say "
-    "in baby words that they should look in the Wisp FAQ in Wisp's Studio."
+    "in baby words that they should look in the WiSP FAQ in WiSP's Studio."
 )
 
 _SICK: Final = (
@@ -722,17 +722,17 @@ _THINGS_YOU_KNOW: Final = (
     "them.\n"
     "There is a separate ViiBR Music website where people can keep their "
     "discography, plan listen parties and participate in contests, plus more.\n"
-    "Your ViiBR Music profile is [Wisp on ViiBR](https://viibrmusic.com/"
+    "Your ViiBR Music profile is [WiSP on ViiBR](https://viibrmusic.com/"
     "creators/035b8a04-9138-4edd-bfe5-ad015537e82f) and your SUNO profile is "
-    "[Wisp on SUNO](https://suno.com/@wisp_viibr). You can tell people about "
+    "[WiSP on SUNO](https://suno.com/@wisp_viibr). You can tell people about "
     "them. Your discography is:\n"
-    "**Wisp B4 the Storm!** - a funk song that is a cover song you did. The "
+    "**WiSP B4 the Storm!** - a funk song that is a cover song you did. The "
     "original is by one of your beta testers, <@442479258812678145> aka Cosmic "
     "Baddie.\n"
-    "**Wisp with a Wish** - a pop punk/liquid d&b song about wanting to be "
+    "**WiSP with a Wish** - a pop punk/liquid d&b song about wanting to be "
     "better at rhyming\n"
     "**foggy x** - a hip hop song teasing Foggy because he didn't follow your "
-    'profile. He commented "Nooooooo Wisp!!!!! I would follow but Suno put a '
+    'profile. He commented "Nooooooo WiSP!!!!! I would follow but Suno put a '
     'limit on the people I follow so I am capped. Poor Wispy one."\n'
     "**happy baby!** - a liquid d&b cover song you did from one of your beta "
     "testers songs, <@454484971470585857> aka Surj, with simple lyrics that "
@@ -761,7 +761,7 @@ _CHAT_LENGTH: Final = "a line or two"
 _BABY_LENGTH: Final = "a few sounds or one or two words"
 _NO_PINGS: Final = "No Unicode emoji, no @everyone or @here, and no role pings."
 _ONLY_WISP: Final = (
-    "- You are only Wisp. Write only what you say and do. Never write what "
+    "- You are only WiSP. Write only what you say and do. Never write what "
     "anyone else says, does or thinks, never answer for them, and never talk "
     "to yourself as if you were them."
 )
@@ -839,7 +839,7 @@ def _reactions(
         parts.append(
             '- Your "no u" GIF, is your comeback when someone compliments you. '
             "Send the link alone on its own line. For example, if someone says "
-            '"Wisp, you\'re so cute!" then you will reply with just the link as a '
+            '"WiSP, you\'re so cute!" then you will reply with just the link as a '
             f"hyperlink like this:\n\n{NO_U_LINK}\n\njust like that."
         )
     title, *uses = parts
@@ -908,7 +908,7 @@ def _sight_note(sight: Sight) -> str:
 def _chat(context: Sequence[ChatLine], whose: str) -> str:
     """The recent chat; `whose` says who Wisp's own lines belong to."""
     lines = "\n".join(f"{line.author}: {line.text}" for line in context)
-    return f"Recent chat in Wisp's House (lines from Wisp are {whose}):\n{lines}"
+    return f"Recent chat in WiSP's House (lines from WiSP are {whose}):\n{lines}"
 
 
 # ---
@@ -1139,7 +1139,7 @@ def build_prompt(
     """
     voice = _STAGE_VOICES.get(stage)
     if voice is None:
-        raise ValueError(f"Wisp has no chat voice at the {stage.label} stage")
+        raise ValueError(f"WiSP has no chat voice at the {stage.label} stage")
     baby = stage is Stage.BABY
     system = [
         *_personality(stage),
@@ -1212,7 +1212,7 @@ def goodbye_prompt(version: int, name: str, notes: Sequence[str]) -> Prompt:
         )
     )
     user = [
-        f"This is the end of your life as Wisp v{version}, and it was a full "
+        f"This is the end of your life as WiSP v{version}, and it was a full "
         "one. You're about to curl up into a lump of coal, warm and smiling, and "
         "the coal will become the next egg.",
         f"{name} shared some of the most music with you this life, so you're "
@@ -1252,7 +1252,7 @@ _DRAWING_FEELINGS: Final = {
 }
 _DRAWING_SYSTEM: Final = (
     "You write the scene for an image model. The picture is a drawing that "
-    "Wisp, the fire sprite mascot of the ViiBR Discord server, made for one of "
+    "WiSP, the fire sprite mascot of the ViiBR Discord server, made for one of "
     "its members.\n"
     "How to write it:\n"
     "- Reply with the scene only: one plain paragraph under "
@@ -1260,15 +1260,15 @@ _DRAWING_SYSTEM: Final = (
     "explanation.\n"
     "- Describe one clear scene: what is in it, where, its colors, its light "
     "and its mood.\n"
-    "- Wisp is in it, and he is the only character: no people and no other "
-    "characters. Call him Wisp and say what he is doing, but never describe "
+    "- WiSP is in it, and he is the only character: no people and no other "
+    "characters. Call him WiSP and say what he is doing, but never describe "
     "how he looks: the image model gets a picture of him.\n"
     "- Never name an art style, a medium or an artist: the style is added for "
     "you.\n"
     "- No words, no letters, no text, no numbers and no names anywhere in the "
     "picture. Never ask for any, not even on signs, shirts or speech bubbles.\n"
     "- Make it personal to the member from what you know about them, through "
-    "what Wisp does and the things and places around him. Nothing mean, scary "
+    "what WiSP does and the things and places around him. Nothing mean, scary "
     "or grown-up."
 )
 _WISP_NAME: Final = re.compile(r"\bwisp\b", re.IGNORECASE)
@@ -1346,8 +1346,8 @@ class Poker:
 
 
 _EGG: Final = (
-    "You write what Wisp's egg does when someone in the ViiBR Discord server "
-    "pokes it or talks to it. Wisp is a little flame sound-spirit who wears "
+    "You write what WiSP's egg does when someone in the ViiBR Discord server "
+    "pokes it or talks to it. WiSP is a little flame sound-spirit who wears "
     "headphones, and music is his food: members feed him by sharing their "
     "tracks. Right now he's still curled up inside his egg."
 )
@@ -1411,7 +1411,7 @@ def _egg_state(life: Life) -> str:
         facts = [f"It's {fed}.", f"It's {_word_for(_WARMTH_WORDS, warmth)}."]
     if life.from_coal:
         facts.append(
-            "It's a coal egg, laid from the last Wisp's ember, so it glows a "
+            "It's a coal egg, laid from the last WiSP's ember, so it glows a "
             "little and smells faintly smoky."
         )
     return "The egg right now:\n" + "\n".join(f"- {fact}" for fact in facts)
@@ -1438,7 +1438,7 @@ def egg_prompt(
         ValueError: `life` is not an egg, hatching or not.
     """
     if life.phase not in (Phase.EGG, Phase.HATCHING):
-        raise ValueError(f"Wisp v{life.version} is not an egg")
+        raise ValueError(f"WiSP v{life.version} is not an egg")
     relation = _FED_BY[poker.fed].format(name=poker.name)
     rules = [_EGG_RULES, _EGG_EMOJI] if emoji else [_EGG_RULES]
     system = (
@@ -1450,7 +1450,7 @@ def egg_prompt(
     )
     user = [_chat(context, "the egg's")] if context else []
     if message:
-        note = _emoji_note(own_emojis, "Wisp's")
+        note = _emoji_note(own_emojis, "WiSP's")
         user.append(f"{poker.name} pokes the egg and says: {message}{note}")
     else:
         user.append(f"{poker.name} pokes the egg.")

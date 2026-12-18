@@ -33,8 +33,8 @@ if TYPE_CHECKING:
 def interaction_lines() -> list[tuple[str, discord.ui.Item[Any]]]:
     """Myra's lines, in order, each with the button under it."""
     return [
-        ("Feed Wisp a treat other than a music track!", FeedButton()),
-        ("Poke Wisp to earn Wisp Coins!", PokeButton("Poke")),
+        ("Feed WiSP a treat other than a music track!", FeedButton()),
+        ("Poke WiSP to earn WiSP Coins!", PokeButton("Poke")),
         (
             "Visit the ViiBR Vault to buy presents and vanity roles!",
             ShopButton(VAULT_LABEL),
@@ -43,10 +43,10 @@ def interaction_lines() -> list[tuple[str, discord.ui.Item[Any]]]:
             "Check your Snack Pack items here or check your personal storage locker",
             SnackPackButton("Snack Pack"),
         ),
-        ("Play games with Wisp!", PlayButton()),
+        ("Play games with WiSP!", PlayButton()),
         ("Collect and trade ViiBeeZ cards!", ViiBeeZButton()),
         (
-            "Check out Wisp's Lunchbox with his favorite songs, toys and more!",
+            "Check out WiSP's Lunchbox with his favorite songs, toys and more!",
             LunchboxButton(),
         ),
     ]
@@ -66,7 +66,7 @@ def interaction_layout() -> discord.ui.LayoutView:
 # ---
 
 
-@wisp.command(name="menu", description="Post Wisp's buttons: feed, poke, shop, play.")
+@wisp.command(name="menu", description="Post WiSP's buttons: feed, poke, shop, play.")
 async def wisp_menu(interaction: discord.Interaction["WispBot"]) -> None:
     """Post the menu in the channel where it was asked for. Anyone may use it.
 
@@ -78,7 +78,7 @@ async def wisp_menu(interaction: discord.Interaction["WispBot"]) -> None:
     guild_id = require_guild(interaction)
     await interaction.response.defer(ephemeral=True)
     settings = await interaction.client.settings.get(guild_id)
-    await show_where_asked(interaction, settings, interaction_layout(), "Wisp's menu")
+    await show_where_asked(interaction, settings, interaction_layout(), "WiSP's menu")
 
 
 async def setup(bot: "WispBot") -> None:

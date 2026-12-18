@@ -380,7 +380,7 @@ async def test_a_credit_past_the_daily_limit_names_the_limit(bot: app.WispBot) -
 @pytest.mark.parametrize(
     ("roles", "activated", "reason"),
     [
-        ((), True, f"you don't have a role that can feed Wisp: <@&{QUALIFYING_ROLE}>."),
+        ((), True, f"you don't have a role that can feed WiSP: <@&{QUALIFYING_ROLE}>."),
         ((QUALIFYING_ROLE,), False, "you haven't opened /wisp board yet."),
     ],
     ids=["no-role", "board-not-opened"],
@@ -401,15 +401,15 @@ async def test_a_credit_for_a_non_feeder_names_why(
 @pytest.mark.parametrize(
     ("feeding_roles", "reason"),
     [
-        ((), "you don't have a role that can feed Wisp."),
+        ((), "you don't have a role that can feed WiSP."),
         (
             (QUALIFYING_ROLE,),
-            f"you don't have a role that can feed Wisp: <@&{QUALIFYING_ROLE}>.",
+            f"you don't have a role that can feed WiSP: <@&{QUALIFYING_ROLE}>.",
         ),
-        ((9, 8), "you don't have a role that can feed Wisp: <@&8> or <@&9>."),
+        ((9, 8), "you don't have a role that can feed WiSP: <@&8> or <@&9>."),
         (
             (9, 8, 7),
-            "you don't have a role that can feed Wisp: <@&7>, <@&8> or 1 more.",
+            "you don't have a role that can feed WiSP: <@&7>, <@&8> or 1 more.",
         ),
     ],
 )
@@ -506,7 +506,7 @@ async def test_meet_fires_on_third_distinct_day(
     (button,) = kwargs["view"].children
     assert isinstance(button, NameButton)
     assert button.item.custom_id == f"wisp:name:{FIRST_USER}"
-    assert button.item.label == "Tell Wisp your name"
+    assert button.item.label == "Tell WiSP your name"
 
 
 async def test_meeting_happens_once(bot: app.WispBot, server: FakeServer) -> None:

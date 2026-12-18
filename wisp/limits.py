@@ -345,7 +345,7 @@ def game_wait_line(left: timedelta) -> str:
     """Tell a member how long until they can start another game."""
     seconds = max(1, round(left.total_seconds()))
     unit = "second" if seconds == 1 else "seconds"
-    return f"♪ Wisp needs a breather between games. Try again in {seconds} {unit}."
+    return f"♪ WiSP needs a breather between games. Try again in {seconds} {unit}."
 
 
 def limit_line(found: Verdict, rng: random.Random, *, egg: bool = False) -> str:

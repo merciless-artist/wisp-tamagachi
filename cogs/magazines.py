@@ -88,7 +88,7 @@ def magazine_pack_lines(frame: Frame, owned: list[OwnedMagazine]) -> list[str]:
     its stored key's words.
     """
     return [
-        frame.item(f"Wisp v{bought.version}'s {_name(bought.magazine)}")
+        frame.item(f"WiSP v{bought.version}'s {_name(bought.magazine)}")
         for bought in owned
     ]
 

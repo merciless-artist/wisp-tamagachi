@@ -36,11 +36,11 @@ def _banners(stem: str, count: int) -> tuple[str, ...]:
 
 
 FAQ_SECTIONS: tuple[FaqSection, ...] = (
-    FaqSection(_banners("00_how_wisp_works", 1), "How Wisp Works"),
+    FaqSection(_banners("00_how_wisp_works", 1), "How WiSP Works"),
     FaqSection(_banners("01_basics", 4), "The Basics"),
     FaqSection(_banners("02_feeding", 4), "Feeding Him"),
     FaqSection(_banners("03_vault", 5), "The ViiBR Vault and Your Snack Pack"),
-    FaqSection(_banners("04_lunchbox", 3), "Wisp's Lunchbox and Gifts"),
+    FaqSection(_banners("04_lunchbox", 3), "WiSP's Lunchbox and Gifts"),
     FaqSection(_banners("05_bond", 3), "Your Bond"),
     FaqSection(_banners("06_growing", 4), "Growing Up"),
     FaqSection(_banners("07_chores", 6), "Chores, Colds and Medicine"),

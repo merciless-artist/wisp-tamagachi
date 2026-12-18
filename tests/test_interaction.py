@@ -30,13 +30,13 @@ SHOP_ID = 60
 VAULT_LINK = f"https://discord.com/channels/{GUILD_ID}/{SHOP_ID}"
 NO_PING = discord.AllowedMentions.none().to_dict()
 LINES = [
-    "Feed Wisp a treat other than a music track!",
-    "Poke Wisp to earn Wisp Coins!",
+    "Feed WiSP a treat other than a music track!",
+    "Poke WiSP to earn WiSP Coins!",
     "Visit the ViiBR Vault to buy presents and vanity roles!",
     "Check your Snack Pack items here or check your personal storage locker",
-    "Play games with Wisp!",
+    "Play games with WiSP!",
     "Collect and trade ViiBeeZ cards!",
-    "Check out Wisp's Lunchbox with his favorite songs, toys and more!",
+    "Check out WiSP's Lunchbox with his favorite songs, toys and more!",
 ]
 
 # ---
@@ -186,7 +186,7 @@ async def test_asked_for_in_the_track_drop_it_goes_to_the_house(
     (post,) = house.send.await_args_list
     sent_menu(post)
     told = interaction.followup.send.await_args
-    assert told.args == (f"♪ Wisp's menu is open in <#{HOUSE_ID}>.",)
+    assert told.args == (f"♪ WiSP's menu is open in <#{HOUSE_ID}>.",)
     assert told.kwargs["ephemeral"] is True
 
 

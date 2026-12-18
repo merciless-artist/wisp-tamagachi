@@ -60,7 +60,7 @@ WISP = MagicMock(spec=discord.ClientUser, id=3000)
 # Midnight, so neither a nap, a tantrum nor the daily "I like you" drawing
 # comes due on its own while a run's ticks happen.
 NOW = datetime(2026, 10, 22, 0, 0, tzinfo=UTC)
-FROZEN = "♪ Wisp is frozen right now, so nothing can change until staff unfreeze him."
+FROZEN = "♪ WiSP is frozen right now, so nothing can change until staff unfreeze him."
 FULL_STEPS = [
     "a new egg is laid.",
     "he is fed until he hatches into a Baby "
@@ -468,7 +468,7 @@ async def test_a_full_run_plays_every_step_in_order_on_the_real_wisp(
     pictures = [picture for sent in server.sent if (picture := sent.picture())]
     for name in ("poop.gif", "wispsick.gif", "medicine.png", "wisp_drawing.jpg"):
         assert name in pictures
-    assert any(text.startswith("♪ Wisp's meters dropped") for text in server.texts())
+    assert any(text.startswith("♪ WiSP's meters dropped") for text in server.texts())
     assert bot.test_runs == {}
 
 
@@ -484,7 +484,7 @@ async def test_a_failing_step_is_reported_and_the_run_goes_on(
         report for report in server.reports() if report.startswith("Error in test")
     ]
     assert step_reports == [
-        "Error in test life step 14: StepFailed: Wisp made no drawing; "
+        "Error in test life step 14: StepFailed: WiSP made no drawing; "
         "why is posted above."
     ]
     assert len(server.step_lines()) == 17
@@ -505,7 +505,7 @@ async def test_the_drawing_step_says_when_no_worker_address_is_set(
         report for report in server.reports() if report.startswith("Error in test")
     ]
     assert step_reports == [
-        "Error in test life step 14: StepFailed: Wisp made no drawing: the picture "
+        "Error in test life step 14: StepFailed: WiSP made no drawing: the picture "
         "worker address (CF_IMAGE_WORKER_URL) is not set."
     ]
     assert server.texts()[-1] == (
@@ -549,7 +549,7 @@ async def test_a_living_wisp_is_only_ended_after_confirm(
     await type_testlife(cog, server, "starve")
 
     assert server.texts() == [
-        "♪ This ends the current Wisp (v1). Type !wisp testlife confirm to go on."
+        "♪ This ends the current WiSP (v1). Type !wisp testlife confirm to go on."
     ]
     assert (await current_life(bot)).phase is Phase.ALIVE
     assert bot.test_runs == {}
@@ -723,7 +723,7 @@ async def test_freezing_mid_run_ends_the_run(
 
     assert len(server.step_lines()) == 2
     assert server.reports() == [
-        "Error in test life step 2: StepFailed: Wisp did not hatch."
+        "Error in test life step 2: StepFailed: WiSP did not hatch."
     ]
     assert server.texts()[-2:] == [
         FROZEN,
@@ -749,7 +749,7 @@ async def test_a_runner_who_cannot_feed_wisp_is_refused_before_anything_changes(
         await type_testlife(cog, server, "confirm", member=roleless)
 
     assert server.texts() == [
-        "♪ You can't run a test life: you don't have a role that can feed Wisp: "
+        "♪ You can't run a test life: you don't have a role that can feed WiSP: "
         f"<@&{FEEDER_ROLE}>.",
         "♪ Nothing to confirm. Type !wisp testlife first.",
     ]
@@ -761,11 +761,11 @@ async def test_a_runner_who_cannot_feed_wisp_is_refused_before_anything_changes(
 @pytest.mark.parametrize(
     ("unset", "missing"),
     [
-        (("house_channel_id",), "Wisp's House is not set"),
+        (("house_channel_id",), "WiSP's House is not set"),
         (("status_thread_id",), "the Status post is not set"),
         (
             ("house_channel_id", "status_thread_id"),
-            "Wisp's House and the Status post are not set",
+            "WiSP's House and the Status post are not set",
         ),
     ],
 )

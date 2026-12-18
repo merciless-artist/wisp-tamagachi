@@ -493,7 +493,7 @@ async def test_the_tick_picks_yesterdays_favorite_song_once(
 
     server.mealtime.send.assert_awaited_once()
     (text,) = server.mealtime.send.await_args.args
-    assert text.startswith(f"♪ Wisp put <@{USER_ID}>'s track in his lunchbox ・ ")
+    assert text.startswith(f"♪ WiSP put <@{USER_ID}>'s track in his lunchbox ・ ")
     assert track.url in text
     (favorite,) = await bot.wisp_lunchbox.favorites(GUILD_ID, 10)
     assert favorite.url == track.url
@@ -623,7 +623,7 @@ async def test_a_failed_rules_refresh_is_posted_and_the_tick_goes_on(
 
     (report,) = house_reports(server)
     assert report.startswith(
-        "Error in updating the Wisp FAQ rules post: OperationalError"
+        "Error in updating the WiSP FAQ rules post: OperationalError"
     )
     server.card_edit.assert_awaited_once()
 
@@ -665,7 +665,7 @@ async def test_missing_status_message_is_reposted(
     (card,) = posted_cards(server)
     assert card.args == ()
     assert card.kwargs["files"] == []
-    assert_is_a_menu(card_text(card.kwargs), UNICODE_FRAME, "Wisp stats")
+    assert_is_a_menu(card_text(card.kwargs), UNICODE_FRAME, "WiSP stats")
     assert "LIFE STAGE ・ BABY" in card_text(card.kwargs)
     assert card.kwargs["allowed_mentions"].to_dict() == (
         discord.AllowedMentions.none().to_dict()
@@ -1053,7 +1053,7 @@ async def test_a_refused_panel_picture_falls_back_and_is_reported_once(
     assert panel_pictures(panel) == [["egg.png"], [], ["egg.png"], []]
     (report,) = house_reports(server)
     assert report.startswith(
-        "Error in attaching the Poke Wisp panel picture: HTTPException"
+        "Error in attaching the Poke WiSP panel picture: HTTPException"
     )
 
 
@@ -1403,7 +1403,7 @@ async def test_the_tick_posts_a_due_nap(
     ]
     button, poke = nap_post.kwargs["view"].children
     assert isinstance(button, ChoreButton)
-    assert (poke.label, poke.custom_id) == ("Poke Wisp", "wisp:poke")
+    assert (poke.label, poke.custom_id) == ("Poke WiSP", "wisp:poke")
     assert (button.item.label, button.item.custom_id) == (
         "Lights off",
         f"wisp:chore:nap:{life.id}",
@@ -1500,7 +1500,7 @@ async def test_the_quiet_post_shows_his_stages_sleeping_gif(
     shown = post.kwargs["file"].filename if "file" in post.kwargs else None
     assert shown == picture
     (poke,) = post.kwargs["view"].children
-    assert (poke.label, poke.custom_id) == ("Poke Wisp", "wisp:poke")
+    assert (poke.label, poke.custom_id) == ("Poke WiSP", "wisp:poke")
 
 
 async def test_no_quiet_line_before_the_quiet_time(
@@ -1987,7 +1987,7 @@ async def test_anyone_else_is_refused_and_nothing_is_laid(
 
     pressed = await press_begin(bot, server, make_member(), question)
 
-    assert private_reply(pressed) == "♪ Only staff can start a new Wisp."
+    assert private_reply(pressed) == "♪ Only staff can start a new WiSP."
     assert (await current_life(bot)).id == dead.id
     server.house.send.assert_not_awaited()
     question.edit.assert_not_awaited()
@@ -2010,7 +2010,7 @@ async def test_two_staff_pressing_at_once_lay_one_egg(
     assert len(house_texts(server)) == 1
     assert sorted([private_reply(first), private_reply(second)]) == [
         "♪ A new egg is on its way.",
-        "♪ Wisp is already here.",
+        "♪ WiSP is already here.",
     ]
     assert question.edit.await_count == 2
     assert retired(question)
@@ -2026,7 +2026,7 @@ async def test_a_second_press_finds_wisp_already_here(
 
     again = await press_begin(bot, server, staff_member(), question)
 
-    assert private_reply(again) == "♪ Wisp is already here."
+    assert private_reply(again) == "♪ WiSP is already here."
     assert [life.version for life in await bot.lives.history(GUILD_ID)] == [2, 1]
     assert len(house_texts(server)) == 1
     assert question.edit.await_count == 2
@@ -2042,7 +2042,7 @@ async def test_a_stale_button_while_he_lives_lays_nothing(
 
     pressed = await press_begin(bot, server, staff_member(), question)
 
-    assert private_reply(pressed) == "♪ Wisp is already here."
+    assert private_reply(pressed) == "♪ WiSP is already here."
     assert (await current_life(bot)).id == life.id
     server.house.send.assert_not_awaited()
     question.edit.assert_awaited_once()
@@ -2140,7 +2140,7 @@ async def test_typing_begin_while_he_lives_lays_nothing(
     await life_loop.begin(staff_context(server, bot))
 
     assert (await current_life(bot)).id == life.id
-    assert house_texts(server) == ["♪ Wisp is already here."]
+    assert house_texts(server) == ["♪ WiSP is already here."]
     server.card_edit.assert_not_awaited()
 
 
@@ -2180,7 +2180,7 @@ async def test_a_restart_between_the_egg_and_the_badges_is_healed_on_the_next_ti
     await cog.run_tick(NOW)
     await cog.run_tick(NOW + rules.TICK_EVERY)
 
-    member.remove_roles.assert_awaited_once_with(role, reason="Wisp v1's life ended")
+    member.remove_roles.assert_awaited_once_with(role, reason="WiSP v1's life ended")
     assert await bot.badges.pending(GUILD_ID) == []
     assert house_reports(server) == []
 

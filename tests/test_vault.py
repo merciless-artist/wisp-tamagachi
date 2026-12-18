@@ -561,7 +561,7 @@ async def test_hall_of_fame_is_tidy_when_empty(bot: app.WispBot) -> None:
 
     assert text.splitlines() == [
         FRAME.title("Hall of Fame"),
-        FRAME.note("Every WC earned with every Wisp. It never resets."),
+        FRAME.note("Every WC earned with every WiSP. It never resets."),
         "## **ALL TIME**",
         " ・Nobody has earned WC yet",
         "### ・https://viibrmusic.com",

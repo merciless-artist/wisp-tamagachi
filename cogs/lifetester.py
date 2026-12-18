@@ -73,7 +73,7 @@ T = TypeVar("T")
 _ALREADY_RUNNING: Final = "♪ A test life is already running."
 _CANNOT: Final = "♪ You can't run a test life: {reason}"
 _CONFIRM: Final = (
-    "♪ This ends the current Wisp (v{version}). "
+    "♪ This ends the current WiSP (v{version}). "
     "Type !wisp testlife confirm to go on."
 )
 _NOTHING_TO_CONFIRM: Final = "♪ Nothing to confirm. Type !wisp testlife first."
@@ -270,7 +270,7 @@ def _not_set_up(settings: Settings) -> str | None:
     missing = [
         name
         for name, channel_id in (
-            ("Wisp's House", settings.house_channel_id),
+            ("WiSP's House", settings.house_channel_id),
             ("the Status post", settings.status_thread_id),
         )
         if channel_id is None
@@ -439,7 +439,7 @@ class _TestLife:
                 cut_short(life, now)
                 await self._bot.lives.save(self._guild_id, life)
         if await begin_again(self._bot, self._guild_id, now) is None:
-            raise StepFailed("no egg was laid: a Wisp who goes on came first.")
+            raise StepFailed("no egg was laid: a WiSP who goes on came first.")
         async with self._bot.guild_lock(self._guild_id):
             egg = await self._living(Phase.EGG)
             egg.is_test = True
@@ -473,16 +473,16 @@ class _TestLife:
         await self._run.pause(TEST_STEP_PAUSE)
         life = await self._pass_time(Phase.HATCHING, _hatching_ends)
         if life.phase is not Phase.ALIVE:
-            raise StepFailed("Wisp did not hatch.")
+            raise StepFailed("WiSP did not hatch.")
 
     async def _pox(self) -> None:
         life = await self._pass_time(Phase.ALIVE, _pox_due)
         if not is_sick(life):
-            raise StepFailed("Wisp did not catch Monster Pox.")
+            raise StepFailed("WiSP did not catch Monster Pox.")
         await self._run.pause(TEST_STEP_PAUSE)
         life = await self._pass_time(Phase.ALIVE, _pox_ends)
         if is_sick(life):
-            raise StepFailed("Wisp did not get over Monster Pox.")
+            raise StepFailed("WiSP did not get over Monster Pox.")
 
     async def _chore(self, chore: Chore, opener: Callable[[Life], ChoreEvent]) -> None:
         """Post a chore with its button and wait until the runner does it."""
@@ -497,14 +497,14 @@ class _TestLife:
         await self._run.pause(TEST_STEP_PAUSE)
         life = await self._pass_time(Phase.ALIVE, _mess_runs_out)
         if not has_sniffles(life):
-            raise StepFailed("Wisp did not catch a cold from the mess.")
+            raise StepFailed("WiSP did not catch a cold from the mess.")
 
     async def _medicine(self) -> None:
         """Cure his cold the Vault's way, from the runner, at no cost."""
 
         def cure(life: Life) -> None:
             if not cure_sniffles(life):
-                raise StepFailed("Wisp has no cold to cure.")
+                raise StepFailed("WiSP has no cold to cure.")
 
         life, _ = await self._change(Phase.ALIVE, cure)
         player = await self._bot.players.get(self._guild_id, self._run.runner_id)
@@ -515,12 +515,12 @@ class _TestLife:
         before = await self._current()
         life = await self._pass_time(Phase.ALIVE, _stretches_fill)
         if life.health >= before.health or life.wellbeing >= before.wellbeing:
-            raise StepFailed("Wisp's meters did not drop.")
+            raise StepFailed("WiSP's meters did not drop.")
 
     async def _lonely(self) -> None:
         life = await self._pass_time(Phase.ALIVE, _lonely_due)
         if not life.lonely_warned:
-            raise StepFailed("Wisp did not get lonely.")
+            raise StepFailed("WiSP did not get lonely.")
 
     async def _grow(self, stage: Stage) -> None:
         """Put him straight into `stage`, announced like a real one, then tick."""
@@ -531,7 +531,7 @@ class _TestLife:
         await post_events(self._bot, self._guild_id, [] if event is None else [event])
         await self._loop.tick_guild(self._guild_id, now)
         if (await self._current()).stage is not stage:
-            raise StepFailed(f"Wisp did not grow into his {stage.label} stage.")
+            raise StepFailed(f"WiSP did not grow into his {stage.label} stage.")
 
     async def _drawing(self) -> None:
         if not self._bot.images.configured:
@@ -545,10 +545,10 @@ class _TestLife:
             discord.utils.utcnow(),
         )
         if result is DrawResult.FAILED:
-            raise StepFailed("Wisp made no drawing; why is posted above.")
+            raise StepFailed("WiSP made no drawing; why is posted above.")
         if result is DrawResult.SKIPPED:
             raise StepFailed(
-                f"Wisp made no drawing: {name} can't feed him or had one in the "
+                f"WiSP made no drawing: {name} can't feed him or had one in the "
                 f"last {DRAWING_REST.days} days, or the server had its "
                 f"{DRAWINGS_PER_DAY} for today."
             )
@@ -560,13 +560,13 @@ class _TestLife:
             Phase.ALIVE, lambda life: ready_to_pass_on(life, now, self._rng)
         )
         await self._loop.tick_guild(self._guild_id, now)
-        await self._ended(life, "Wisp did not say his farewell.")
+        await self._ended(life, "WiSP did not say his farewell.")
         await self._begin_again()
 
     async def _starve(self) -> None:
         life = await self._current()
         await self._pass_time(Phase.ALIVE, _health_runs_out)
-        await self._ended(life, "Wisp did not starve.")
+        await self._ended(life, "WiSP did not starve.")
 
     async def _begin_again(self) -> None:
         """Wait until the runner's Begin again lays the egg after the ended life."""
@@ -597,7 +597,7 @@ class _TestLife:
     async def _current(self) -> Life:
         life = await self._bot.lives.current(self._guild_id)
         if life is None:
-            raise StepFailed("there is no Wisp.")
+            raise StepFailed("there is no WiSP.")
         return life
 
     async def _living(self, phase: Phase) -> Life:
@@ -605,7 +605,7 @@ class _TestLife:
         life = await self._current()
         if life.phase is not phase:
             raise StepFailed(
-                f"this step needs Wisp to be {_PHASES[phase]}, "
+                f"this step needs WiSP to be {_PHASES[phase]}, "
                 f"and he is {_PHASES[life.phase]}."
             )
         return life
@@ -685,7 +685,7 @@ def _hatching_ends(life: Life, _now: datetime) -> None:
 
 def _pox_due(life: Life, now: datetime) -> None:
     if life.had_cold:
-        raise StepFailed("Wisp has had Monster Pox already.")
+        raise StepFailed("WiSP has had Monster Pox already.")
     life.cold_due_at = own_time(life, now)
 
 

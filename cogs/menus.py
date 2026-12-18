@@ -18,7 +18,7 @@ import discord
 from cogs.groups import MENU
 
 RUN: Final = secrets.token_hex(4)
-CLOSED: Final = f"♪ This menu closed when Wisp restarted. Open it again with {MENU}."
+CLOSED: Final = f"♪ This menu closed when WiSP restarted. Open it again with {MENU}."
 
 
 class Lasting:

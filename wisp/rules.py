@@ -772,7 +772,7 @@ BADGES: tuple[Badge, ...] = (
         "Bandmate",
         250,
         25,
-        "is now one of Wisp's Bandmates",
+        "is now one of WiSP's Bandmates",
         needs_tier=BOND_TIERS[-1][0],
     ),
 )

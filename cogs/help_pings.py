@@ -35,16 +35,16 @@ HELP_PINGS_ID: Final = "wisp:helppings"
 STOP_LABEL: Final = "Stop help pings"
 GET_LABEL: Final = "Get help pings"
 _GIVING: Final = "giving the helper role"
-_FED_REASON: Final = "Fed Wisp a track"
+_FED_REASON: Final = "Fed WiSP a track"
 _ON_REASON: Final = "Turned help pings on"
 _OFF_REASON: Final = "Turned help pings off"
 _ON: Final = (
-    "♪ Help pings are on. Wisp pings you when he needs a hand with a mess, "
+    "♪ Help pings are on. WiSP pings you when he needs a hand with a mess, "
     "a tantrum or the lights, when he's lonely, and when a new episode is on "
     "his TV."
 )
 _OFF: Final = (
-    "♪ Help pings are off, and Wisp won't give them back on his own. "
+    "♪ Help pings are off, and WiSP won't give them back on his own. "
     f"Press {GET_LABEL} to turn them on again."
 )
 _NO_PING: Final = discord.AllowedMentions.none()
@@ -54,7 +54,7 @@ _NOT_EVERYONE: Final = (
     "Pick another role."
 )
 _CANNOT_GIVE: Final = (
-    "・Some members didn't get it; the error is above. Wisp needs Manage Roles, "
+    "・Some members didn't get it; the error is above. WiSP needs Manage Roles, "
     "and his own role above {role}."
 )
 
@@ -294,9 +294,9 @@ async def helperrole(ctx: StaffContext, role: discord.Role) -> None:
         else guild.get_channel(settings.house_channel_id)
     )
     lines = [
-        f"♪ {role.mention} is Wisp's helper role now. His mess, tantrum, "
+        f"♪ {role.mention} is WiSP's helper role now. His mess, tantrum, "
         "lights off, lonely and new episode posts in his House ping it.",
-        f"・Given to {given} of the members who fed Wisp a track",
+        f"・Given to {given} of the members who fed WiSP a track",
         *cannot_ping_line(role, house, guild.me),
     ]
     if failed:
@@ -308,7 +308,7 @@ async def helperrole(ctx: StaffContext, role: discord.Role) -> None:
 async def helperrole_off(ctx: StaffContext) -> None:
     """Clear the helper role, so the House posts ping nobody."""
     await ctx.bot.settings.update(guild_of(ctx).id, helper_role_id=None)
-    await reply(ctx, "♪ Wisp has no helper role now, so his House posts ping nobody.")
+    await reply(ctx, "♪ WiSP has no helper role now, so his House posts ping nobody.")
 
 
 async def setup(bot: "WispBot") -> None:

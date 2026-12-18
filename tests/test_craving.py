@@ -59,7 +59,7 @@ NOW = datetime(2026, 11, 23, 12, 0, tzinfo=UTC)
 DAY = NOW.date()
 CRAVED = "jellywave"
 NO_PING = discord.AllowedMentions.none().to_dict()
-WELCOME = "♪ This is your storage locker with Wisp"
+WELCOME = "♪ This is your storage locker with WiSP"
 ROOM_BUSY = (
     "♪ You already have a game going in your storage locker. Finish that one first."
 )
@@ -740,11 +740,11 @@ async def test_refused_while_frozen_napping_banned_or_unable_to_feed(
 
     (reply,) = replies(interaction)
     expected = {
-        "frozen": "♪ Wisp is frozen right now",
-        "napping": "♪ Wisp is napping until ",
-        "banned": "♪ Wisp is not playing with you right now.",
-        "no role": "♪ You can't play Wisp's Craving: you don't have a role",
-        "dead": "♪ Wisp isn't alive right now, so cravings have to wait.",
+        "frozen": "♪ WiSP is frozen right now",
+        "napping": "♪ WiSP is napping until ",
+        "banned": "♪ WiSP is not playing with you right now.",
+        "no role": "♪ You can't play WiSP's Craving: you don't have a role",
+        "dead": "♪ WiSP isn't alive right now, so cravings have to wait.",
     }[why]
     assert reply.startswith(expected)
     server.house.create_thread.assert_not_awaited()
@@ -819,7 +819,7 @@ async def test_no_room_refuses_with_the_reason(
     interaction = await start(bot, server)
 
     assert replies(interaction) == [
-        "♪ Wisp's House isn't set up, so he can't open your storage locker yet."
+        "♪ WiSP's House isn't set up, so he can't open your storage locker yet."
     ]
     assert await bot.cravings.today(GUILD_ID, USER_ID, NOW) is None
     assert (GUILD_ID, USER_ID) not in bot.room_games
@@ -877,7 +877,7 @@ async def test_the_craving_items_are_registered_at_startup(bot: app.WispBot) -> 
 def test_craving_hangs_off_the_play_group() -> None:
     assert groups.play.get_command("craving") is craving.play_craving
     assert isinstance(craving.play_craving, app_commands.Command)
-    assert craving.play_craving.description == "Guess the snack Wisp is craving."
+    assert craving.play_craving.description == "Guess the snack WiSP is craving."
 
 
 def test_craving_is_a_loaded_extension() -> None:

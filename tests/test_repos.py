@@ -331,13 +331,13 @@ async def test_a_tie_for_most_eaten_goes_to_the_first_eaten(db: Database) -> Non
 @pytest.mark.parametrize(
     "kind,title",
     [
-        (KeepsakeKind.LAST_EMBER, "Wisp v3's Last Ember"),
-        (KeepsakeKind.EGGSHELL, "Wisp v3's Eggshell"),
-        (KeepsakeKind.FIRST_SPARK, "Wisp v3's First Spark"),
-        (KeepsakeKind.TEEN_SPARK, "Wisp v3's Teen Spark"),
-        (KeepsakeKind.ADULT_SPARK, "Wisp v3's Adult Spark"),
-        (KeepsakeKind.GUITAR_PICK, "Wisp v3's Guitar Pick"),
-        (KeepsakeKind.TIME_PIECE, "Wisp v3's Time Piece"),
+        (KeepsakeKind.LAST_EMBER, "WiSP v3's Last Ember"),
+        (KeepsakeKind.EGGSHELL, "WiSP v3's Eggshell"),
+        (KeepsakeKind.FIRST_SPARK, "WiSP v3's First Spark"),
+        (KeepsakeKind.TEEN_SPARK, "WiSP v3's Teen Spark"),
+        (KeepsakeKind.ADULT_SPARK, "WiSP v3's Adult Spark"),
+        (KeepsakeKind.GUITAR_PICK, "WiSP v3's Guitar Pick"),
+        (KeepsakeKind.TIME_PIECE, "WiSP v3's Time Piece"),
     ],
 )
 async def test_every_keepsake_kind_is_stored_and_titled(
@@ -1151,8 +1151,8 @@ async def test_keepsake_given_once_per_version(db: Database) -> None:
         (ember, 4, later),
     ]
     assert [item.title for item in keepsakes] == [
-        "Wisp v3's Last Ember",
-        "Wisp v4's Last Ember",
+        "WiSP v3's Last Ember",
+        "WiSP v4's Last Ember",
     ]
 
 

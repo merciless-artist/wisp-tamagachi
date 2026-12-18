@@ -29,7 +29,7 @@ OWNER_ID = 99
 START = datetime(2026, 11, 2, 12, 0, tzinfo=timezone.utc)
 NO_PING = discord.AllowedMentions.none().to_dict()
 NOTICES = {
-    STATUS_ID: f"♪ This post is just for Wisp's status. Come chat in <#{HOUSE_ID}>.",
+    STATUS_ID: f"♪ This post is just for WiSP's status. Come chat in <#{HOUSE_ID}>.",
     VAULT_ID: f"♪ This post is just for the leaderboard. Come chat in <#{HOUSE_ID}>.",
     HALL_ID: f"♪ This post is just for the Hall of Fame. Come chat in <#{HOUSE_ID}>.",
 }

@@ -65,14 +65,14 @@ async def launch_line(bot: "WispBot", guild: discord.Guild) -> str:
     """Whether Wisp has launched here, and if not, when he will."""
     settings = await bot.settings.get(guild.id)
     if await bot.lives.has_real(guild.id):
-        return "♪ Wisp has launched here."
+        return "♪ WiSP has launched here."
     if settings.launch_at is None:
         line = (
-            "♪ Wisp hasn't launched here and no launch time is set, so he lays "
+            "♪ WiSP hasn't launched here and no launch time is set, so he lays "
             "no egg until staff run !wisp launch or !wisp begin."
         )
     else:
-        line = f"♪ Wisp's first egg is set for {_at(settings.launch_at)}."
+        line = f"♪ WiSP's first egg is set for {_at(settings.launch_at)}."
     if settings.first_life_name:
         line += f" His first life will be called {settings.first_life_name}."
     return line

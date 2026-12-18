@@ -85,7 +85,7 @@ if TYPE_CHECKING:
 log = logging.getLogger("wisp")
 
 _NO_PING: Final = discord.AllowedMentions.none()
-_CONTEXT: Final = "talking in Wisp's House"
+_CONTEXT: Final = "talking in WiSP's House"
 _FALLBACK: Final = {
     Talk.EGG: Moment.EGG_POKE,
     Talk.BABY: Moment.BABY_TALK,
@@ -111,8 +111,8 @@ _LINK: Final = re.compile(r"https?://\S+")
 # Embed types that are a picture; a link preview of a song or video is not.
 _PICTURE_EMBEDS: Final = frozenset({"image", "gifv"})
 
-_POKE_CONTEXT: Final = "the Poke Wisp button"
-_POKE_BANNED: Final = "♪ Wisp isn't answering you right now."
+_POKE_CONTEXT: Final = "the Poke WiSP button"
+_POKE_BANNED: Final = "♪ WiSP isn't answering you right now."
 _POKE_NOBODY: Final = "♪ There's nobody to poke right now."
 _POKE_NOT_RAISED: Final = "♪ Poke sent, but it didn't raise his Wellbeing: "
 _POKE_NAPPING: Final = "he was napping, so you woke him up cranky."
@@ -805,7 +805,7 @@ async def _poke(interaction: discord.Interaction) -> None:
         reaction = limit_line(found, talk.rng, egg=level is Talk.EGG)
     else:
         reaction = ""
-    poked = "the egg" if level is Talk.EGG else "Wisp"
+    poked = "the egg" if level is Talk.EGG else "WiSP"
     image = (
         wake_video(life.stage, talk.rng)
         or mood_image(life.stage, MoodGif.ANNOYED, talk.rng)
@@ -927,7 +927,7 @@ class PokeButton(
     whatever its label.
     """
 
-    def __init__(self, label: str = "Poke Wisp") -> None:
+    def __init__(self, label: str = "Poke WiSP") -> None:
         super().__init__(poke_button(label))
 
     @classmethod

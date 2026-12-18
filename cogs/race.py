@@ -102,7 +102,7 @@ _BUTTON_CONTEXT: Final = "the race buttons"
 _SONG_CONTEXT: Final = "making the race winner's song"
 _LOCKER_CONTEXT: Final = "posting the race winner's song in their storage locker"
 _JAM_CONTEXT: Final = "posting the race winner's song in Jam Space"
-_CREDITS_CONTEXT: Final = "checking Wisp's Suno credits"
+_CREDITS_CONTEXT: Final = "checking WiSP's Suno credits"
 _JOIN_TEMPLATE: Final = re.compile(r"wisp:race:join:(?P<race>[0-9]+)")
 _START_CONTEXT: Final = "the race's Start now button"
 _START_TEMPLATE: Final = re.compile(r"wisp:race:start:(?P<race>[0-9]+)")
@@ -334,14 +334,14 @@ async def race_blocker(
             return "staff started this evening's race already"
     life = await bot.lives.current(guild.id)
     if life is None or life.phase is not Phase.ALIVE:
-        return "Wisp isn't alive"
+        return "WiSP isn't alive"
     if life.stage not in RACE_STAGES:
-        return "Wisp is too young to race (Teen and up)"
+        return "WiSP is too young to race (Teen and up)"
     if await is_frozen(bot, guild.id):
-        return "Wisp is frozen"
+        return "WiSP is frozen"
     if is_napping(life):
         wakes = nap_ends_at(life, now)
-        return wakes if until is not None and wakes < until else "Wisp is asleep"
+        return wakes if until is not None and wakes < until else "WiSP is asleep"
     if helper_role(guild, await bot.settings.get(guild.id)) is None:
         return "no Caretaker role is set"
     if await bot.races.live_in(guild.id) is not None:
@@ -350,9 +350,9 @@ async def race_blocker(
         credits = await bot.songs.credits_left()
     except ProviderError as error:
         await bot.report_error(guild, _CREDITS_CONTEXT, error)
-        return "Wisp's Suno account could not be checked"
+        return "WiSP's Suno account could not be checked"
     if credits < RACE_SONG_CREDITS:
-        return f"Wisp has {credits} Suno credits, under {RACE_SONG_CREDITS}"
+        return f"WiSP has {credits} Suno credits, under {RACE_SONG_CREDITS}"
     return None
 
 
@@ -384,8 +384,8 @@ def invite_text(
 
 def _joining_status(deadline: datetime) -> str:
     return (
-        f"Race starts {countdown(deadline)}! Wisp needs a ride to the Music Fest.\n"
-        "Press **Join** to race. First one there wins a song made by Wisp."
+        f"Race starts {countdown(deadline)}! WiSP needs a ride to the Music Fest.\n"
+        "Press **Join** to race. First one there wins a song made by WiSP."
     )
 
 
@@ -752,7 +752,7 @@ async def _post_missed(
     life = await bot.lives.current(guild.id)
     gif = None if life is None else mood_image(life.stage, MoodGif.CRY, rng)
     text = (
-        f"♪ Only {joined} of the {least} racers needed joined. Nobody gave Wisp "
+        f"♪ Only {joined} of the {least} racers needed joined. Nobody gave WiSP "
         "a ride, so he missed the Music Fest."
     )
     if gif is None:
@@ -1541,7 +1541,7 @@ def song_description(name: str) -> str:
     """What Wisp asks Suno for: a victory song for the winner, by name."""
     return (
         f"An upbeat, joyful festival anthem celebrating {name}, who just won "
-        "Wisp's Music Fest race. Wisp is a tiny fire sprite who loves music; "
+        "WiSP's Music Fest race. WiSP is a tiny fire sprite who loves music; "
         "this is the victory party at the festival."
     )
 
@@ -1734,7 +1734,7 @@ async def race_now(ctx: StaffContext) -> None:
     now = discord.utils.utcnow()
     if await _house(bot, guild) is None:
         await reply(
-            ctx, "♪ No race: Wisp's House is not set, or is not a text channel."
+            ctx, "♪ No race: WiSP's House is not set, or is not a text channel."
         )
         return
     reason = await race_blocker(bot, guild, now, until=None, scheduled=False)
@@ -1753,7 +1753,7 @@ async def race_test(ctx: StaffContext) -> None:
     now = discord.utils.utcnow()
     if await _house(bot, guild) is None:
         await reply(
-            ctx, "♪ No race: Wisp's House is not set, or is not a text channel."
+            ctx, "♪ No race: WiSP's House is not set, or is not a text channel."
         )
         return
     if await bot.races.live_in(guild.id) is not None:

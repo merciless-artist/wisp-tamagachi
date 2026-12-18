@@ -229,7 +229,7 @@ def test_the_style_is_made_of_myras_favorites_emojis() -> None:
 
 
 def test_the_title_is_bold_capitals_between_two_bars() -> None:
-    assert FRAME.title("Wisp stats") == f"# {TOP_BAR} **WiSP STATS** {TOP_BAR}"
+    assert FRAME.title("WiSP stats") == f"# {TOP_BAR} **WiSP STATS** {TOP_BAR}"
     assert FRAME.title("ViiBR Vault") == f"# {TOP_BAR} **ViiBR VAULT** {TOP_BAR}"
 
 
@@ -288,7 +288,7 @@ def test_the_divider_is_the_footer_bar() -> None:
 
 def test_with_no_emojis_the_style_is_plain_readable_text() -> None:
     assert frame_of(uploaded()) == UNICODE_FRAME
-    assert UNICODE_FRAME.title("Wisp stats") == "# **WiSP STATS**"
+    assert UNICODE_FRAME.title("WiSP stats") == "# **WiSP STATS**"
     assert UNICODE_FRAME.heading("Snacks", 2) == "## **SNACKS**"
     assert UNICODE_FRAME.footer == "### ・https://viibrmusic.com"
     assert UNICODE_FRAME.divider == SEPARATOR
@@ -323,7 +323,7 @@ def test_the_footer_without_its_bars_keeps_the_mic() -> None:
 @pytest.mark.parametrize(
     ("name", "expected"),
     [
-        ("Wisp's favorites", "WiSP'S FAVORITES"),
+        ("WiSP's favorites", "WiSP'S FAVORITES"),
         ("wisp", "WiSP"),
         ("Feed WISP now", "FEED WiSP NOW"),
         ("Wispy clouds", "WISPY CLOUDS"),
@@ -331,7 +331,7 @@ def test_the_footer_without_its_bars_keeps_the_mic() -> None:
         ("ViiBR Vault", "ViiBR VAULT"),
         ("viibr tracks", "ViiBR TRACKS"),
         ("VIIBRATIONS cover", "VIIBRATIONS COVER"),
-        ("Wisp's ViiBR wave", "WiSP'S ViiBR WAVE"),
+        ("WiSP's ViiBR wave", "WiSP'S ViiBR WAVE"),
     ],
 )
 def test_headings_keep_myras_spellings(name: str, expected: str) -> None:

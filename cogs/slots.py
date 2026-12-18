@@ -44,9 +44,9 @@ _AGAIN_TEMPLATE: Final = re.compile(r"wisp:slots:again:(?P<user>\d+)")
 SLOT_GIFS: Final = ASSETS_DIR / "slotmachine"
 """The folder under ASSETS with Myra's gif for every slot machine result."""
 
-_BANNED: Final = "♪ Wisp is not letting you near the slot machine right now."
+_BANNED: Final = "♪ WiSP is not letting you near the slot machine right now."
 _NO_SPINS: Final = (
-    f"♪ Feed Wisp a track to earn a spin. Your first {SLOT_SPINS_PER_DAY} "
+    f"♪ Feed WiSP a track to earn a spin. Your first {SLOT_SPINS_PER_DAY} "
     "tracks each day earn one each."
 )
 _SOMEONE_ELSES: Final = "♪ That's someone else's slot machine."
@@ -74,7 +74,7 @@ def spins_left_text(earned: int, used: int, now: datetime) -> str:
     if left > 0:
         return f"{left} spin{'' if left == 1 else 's'} left today."
     if earned < SLOT_SPINS_PER_DAY:
-        return "Feed Wisp another track for another spin."
+        return "Feed WiSP another track for another spin."
     return f"That's all {SLOT_SPINS_PER_DAY} spins for today. More {daily_reset(now)}."
 
 

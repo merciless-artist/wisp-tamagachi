@@ -115,7 +115,7 @@ def test_the_badge_catalog() -> None:
         "pickle_diplomat": "is now a Pickle Diplomat",
         "flame_keeper": "is now a Flame Keeper",
         "team_viibr": "joined Team ViiBR",
-        "bandmate": "is now one of Wisp's Bandmates",
+        "bandmate": "is now one of WiSP's Bandmates",
     }
     assert BOND_TIERS[-1][0] == "Bandmate"
     assert BADGE_BY_KEY["team_viibr"].emoji_name == "badge_team_viibr"

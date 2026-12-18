@@ -66,14 +66,14 @@ if TYPE_CHECKING:
 _BACK_IN_VAULT: Final = "♪ It's back in the ViiBR Vault."
 _GAMBLE: Final = "ᵗʰᵉˢᵉ ᵃʳᵉ ᵃ ᵍᵃᵐᵇˡᵉ... ʰᵉ ᵐⁱᵍʰᵗ ⁿᵒᵗ ʷᵃⁿᵗ ⁱᵗ ᵗʰᵃᵗ ᵈᵃʸ"
 _KEPT_TODAY: Final = (
-    "Wisp already picked his treasures today. "
+    "WiSP already picked his treasures today. "
     "Anything you give him goes back to the Vault."
 )
 _HATCH_FIRST: Final = "He takes gifts once he has hatched"
 _WATCHED: Final = "He watched this stage's episode. The next is for when he grows"
 _COVERS: Final = "He's a star now! His magazine covers are on the Merch Table"
 _CONTENT: Final = "Nothing special right now. A snack is always nice"
-_PIN_TV_CONTEXT: Final = "pinning the episode on Wisp's TV"
+_PIN_TV_CONTEXT: Final = "pinning the episode on WiSP's TV"
 _MOMENTS: Final = {
     Outcome.KEPT: Moment.GIFT_KEPT,
     Outcome.PASSED: Moment.GIFT_PASSED,
@@ -182,7 +182,7 @@ def stage_lines(
     if life is None or state is None:
         return [frame.heading("Gifts", 0), frame.item(_HATCH_FIRST)]
     price = with_emoji(bot.emoji(MINI_COIN_EMOJI), f"{GIFT_COST} WC")
-    lines = [frame.note(f"Wisp is {with_article(life.stage.label)} right now")]
+    lines = [frame.note(f"WiSP is {with_article(life.stage.label)} right now")]
     if (collection := state.collection) is None:
         lines.append(frame.note(_COVERS))
     else:
@@ -247,14 +247,14 @@ def _not_on_sale(state: GiftState, gift: Gift) -> str:
     """Why `gift` is not in the Vault now."""
     if gift.key == WANTED_GIFT:
         return (
-            "♪ Wisp already watched this stage's episode. "
+            "♪ WiSP already watched this stage's episode. "
             "The next one is for when he grows."
         )
     collection = collection_of(gift)
     if gift.key in state.kept or collection.stage is None:
-        return f"♪ Wisp already has the {gift.title}."
+        return f"♪ WiSP already has the {gift.title}."
     return (
-        f"♪ {collection.name} are for when Wisp is "
+        f"♪ {collection.name} are for when WiSP is "
         f"{with_article(collection.stage.label)}."
     )
 
@@ -328,17 +328,17 @@ def gift_note(given: GiftGiven) -> str:
     """What the gift did and what Wisp did with it, for the member who gave it."""
     title = given.gift.title
     gave = (
-        f"♪ You gave Wisp {named(given.gift)}. "
+        f"♪ You gave WiSP {named(given.gift)}. "
         f"{meter_receipt('Wellbeing', given.wellbeing_before, given.life.wellbeing)}."
     )
     if given.outcome is Outcome.FULL:
         return (
-            f"{gave}\n♪ Wisp already kept his gifts for today. "
+            f"{gave}\n♪ WiSP already kept his gifts for today. "
             f"Your {title} is back in the Vault."
         )
     if given.outcome is Outcome.PASSED:
-        return f"{gave}\n♪ Wisp passed on your {title}. It's back in the Vault."
-    kept = f"{gave}\n♪ Wisp kept your {title} ・ bond +{given.bond}"
+        return f"{gave}\n♪ WiSP passed on your {title}. It's back in the Vault."
+    kept = f"{gave}\n♪ WiSP kept your {title} ・ bond +{given.bond}"
     if given.completed:
         return f"{kept} ・ {collection_of(given.gift).name} complete"
     return kept
@@ -371,7 +371,7 @@ async def announce_gift(
         moment = Moment.GIFT_ASLEEP if asleep else _MOMENTS[given.outcome]
         reaction = bot.lines.pick(moment, feeling, name=name, gift=title)
     lines = [
-        f"♪ <@{giver}> gave Wisp {named(given.gift)} ・ {wellbeing}{bond}",
+        f"♪ <@{giver}> gave WiSP {named(given.gift)} ・ {wellbeing}{bond}",
         reaction,
     ]
     if given.completed:
