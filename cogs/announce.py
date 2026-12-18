@@ -47,6 +47,7 @@ from wisp.rules import (
     GIFT_BY_KEY,
     HEALTH_STRETCH,
     LAST_EMBER_GIFTS,
+    LEADERBOARD_SIZE,
     LONELY_PICTURES,
     STARTER_COINS,
     WANTED_GIFT,
@@ -753,7 +754,8 @@ async def _ask_to_begin_again(
 ) -> None:
     """Give an ended life's Last Embers, then ask staff whether to begin again.
 
-    Nothing happens while the current life goes on. The goodbyes are written
+    Nothing happens while the current life goes on. After the embers the
+    House is told who won the game (`_winner`). The goodbyes are written
     after the lock is released, since AI calls take seconds. Right before the
     question he drops his "i'll be bach" picture on its own, when it exists.
     """
@@ -762,10 +764,38 @@ async def _ask_to_begin_again(
         if ended is None or not is_over(ended):
             return
         embers = await _give_last_embers(bot, guild_id, ended, now)
+        winner = await _winner(bot, guild_id, ended, now)
     await _announce_embers(bot, guild_id, house, embers)
+    if winner is not None:
+        await house.say(winner_text(ended, *winner))
     if (bach := ill_be_bach_image()) is not None:
         await house.say("", bach)
     await house.say(BEGIN_AGAIN, view=begin_view())
+
+
+async def _winner(
+    bot: "WispBot", guild_id: int, ended: Life, now: datetime
+) -> tuple[int, int] | None:
+    """Who won an ended life's game: the top of its Leaderboard and their coins.
+
+    The winner is the member who earned the most wisp coins in that life and
+    is not banned. None after a staff test life, or when nobody earned any.
+    """
+    if ended.id is None or ended.is_test:
+        return None
+    top = await bot.players.top_earners(guild_id, ended.id, LEADERBOARD_SIZE)
+    for user_id, earned in top:
+        if not (await bot.players.get(guild_id, user_id)).is_banned(now):
+            return user_id, earned
+    return None
+
+
+def winner_text(life: Life, user_id: int, earned: int) -> str:
+    """The House line that names the winner of `life`'s game."""
+    return (
+        f"♪ <@{user_id}> wins Wisp v{life.label} ・ "
+        f"top of the Leaderboard with {earned} WC"
+    )
 
 
 async def _lay_after(
