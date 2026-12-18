@@ -31,6 +31,7 @@ from cogs.announce import (
     post_events,
     post_in_house,
     show_in_thread,
+    winner_text,
 )
 from cogs.assets import MOOD_GIFS
 from cogs.lifetest_runs import LifeTestRun
@@ -794,6 +795,54 @@ async def test_farewell_posts_line_then_gifts_then_asks_to_begin_again(
     assert await embers(bot, FOURTH) == []
 
 
+async def test_an_ending_names_the_leaderboard_winner_after_the_embers(
+    bot: app.WispBot, server: FakeServer, assets: Path
+) -> None:
+    life = await ended_life(bot, Phase.PASSED)
+    await shared(bot, life, {NAMED: 10})
+    await bot.players.add_points(GUILD_ID, NAMED, 40)
+    await bot.players.add_points(GUILD_ID, MEMBER, 55)
+    await bot.players.spend(GUILD_ID, MEMBER, 50)
+
+    await post_events(bot, GUILD_ID, [Event(EventKind.FAREWELL)])
+
+    _farewell, _ember, winner, question = server.house.send.await_args_list
+    assert winner.args[0] == winner_text(life, MEMBER, 55)
+    assert winner.args[0] == (
+        f"♪ <@{MEMBER}> wins Wisp v3 ・ top of the Leaderboard with 55 WC"
+    )
+    assert sends_without_pinging(winner.kwargs)
+    assert asks_to_begin_again(question)
+
+
+async def test_a_banned_top_earner_does_not_win(
+    bot: app.WispBot, server: FakeServer, assets: Path
+) -> None:
+    life = await ended_life(bot, Phase.DEAD)
+    await bot.players.add_points(GUILD_ID, NAMED, 40)
+    await bot.players.add_points(GUILD_ID, MEMBER, 55)
+    await bot.players.set_offense(GUILD_ID, MEMBER, 1, None, True)
+
+    await post_events(bot, GUILD_ID, [Event(EventKind.DIED)])
+
+    _died, winner, _question = server.house.send.await_args_list
+    assert winner.args[0] == winner_text(life, NAMED, 40)
+
+
+async def test_a_staff_test_life_has_no_winner(
+    bot: app.WispBot, server: FakeServer, assets: Path
+) -> None:
+    life = await ended_life(bot, Phase.DEAD)
+    await bot.players.add_points(GUILD_ID, NAMED, 40)
+    life.is_test = True
+    await bot.lives.save(GUILD_ID, life)
+
+    await post_events(bot, GUILD_ID, [Event(EventKind.DIED)])
+
+    _died, question = server.house.send.await_args_list
+    assert asks_to_begin_again(question)
+
+
 @pytest.mark.parametrize(
     ("phase", "event"),
     [
@@ -1304,7 +1353,7 @@ async def lonely_post(
     ("stage", "picture"),
     [
         (Stage.BABY, "babycry.gif"),
-        (Stage.CHILD, "grumpy.gif"),
+        (Stage.CHILD, "childcry.gif"),
         (Stage.TEEN, "teencry.gif"),
         (Stage.ADULT, "adultcry.gif"),
         (Stage.ROCKSTAR, "rockstarcry.gif"),

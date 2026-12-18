@@ -15,6 +15,22 @@
   member, with Accept and Decline. `/wisp card` shows one card off.
 - **Numbers:** each copy has its own print number, so a card can't be faked.
 
+## 2026-12-18 (The winner)
+
+- **Asked:** Myra: the top of the Leaderboard when he says goodbye is the
+  winner. Nothing said so.
+- **Goodbye:** after the Last Embers and before "Do you want to begin
+  again?", his House gets one line naming who earned the most WC that life
+  and how much. A banned member is skipped, a staff test life names nobody,
+  and so does a life where nobody earned any. Nobody is pinged.
+
+## 2026-12-18 (Child's crying gif)
+
+- **Asked:** Myra: Child already has a crying gif (`ASSETS/moments/grumpy.gif`,
+  his lonely and tantrum picture), so copy it for his moods.
+- **Art:** `ASSETS/wispmoods/gifs/childcry.gif` is that gif at 160 x 160, so
+  Child shows it for sad moments in chat too. No code change.
+
 ## 2026-12-17 (Rate limits and chat limits)
 
 - **Asked:** Myra: set up rate limits and chat limits before Beta goes to the

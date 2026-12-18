@@ -86,6 +86,7 @@ belong to the member for good, across every life; wisp coins do not.
 
 - Every ending (a death, a cold egg, an old-age farewell) is announced as
   before: the ending post and its picture, the Last Embers with their goodbyes,
+  the line naming the game's winner (the top of that life's Leaderboard),
   the badge roles taken back and the Leaderboard refreshed. Then the House posts
   `♪ Do you want to begin again?` with a **Begin again** button. Nobody is
   pinged.
