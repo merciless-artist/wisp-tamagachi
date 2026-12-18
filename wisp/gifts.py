@@ -159,6 +159,11 @@ class Episode:
     number: int
     link: str
 
+    @property
+    def plot(self) -> str:
+        """What happens in this episode."""
+        return self.show.plots[self.number - 1]
+
 
 def show_at(stage: Stage) -> TvShow | None:
     """The show his TV plays at `stage`, or None as an egg."""
@@ -181,6 +186,37 @@ def due_episode(stage: Stage, tv_stages: Sequence[Stage]) -> Episode | None:
     if seen >= len(show.episodes):
         return None
     return Episode(show, seen + 1, show.episodes[seen])
+
+
+def watched_episodes(tv_stages: Sequence[Stage]) -> list[Episode]:
+    """The episodes he has watched this life, in `TV_SHOWS` order.
+
+    Each of `tv_stages` bought him the next episode of that stage's show.
+    """
+    return [
+        Episode(show, number, link)
+        for show in TV_SHOWS
+        for number, link in enumerate(
+            show.episodes[: sum(stage in show.stages for stage in tv_stages)], 1
+        )
+    ]
+
+
+def tv_memory(episodes: Sequence[Episode]) -> str:
+    """What he knows of his shows for a prompt, or "" before his first episode."""
+    if not episodes:
+        return ""
+    return "\n".join(
+        [
+            "Episodes of your shows you have watched on your TV, and all you "
+            "know of what happens in them. Talk about them like a fan, and "
+            "never make up anything else that happens:",
+            *(
+                f"- {episode.show.name}, episode {episode.number}: {episode.plot}"
+                for episode in episodes
+            ),
+        ]
+    )
 
 
 def tv_line(episode: Episode) -> str:

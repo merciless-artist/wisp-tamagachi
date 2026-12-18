@@ -37,10 +37,12 @@ from cogs.players import (
 )
 from cogs.speech import POKE_ID, ai_reply, dances, expressions, poke_button
 from cogs.staff import is_command, is_known_staff
+from db.gifts import tv_stages
 from db.players import Player
 from wisp.bond import tier_for
 from wisp.chores import is_napping
 from wisp.disclaimer import DISCLAIMER
+from wisp.gifts import tv_memory, watched_episodes
 from wisp.life import Life, Sickness, mood, sickness
 from wisp.limits import Verdict, limit_line
 from wisp.lines import Moment
@@ -398,7 +400,10 @@ async def _prompt(
 
 
 async def _story(bot: "WispBot", guild_id: int, life: Life, now: datetime) -> str:
-    """What has really happened to `life` and the Wisps before him, for a prompt."""
+    """What has really happened to `life` and the Wisps before him, for a prompt.
+
+    It ends with the episodes of his shows he has watched this life.
+    """
     if life.id is None:
         return ""
     entries = await bot.story.recent(guild_id, life.id)
@@ -408,7 +413,9 @@ async def _story(bot: "WispBot", guild_id: int, life: Life, now: datetime) -> st
         for member_id in member_ids(life, entries)
     }
     past = past_lives(await bot.lives.history(guild_id))
-    return life_story(life, entries, past, names, now)
+    watched = watched_episodes(tv_stages(await bot.gifts.kept(guild_id, life.id)))
+    story = life_story(life, entries, past, names, now)
+    return "\n".join(part for part in (story, tv_memory(watched)) if part)
 
 
 # ---

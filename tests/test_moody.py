@@ -23,6 +23,7 @@ from cogs.moody_staff import list_messages
 from db.activity import ActivityRepo
 from db.beta import BetaRepo
 from db.database import Database
+from db.gifts import GiftRepo
 from db.lives import LifeRepo
 from db.lunchbox import WispLunchboxRepo
 from db.moody import MoodyRepo
@@ -342,6 +343,7 @@ def bot(
     wisp_bot.settings = SettingsRepo(db)
     wisp_bot.beta = BetaRepo(db)
     wisp_bot.lives = LifeRepo(db)
+    wisp_bot.gifts = GiftRepo(db)
     wisp_bot.story = LifeStoryRepo(db)
     wisp_bot.players = PlayerRepo(db)
     wisp_bot.activity_log = ActivityRepo(db)
