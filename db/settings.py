@@ -37,6 +37,8 @@ class Settings:
     closed. `waiting_room_channel_id` is where the Join beta testing post is,
     `beta_button_message_id` that post, and `feedback_channel_id` the bug
     reports and feedback channel, where posting counts as testing.
+    `polls_channel_id` is the channel whose polls pay a first vote, None for
+    none.
     `race_thread_id` is the Races thread off the House, where the Music Fest
     races run; Wisp makes it the first time a race needs it.
     `hall_thread_id` is the Hall of Fame post in the Studio and
@@ -84,6 +86,7 @@ class Settings:
     limits_json: str | None = None
     launch_at: datetime | None = None
     first_life_name: str | None = None
+    polls_channel_id: int | None = None
 
 
 _COLUMNS = tuple(field.name for field in fields(Settings))

@@ -225,6 +225,7 @@ _MENU: Final[tuple[tuple[str, tuple[_Entry, ...]], ...]] = (
                 "his House posts.",
             ),
             _Entry(("beta",), "Open or close beta testing."),
+            _Entry(("polls",), "The channel where voting in a poll pays WC."),
             _Entry(
                 ("launch",),
                 "When his first real life starts here, and its name (like Beta). "

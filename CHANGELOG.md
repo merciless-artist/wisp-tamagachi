@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-12-18 (Coins for voting in polls)
+
+- **Asked:** Myra (decided Dec 2): 2 coins for voting in a poll in the polls
+  channel, once per poll.
+- **Votes:** a member's first vote in each poll in the polls channel pays
+  2 WC, which also counts on the Leaderboard. Changing the vote or picking a
+  second answer pays nothing more. Only members who can feed him are paid,
+  and he posts nothing in the polls channel.
+- **Staff:** `!wisp polls #channel` sets the channel; `!wisp polls off` stops
+  the pay. Nothing is paid until staff set it.
+
 ## 2026-12-18 (Buttons out in the open)
 
 - **Asked:** Myra, Dec 12: "we need to have all the interaction buttons out

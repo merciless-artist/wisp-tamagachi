@@ -48,7 +48,15 @@ _DEFINITIONS: dict[str, str] = {
         limits_json TEXT NULL,
         launch_at DATETIME NULL,
         first_life_name VARCHAR(40) NULL,
+        polls_channel_id BIGINT NULL,
         PRIMARY KEY (guild_id)
+    """,
+    "poll_votes": """
+        guild_id BIGINT NOT NULL,
+        message_id BIGINT NOT NULL,
+        user_id BIGINT NOT NULL,
+        voted_at DATETIME NOT NULL,
+        PRIMARY KEY (guild_id, message_id, user_id)
     """,
     "qualifying_roles": """
         guild_id BIGINT NOT NULL,
@@ -419,6 +427,7 @@ _ADDED_COLUMNS: dict[str, dict[str, str]] = {
         "limits_json": "TEXT NULL",
         "launch_at": "DATETIME NULL",
         "first_life_name": "VARCHAR(40) NULL",
+        "polls_channel_id": "BIGINT NULL",
     },
     "badges": {"removed_at": "DATETIME NULL"},
     "favorites": {"artist": "VARCHAR(100) NULL", "title": "VARCHAR(200) NULL"},
