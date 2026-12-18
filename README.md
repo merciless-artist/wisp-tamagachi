@@ -899,6 +899,9 @@ status" (Status), "just for the leaderboard" or "just for window
 shopping" (ViiBR Vault) for a few seconds; staff and bots may post there.
 
 - `⚡｜JAM SPACE (ᴡiꜱᴘ'ꜱ ᴍᴜꜱɪᴄ)`: his favorite songs and lyrics.
+- `🎨 | GALLERY (ᴡiꜱᴘ'ꜱ ᴅʀᴀᴡɪɴɢꜱ)`: every drawing he makes, with his line
+  naming who it is for. Nobody is pinged there; the House and the member's
+  room still get the drawing too.
 - `🛍️ | ViiBR VAULT (ꜱʜᴏᴘ ꜰᴏʀ ᴛᴏʏꜱ | ꜱɴᴀᴄᴋꜱ | ᴇɴᴛᴇʀᴛᴀɪɴᴍᴇɴᴛ)`: the shop's
   window (`cogs/shop.py`), with nothing to press. Its first post is Myra's
   ViiBR Vault banner and where to shop (`/wisp menu`); under it the life loop

@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-18 (Gallery)
+
+- **Asked:** Myra (IDEAS): every drawing WiSP makes goes in a new Studio
+  post, saying who it's for.
+- **Gallery:** the Studio has an eighth post, Gallery. Each drawing is hung
+  there with the same line as in the House, pinging nobody. The House post
+  and the member's room keep theirs. The post is made the first time he
+  draws, or when staff run setup.
+- **Open:** it has no banner yet, so its first message is a plain line.
+
 ## 2026-12-18 (He knows his shows)
 
 - **Asked:** Myra (IDEAS, Dec 12): he talks about what happens in his shows'

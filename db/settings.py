@@ -44,6 +44,8 @@ class Settings:
     `hall_thread_id` is the Hall of Fame post in the Studio and
     `hall_message_id` its card; `hall_title_message_id` is never set, since
     the post began after cards lost their title posts.
+    `gallery_thread_id` is the Gallery post in the Studio, where every
+    drawing he makes is hung.
     `limits_json` holds the limits staff changed with `!wisp limits`, as
     `wisp.limits.limits_to_json` writes them; None keeps every default.
     `launch_at` is when a server that has never had a real Wisp lays its
@@ -83,6 +85,7 @@ class Settings:
     hall_thread_id: int | None = None
     hall_message_id: int | None = None
     hall_title_message_id: int | None = None
+    gallery_thread_id: int | None = None
     limits_json: str | None = None
     launch_at: datetime | None = None
     first_life_name: str | None = None
