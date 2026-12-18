@@ -64,7 +64,7 @@ _GUESS_TEMPLATE: Final = re.compile(
 )
 _MENU_CONTEXT: Final = "the Craving menu"
 
-_BANNED: Final = "♪ Wisp is not playing with you right now."
+_BANNED: Final = "♪ WiSP is not playing with you right now."
 _SOMEONE_ELSES: Final = "♪ This is someone else's Craving."
 _OVER: Final = "♪ This Craving is over."
 _STILL_ON: Final = "♪ Your Craving is still on."
@@ -289,7 +289,7 @@ async def _host(interaction: discord.Interaction, guild_id: int) -> None:
     blocker = await member_blocker(bot, guild_id, user, now)
     if blocker is not None:
         reason = await blocker_reason(bot, guild_id, blocker)
-        await say_privately(interaction, f"♪ You can't play Wisp's Craving: {reason}")
+        await say_privately(interaction, f"♪ You can't play WiSP's Craving: {reason}")
         return
     round_ = await bot.cravings.today(guild_id, user.id, now)
     if round_ is not None and round_.ended_at is None and is_idle(round_.last_at, now):
@@ -335,7 +335,7 @@ async def start_craving(interaction: discord.Interaction) -> None:
     await _host(interaction, guild_id)
 
 
-@play.command(name="craving", description="Guess the snack Wisp is craving.")
+@play.command(name="craving", description="Guess the snack WiSP is craving.")
 async def play_craving(interaction: discord.Interaction["WispBot"]) -> None:
     """Start Wisp's Craving for the member."""
     await start_craving(interaction)
@@ -353,7 +353,7 @@ class CravingButton(
     def __init__(self) -> None:
         super().__init__(
             discord.ui.Button(
-                label="Wisp's Craving",
+                label="WiSP's Craving",
                 style=discord.ButtonStyle.primary,
                 custom_id=_CRAVING_ID,
             )
@@ -372,7 +372,7 @@ class CravingButton(
 
     async def callback(self, interaction: discord.Interaction) -> None:
         """Start Wisp's Craving for whoever pressed it."""
-        await press(interaction, "the Wisp's Craving button", start_craving)
+        await press(interaction, "the WiSP's Craving button", start_craving)
 
 
 # ---

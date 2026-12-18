@@ -23,7 +23,7 @@ from ai.chain import (
 from wisp.rules import AI_PROVIDER_COOLDOWN
 
 COOLDOWN = AI_PROVIDER_COOLDOWN.total_seconds()
-PROMPT = Prompt("Be Wisp.", "Say hi.")
+PROMPT = Prompt("Be WiSP.", "Say hi.")
 KEY = "secret-test-key"
 
 
@@ -110,7 +110,7 @@ async def test_gemini_sends_the_key_as_a_header_not_in_the_url() -> None:
     assert KEY not in str(request.url)
     assert request.match_info["model"] == "gem-model"
     assert bodies[0] == {
-        "systemInstruction": {"parts": [{"text": "Be Wisp."}]},
+        "systemInstruction": {"parts": [{"text": "Be WiSP."}]},
         "contents": [{"role": "user", "parts": [{"text": "Say hi."}]}],
         "generationConfig": {
             "maxOutputTokens": 1024,
@@ -181,7 +181,7 @@ async def test_chat_provider_reads_the_first_choice() -> None:
     assert bodies[0] == {
         "model": "big",
         "messages": [
-            {"role": "system", "content": "Be Wisp."},
+            {"role": "system", "content": "Be WiSP."},
             {"role": "user", "content": "Say hi."},
         ],
         "max_tokens": 1024,

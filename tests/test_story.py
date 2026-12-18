@@ -266,13 +266,13 @@ def test_a_full_past_life_is_remembered() -> None:
     story = told(alive(version=4), past=(past,))
 
     assert "fire sprites remember their past lives" in story
-    assert "- Wisp v3 grew into an Old Fogey and passed on after 30 days." in story
+    assert "- WiSP v3 grew into an Old Fogey and passed on after 30 days." in story
 
 
 def test_a_life_that_faded_is_remembered() -> None:
     past = ended(2, Phase.DEAD, Stage.CHILD, 1)
 
-    assert "- Wisp v2 faded away as a Child after 1 day." in told(alive(), past=(past,))
+    assert "- WiSP v2 faded away as a Child after 1 day." in told(alive(), past=(past,))
 
 
 def test_no_past_lives_means_no_past_section() -> None:

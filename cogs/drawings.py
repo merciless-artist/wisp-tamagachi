@@ -37,7 +37,7 @@ if TYPE_CHECKING:
     from app import WispBot
 
 NO_WORKER: Final = (
-    "Wisp made no drawing: the picture worker address (CF_IMAGE_WORKER_URL) "
+    "WiSP made no drawing: the picture worker address (CF_IMAGE_WORKER_URL) "
     "is not set."
 )
 
@@ -122,7 +122,7 @@ async def _make_picture(
     """
     art = stage_art(stage)
     if art is None:
-        raise ProviderError(f"no picture of Wisp as a {stage.label} in ASSETS/stages")
+        raise ProviderError(f"no picture of WiSP as a {stage.label} in ASSETS/stages")
     notes = await bot.notes.recent(guild_id, member_id)
     scene = await bot.ai.complete(drawing_prompt(reason, name, notes, stage, feeling))
     prompt = picture_prompt(scene)
@@ -362,7 +362,7 @@ async def testdrawing(
     living = None if life is None or is_over(life) else life
     if stage is None:
         if living is None:
-            await reply(ctx, f"♪ Wisp has no life now, so name a stage: {_TEST_USAGE}")
+            await reply(ctx, f"♪ WiSP has no life now, so name a stage: {_TEST_USAGE}")
             return
         stage = living.stage
     target = member or ctx.author
@@ -378,7 +378,7 @@ async def testdrawing(
         return
     await reply(
         ctx,
-        f"♪ Test drawing for {target.mention}, with Wisp as a {stage.label}. "
+        f"♪ Test drawing for {target.mention}, with WiSP as a {stage.label}. "
         f"It isn't counted.\n・Prompt: {prompt}",
         picture=discord.File(BytesIO(picture), filename=DRAWING_FILE_NAME),
     )

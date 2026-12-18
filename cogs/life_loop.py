@@ -66,8 +66,8 @@ if TYPE_CHECKING:
     from app import WispBot
 
 _BEGIN_CONTEXT: Final = "the Begin again button"
-_STAFF_ONLY: Final = "♪ Only staff can start a new Wisp."
-_ALREADY_HERE: Final = "♪ Wisp is already here."
+_STAFF_ONLY: Final = "♪ Only staff can start a new WiSP."
+_ALREADY_HERE: Final = "♪ WiSP is already here."
 _ON_ITS_WAY: Final = "♪ A new egg is on its way."
 
 # ---
@@ -206,7 +206,7 @@ class LifeLoop(commands.Cog):
             await refresh_rules(self.bot, guild_id)
         except pymysql.err.Error as error:
             await self.bot.report_error(
-                self.bot.get_guild(guild_id), "updating the Wisp FAQ rules post", error
+                self.bot.get_guild(guild_id), "updating the WiSP FAQ rules post", error
             )
 
     async def _advance(

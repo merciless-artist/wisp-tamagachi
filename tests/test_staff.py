@@ -358,7 +358,7 @@ async def test_each_kind_of_staff_can_use_the_commands(
     assert await staff.is_staff(bot, author)
     await say(bot, server.message("!wisp staff list", author))
 
-    assert sent(server.here) == [f"♪ Wisp staff roles\n・<@&{STAFF_ROLE_ID}>"]
+    assert sent(server.here) == [f"♪ WiSP staff roles\n・<@&{STAFF_ROLE_ID}>"]
 
 
 async def test_a_plain_member_is_ignored_without_a_word(
@@ -478,10 +478,10 @@ async def test_staff_roles_add_list_remove(
     assert sent(server.here) == [
         "♪ No staff roles yet. Members with Manage Server are always staff. "
         "Add a role with !wisp staff add @role.",
-        f"♪ <@&{OTHER_ROLE_ID}> is now a Wisp staff role.",
-        f"♪ <@&{STAFF_ROLE_ID}> is now a Wisp staff role.",
-        f"♪ Wisp staff roles\n・<@&{STAFF_ROLE_ID}>\n・<@&{OTHER_ROLE_ID}>",
-        f"♪ <@&{OTHER_ROLE_ID}> is no longer a Wisp staff role.",
+        f"♪ <@&{OTHER_ROLE_ID}> is now a WiSP staff role.",
+        f"♪ <@&{STAFF_ROLE_ID}> is now a WiSP staff role.",
+        f"♪ WiSP staff roles\n・<@&{STAFF_ROLE_ID}>\n・<@&{OTHER_ROLE_ID}>",
+        f"♪ <@&{OTHER_ROLE_ID}> is no longer a WiSP staff role.",
     ]
     assert await bot.settings.staff_roles(GUILD_ID) == {STAFF_ROLE_ID}
 
@@ -652,15 +652,15 @@ async def test_setup(
         f"lockers in {HERE_ID}",
     ]
     assert sent(server.here) == [
-        "♪ Wisp is set up.\n"
-        f"・Wisp's House: <#{HOUSE_ID}>\n"
-        f"・Wisp's Studio: <#{STUDIO_ID}>\n"
+        "♪ WiSP is set up.\n"
+        f"・WiSP's House: <#{HOUSE_ID}>\n"
+        f"・WiSP's Studio: <#{STUDIO_ID}>\n"
         f"・Track drop: <#{TRACKS_ID}>\n"
         "・General chat: off\n"
         "・Studio threads: all seven already exist\n"
-        "・No feeding roles yet, so nobody can feed Wisp. "
+        "・No feeding roles yet, so nobody can feed WiSP. "
         "Add one with !wisp roles add @role.\n"
-        "・No helper role yet, so nobody is pinged when Wisp needs a hand. "
+        "・No helper role yet, so nobody is pinged when WiSP needs a hand. "
         "Set one with !wisp helperrole @role.\n"
         "・New storage lockers: 0\n"
         "・Badge roles: all 2 ready\n"
@@ -668,7 +668,7 @@ async def test_setup(
         "more songs, Adult needs 3 more songs, Rockstar needs 3 more songs, Old "
         "Fogey needs 3 more songs. Add lyrics with /wispadmin moody add, or copy "
         "them with /wispadmin moody copy\n"
-        "♪ Wisp hasn't launched here and no launch time is set, so he lays no egg "
+        "♪ WiSP hasn't launched here and no launch time is set, so he lays no egg "
         "until staff run !wisp launch or !wisp begin."
     ]
 
@@ -704,7 +704,7 @@ async def test_setup_refuses_a_general_chat_that_is_the_track_drop(
     await say(bot, server.message(content, boss))
 
     assert sent(server.here) == [
-        "♪ General chat can't be the track drop, since Wisp never posts there. "
+        "♪ General chat can't be the track drop, since WiSP never posts there. "
         "Pick a different channel for one of them."
     ]
     assert no_studio_work == []
@@ -719,7 +719,7 @@ async def test_setup_refuses_a_house_that_is_the_track_drop(
     await say(bot, server.message(content, boss))
 
     assert sent(server.here) == [
-        "♪ Wisp's House can't be the track drop, since Wisp never posts there. "
+        "♪ WiSP's House can't be the track drop, since WiSP never posts there. "
         "Pick a different channel for one of them."
     ]
     assert no_studio_work == []
@@ -787,8 +787,8 @@ async def test_setup_naming_a_channel_wisp_cannot_see_says_so(
     await say(bot, server.message(f"!wisp setup {arguments}", boss))
 
     assert sent(server.here) == [
-        f"♪ Wisp can't see <#{UNSEEN_ID}>. If it's the right channel, give "
-        "Wisp View Channel there, then try again."
+        f"♪ WiSP can't see <#{UNSEEN_ID}>. If it's the right channel, give "
+        "WiSP View Channel there, then try again."
     ]
     bot.report_error.assert_not_awaited()
     assert no_studio_work == []
@@ -816,10 +816,10 @@ async def test_roles(
 
     assert sent(server.here) == [
         "♪ No qualifying roles yet. Add one with !wisp roles add @role.",
-        f"♪ <@&{OTHER_ROLE_ID}> can now feed Wisp.",
-        f"♪ <@&{STAFF_ROLE_ID}> can now feed Wisp.",
-        f"♪ Roles that can feed Wisp\n・<@&{STAFF_ROLE_ID}>\n・<@&{OTHER_ROLE_ID}>",
-        f"♪ <@&{STAFF_ROLE_ID}> no longer feeds Wisp.",
+        f"♪ <@&{OTHER_ROLE_ID}> can now feed WiSP.",
+        f"♪ <@&{STAFF_ROLE_ID}> can now feed WiSP.",
+        f"♪ Roles that can feed WiSP\n・<@&{STAFF_ROLE_ID}>\n・<@&{OTHER_ROLE_ID}>",
+        f"♪ <@&{STAFF_ROLE_ID}> no longer feeds WiSP.",
         "♪ Usage: !wisp roles add @role [@role...]",
         "♪ Usage: !wisp roles add @role [@role...] | remove @role [@role...] | list",
     ]
@@ -872,8 +872,8 @@ async def test_freeze_and_unfreeze(
     assert (await bot.settings.get(GUILD_ID)).frozen is False
 
     assert sent(server.here) == [
-        "♪ Wisp is frozen. His meters, chores and age pause until you unfreeze him.",
-        "♪ Wisp is unfrozen. His meters, chores and age run again.",
+        "♪ WiSP is frozen. His meters, chores and age pause until you unfreeze him.",
+        "♪ WiSP is unfrozen. His meters, chores and age run again.",
     ]
 
 
@@ -1112,7 +1112,7 @@ async def test_faq(
     await say(bot, server.message("!wisp faq", boss))
 
     fill_faq.assert_awaited_once_with(bot, GUILD_ID, thread, ANY)
-    assert sent(server.here) == ["♪ The Wisp FAQ is rebuilt."]
+    assert sent(server.here) == ["♪ The WiSP FAQ is rebuilt."]
 
 
 async def test_faq_without_a_studio_says_how_to_set_it_up(
@@ -1136,7 +1136,7 @@ async def test_punish_takes_the_rest_of_the_line_as_the_reason(
     assert sent(server.here) == [
         f"♪ <@{STAFF_ID}> punished <@{MEMBER_ID}> (offense 1, 1 day): "
         "posted   a fake link, twice\n"
-        "・Wisp has no life right now, so nothing was posted in his House."
+        "・WiSP has no life right now, so nothing was posted in his House."
     ]
 
 
@@ -1178,11 +1178,11 @@ async def test_unban_strip_and_resetname(
     assert not player.is_banned(discord.utils.utcnow())
     assert (player.balance, player.name) == (6, None)
     assert sent(server.here) == [
-        f"♪ {mention} can play with Wisp again. Their offense count stays at 1.",
+        f"♪ {mention} can play with WiSP again. Their offense count stays at 1.",
         f"♪ Took 4 WC from {mention}.",
         "♪ Usage: !wisp strip @member <amount>",
         "♪ Usage: !wisp strip @member <amount>",
-        f"♪ Wisp forgot {mention}'s name. A new name button is in his House.",
+        f"♪ WiSP forgot {mention}'s name. A new name button is in his House.",
         "♪ Usage: !wisp unban @member",
     ]
 
@@ -1452,7 +1452,7 @@ async def test_say_is_staff_only(bot: app.WispBot, server: FakeServer) -> None:
 # ---
 
 _NOT_LAUNCHED = (
-    "♪ Wisp hasn't launched here and no launch time is set, so he lays no egg "
+    "♪ WiSP hasn't launched here and no launch time is set, so he lays no egg "
     "until staff run !wisp launch or !wisp begin."
 )
 
@@ -1495,7 +1495,7 @@ async def test_launch_sets_the_first_lifes_time_and_name(
     (answer,) = sent(server.here)
     stamp = int(when.timestamp())
     assert answer.startswith(
-        f"♪ Wisp's first egg is set for <t:{stamp}:F> (<t:{stamp}:R>). "
+        f"♪ WiSP's first egg is set for <t:{stamp}:F> (<t:{stamp}:R>). "
         "His first life will be called Beta."
     )
 
@@ -1512,7 +1512,7 @@ async def test_launch_off_and_a_bad_time(
     assert sent(server.here) == [
         "♪ Type `!wisp launch YYYY-MM-DD HH:MM [name]` (UTC), "
         "`!wisp launch now [name]` or `!wisp launch off`.",
-        "♪ No launch time now. Wisp lays no egg here until !wisp begin.",
+        "♪ No launch time now. WiSP lays no egg here until !wisp begin.",
     ]
 
 
@@ -1525,7 +1525,7 @@ async def test_a_server_with_a_real_wisp_has_nothing_to_launch(
 
     assert (await bot.settings.get(GUILD_ID)).launch_at is None
     assert sent(server.here) == [
-        "♪ This server already has a real Wisp, so there is nothing to launch. "
+        "♪ This server already has a real WiSP, so there is nothing to launch. "
         "A launch only lays a server's first life."
     ]
 
@@ -1568,7 +1568,7 @@ async def test_moody_phrases_never_copy_for_someone_not_staff_there(
 
     answer = await moody_staff.copy_answer(bot, GUILD_ID, member, str(other.id))
 
-    assert answer == "♪ You need to be Wisp staff in Testing to copy from it."
+    assert answer == "♪ You need to be WiSP staff in Testing to copy from it."
     assert await moody_staff.copy_answer(bot, GUILD_ID, member, "nope") == (
-        "♪ Wisp isn't in a server with that id."
+        "♪ WiSP isn't in a server with that id."
     )

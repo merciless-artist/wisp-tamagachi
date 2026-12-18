@@ -79,10 +79,10 @@ OTHER_USER_ID = 2
 NEWCOMER_ID = 3
 QUALIFYING_ROLE = 7
 NO_ROLE = (
-    "♪ Wisp can't take that from you: you don't have a role that can feed Wisp: "
+    "♪ WiSP can't take that from you: you don't have a role that can feed WiSP: "
     f"<@&{QUALIFYING_ROLE}>."
 )
-NOT_OPENED = "♪ Wisp can't take that from you: you haven't opened /wisp board yet."
+NOT_OPENED = "♪ WiSP can't take that from you: you haven't opened /wisp board yet."
 # Without the style's emojis uploaded, every menu is plain text.
 FRAME = UNICODE_FRAME
 NO_PING = discord.AllowedMentions.none().to_dict()
@@ -366,16 +366,16 @@ def option_values(select: discord.ui.Select[Any]) -> list[str]:
 
 
 CLOUD_COST = next(snack.cost for snack in SNACKS if snack.key == "cloudwave")
-HATCH_FIRST = "♪ Wisp isn't hatched yet. Snacks have to wait until he is."
-NOT_ALIVE = "♪ Wisp isn't alive right now, so snacks have to wait."
-FROZEN = "♪ Wisp is frozen right now, so nothing can change until staff unfreeze him."
+HATCH_FIRST = "♪ WiSP isn't hatched yet. Snacks have to wait until he is."
+NOT_ALIVE = "♪ WiSP isn't alive right now, so snacks have to wait."
+FROZEN = "♪ WiSP is frozen right now, so nothing can change until staff unfreeze him."
 
 
 def ate(name: str, meals: int = 1) -> str:
     """The receipt for the `meals`th snack a fresh Wisp has eaten."""
     now = rules.WELLBEING_START + meals * rules.WELLBEING_PER_SNACK
     return (
-        f"♪ <@{USER_ID}> fed Wisp {name} ・ "
+        f"♪ <@{USER_ID}> fed WiSP {name} ・ "
         f"Wellbeing +{rules.WELLBEING_PER_SNACK} (now {now:.0f})"
     )
 
@@ -664,7 +664,7 @@ async def test_snack_pack_shows_snacks_keepsakes_and_shop_button(
     assert head == [
         FRAME.note(f"<@{USER_ID}> snack pack"),
         FRAME.note(f"{emoji_text('wisp_coin_mini', 1)} 12 WC (wisp coins)"),
-        FRAME.note("Drawings from Wisp: 0"),
+        FRAME.note("Drawings from WiSP: 0"),
     ]
     assert snack_lines == [
         FRAME.heading("Snacks", 0),
@@ -673,7 +673,7 @@ async def test_snack_pack_shows_snacks_keepsakes_and_shop_button(
     ]
     assert keepsakes == [
         FRAME.heading("Keepsakes", 0),
-        FRAME.item("Wisp v3's Last Ember"),
+        FRAME.item("WiSP v3's Last Ember"),
     ]
     assert badges == [FRAME.heading("Badges", 0), FRAME.item("none yet")]
     assert not re.search("[🀀-🿿☀-♩♫-➿️]", text)
@@ -716,9 +716,9 @@ async def test_snack_pack_shows_each_keepsakes_emoji_in_place_of_its_name(
     keepsakes = pack_sections(pack_text(interaction))[2]
     assert keepsakes == [
         FRAME.heading("Keepsakes", 0),
-        FRAME.item(f"Wisp v3's {emoji_text('keepsake_eggshell', 1)}"),
-        FRAME.item(f"Wisp v3's {emoji_text('keepsake_last_ember', 2)}"),
-        FRAME.item("Wisp v3's Teen Spark"),
+        FRAME.item(f"WiSP v3's {emoji_text('keepsake_eggshell', 1)}"),
+        FRAME.item(f"WiSP v3's {emoji_text('keepsake_last_ember', 2)}"),
+        FRAME.item("WiSP v3's Teen Spark"),
     ]
 
 
@@ -741,10 +741,10 @@ async def test_snack_pack_lists_the_newest_life_first_in_the_order_given(
     keepsakes = pack_sections(pack_text(interaction))[2]
     assert keepsakes == [
         FRAME.heading("Keepsakes", 0),
-        FRAME.item("Wisp v4's Eggshell"),
-        FRAME.item("Wisp v4's First Spark"),
-        FRAME.item("Wisp v4's Teen Spark"),
-        FRAME.item("Wisp v2's Last Ember"),
+        FRAME.item("WiSP v4's Eggshell"),
+        FRAME.item("WiSP v4's First Spark"),
+        FRAME.item("WiSP v4's Teen Spark"),
+        FRAME.item("WiSP v2's Last Ember"),
     ]
 
 
@@ -774,7 +774,7 @@ async def test_a_long_keepsake_list_is_cut_to_one_message(bot: app.WispBot) -> N
     assert len(shown) < len(newest_first)
     for line, (version, kind) in zip(shown, newest_first, strict=False):
         assert line.startswith(
-            FRAME.item(f"Wisp v{version}'s <:keepsake_{kind.value}:")
+            FRAME.item(f"WiSP v{version}'s <:keepsake_{kind.value}:")
         ), line
 
 
@@ -790,7 +790,7 @@ async def test_empty_snack_pack_says_so(bot: app.WispBot) -> None:
     assert head == [
         FRAME.note(f"<@{USER_ID}> snack pack"),
         FRAME.note("0 WC (wisp coins)"),
-        FRAME.note("Drawings from Wisp: 0"),
+        FRAME.note("Drawings from WiSP: 0"),
     ]
     assert snack_lines == [FRAME.heading("Snacks", 0), FRAME.item("nothing saved yet")]
     assert keepsakes == [FRAME.heading("Keepsakes", 0), FRAME.item("none yet")]
@@ -809,7 +809,7 @@ async def test_snack_pack_counts_the_drawings_wisp_made_for_the_member(
     interaction = await open_my_snack_pack(bot)
 
     head = pack_sections(pack_text(interaction))[0]
-    assert head[2] == FRAME.note("Drawings from Wisp: 2")
+    assert head[2] == FRAME.note("Drawings from WiSP: 2")
 
 
 async def test_snack_pack_is_the_members_own(bot: app.WispBot) -> None:
@@ -1213,7 +1213,7 @@ async def test_a_banned_member_pressing_the_interaction_vault_is_told_why(
     await vault.callback(interaction)
 
     assert reply_text(interaction) == (
-        "♪ Wisp is not taking snacks or gifts from you right now."
+        "♪ WiSP is not taking snacks or gifts from you right now."
     )
     assert interaction.followup.send.await_args.kwargs["ephemeral"] is True
 
@@ -1606,7 +1606,7 @@ async def test_the_snack_limit_message_says_tracks_still_feed_him() -> None:
     now = discord.utils.utcnow()
 
     assert full_text(now) == (
-        "♪ Wisp is full of snacks from you today. Your tracks still feed him. "
+        "♪ WiSP is full of snacks from you today. Your tracks still feed him. "
         f"Snacks reset at {daily_reset(now)}."
     )
 
@@ -1895,7 +1895,7 @@ async def medicine_select(
     bot: app.WispBot, user_id: int = USER_ID
 ) -> discord.ui.Select[Any]:
     _, select = layout_selects(await open_page(bot, user_id=user_id))
-    assert select.placeholder == "Give Wisp medicine"
+    assert select.placeholder == "Give WiSP medicine"
     return select
 
 
@@ -1921,7 +1921,7 @@ async def test_medicine_shows_in_the_vault_only_while_he_has_a_cold(
         "text",
         "Get a snack",
         "text",
-        "Give Wisp medicine",
+        "Give WiSP medicine",
         "text",
         "Back to the Vault",
     ]
@@ -1942,7 +1942,7 @@ async def test_buying_medicine_cures_him_and_pays_three(
 
     assert (await current_life(bot)).sniffles_left == 0
     assert (await bot.players.get(GUILD_ID, USER_ID)).balance == -10 + 10 + 3
-    assert reply_text(interaction).startswith("♪ You gave Wisp his medicine ・ +3 WC")
+    assert reply_text(interaction).startswith("♪ You gave WiSP his medicine ・ +3 WC")
     post = server.house.send.await_args
     assert post.kwargs["file"].filename == "medicine.png"
     assert post.kwargs["allowed_mentions"].to_dict() == NO_PING
@@ -2004,7 +2004,7 @@ async def test_a_second_buyer_is_refused_before_paying(bot: app.WispBot) -> None
     refused = await choose(bot, second, "medicine", OTHER_USER_ID)
 
     assert (await bot.players.get(GUILD_ID, OTHER_USER_ID)).balance == 10
-    assert "♪ Wisp doesn't have a cold right now." in reply_text(refused)
+    assert "♪ WiSP doesn't have a cold right now." in reply_text(refused)
 
 
 async def test_two_buyers_at_once_pay_once(bot: app.WispBot) -> None:
@@ -2052,11 +2052,11 @@ async def test_medicine_needs_enough_coins(bot: app.WispBot) -> None:
     [
         (
             Phase.EGG,
-            "♪ Wisp isn't hatched yet. Doses of medicine have to wait until he is.",
+            "♪ WiSP isn't hatched yet. Doses of medicine have to wait until he is.",
         ),
         (
             Phase.DEAD,
-            "♪ Wisp isn't alive right now, so doses of medicine have to wait.",
+            "♪ WiSP isn't alive right now, so doses of medicine have to wait.",
         ),
     ],
 )
@@ -2148,7 +2148,7 @@ async def test_a_snack_while_he_naps_is_eaten_in_his_sleep(
 
     pick.assert_called_once_with(Moment.SNACK_ASLEEP, Mood.HAPPY, name="Member1")
     assert house_text(server).endswith("*munch* zzz")
-    assert house_text(server).startswith(f"♪ <@{USER_ID}> fed Wisp ")
+    assert house_text(server).startswith(f"♪ <@{USER_ID}> fed WiSP ")
 
 
 async def test_a_snack_that_is_not_his_favorite_gets_the_usual_line(
@@ -2460,7 +2460,7 @@ async def test_a_missing_house_is_logged_and_the_snack_still_counts(
     assert (await current_life(bot)).growth == 1
     interaction.delete_original_response.assert_awaited_once_with()
     server.house.send.assert_not_awaited()
-    assert "Error in posting to Wisp's House" in caplog.text
+    assert "Error in posting to WiSP's House" in caplog.text
 
 
 # ---
@@ -2644,9 +2644,9 @@ def test_snack_pack_and_vault_hang_off_the_wisp_group() -> None:
 def test_the_commands_say_what_they_do() -> None:
     assert snacks.wisp_snackpack.description == "See your snacks and keepsakes."
     assert snacks.wisp_vault.description == (
-        "Buy snacks and gifts for Wisp in the ViiBR Vault."
+        "Buy snacks and gifts for WiSP in the ViiBR Vault."
     )
-    assert snacks.wisp_gift.description == "Give Wisp a gift from the ViiBR Vault."
+    assert snacks.wisp_gift.description == "Give WiSP a gift from the ViiBR Vault."
 
 
 def test_snacks_is_a_loaded_extension() -> None:

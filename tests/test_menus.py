@@ -266,7 +266,7 @@ async def test_a_vault_page_button_turns_the_page_until_a_restart_closes_it(
 
 def test_the_closed_menu_line() -> None:
     assert CLOSED == (
-        "♪ This menu closed when Wisp restarted. " "Open it again with `/wisp menu`."
+        "♪ This menu closed when WiSP restarted. " "Open it again with `/wisp menu`."
     )
 
 

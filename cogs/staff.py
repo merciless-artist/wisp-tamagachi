@@ -158,7 +158,7 @@ def usage_line(command: commands.Command[Any, ..., Any]) -> str:
 def cannot_see_line(channel: str) -> str:
     """Tell staff Wisp can't see the channel they named, given as a mention."""
     return (
-        f"♪ Wisp can't see {channel}. If it's the right channel, give Wisp "
+        f"♪ WiSP can't see {channel}. If it's the right channel, give WiSP "
         "View Channel there, then try again."
     )
 
@@ -339,14 +339,14 @@ async def staff_add(ctx: StaffContext, role: discord.Role) -> None:
         await reply(ctx, _NOT_EVERYONE)
         return
     await ctx.bot.settings.add_staff_role(guild_of(ctx).id, role.id)
-    await reply(ctx, f"♪ {role.mention} is now a Wisp staff role.")
+    await reply(ctx, f"♪ {role.mention} is now a WiSP staff role.")
 
 
 @staff.command(name="remove", usage="@role")
 async def staff_remove(ctx: StaffContext, role: discord.Role) -> None:
     """Stop a role's members being Wisp staff."""
     await ctx.bot.settings.remove_staff_role(guild_of(ctx).id, role.id)
-    await reply(ctx, f"♪ {role.mention} is no longer a Wisp staff role.")
+    await reply(ctx, f"♪ {role.mention} is no longer a WiSP staff role.")
 
 
 @staff.command(name="list")
@@ -355,7 +355,7 @@ async def staff_list(ctx: StaffContext) -> None:
     role_ids = await ctx.bot.settings.staff_roles(guild_of(ctx).id)
     if role_ids:
         mentions = (f"・<@&{role_id}>" for role_id in sorted(role_ids))
-        text = "\n".join(["♪ Wisp staff roles", *mentions])
+        text = "\n".join(["♪ WiSP staff roles", *mentions])
     else:
         text = (
             "♪ No staff roles yet. Members with Manage Server are always staff. "

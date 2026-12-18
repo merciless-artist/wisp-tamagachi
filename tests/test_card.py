@@ -58,7 +58,7 @@ WELLBEING_EMOJI = "<:care_full:1564443602506088480>"
 # Most cards are checked with none of the style's emojis; one has them all.
 FRAME = UNICODE_FRAME
 EMOJI_FRAME = frame_of(lambda name: f"<:{name}:1>")
-TITLE = FRAME.title("Wisp stats")
+TITLE = FRAME.title("WiSP stats")
 DAY_1 = FRAME.heading("Day 1 ・ ♫ ♪. ♫‿♪", 0)
 RIGHT_NOW = FRAME.heading("Right now", 1)
 # NOW is 5am Pacific, so his next nap is 7am Pacific.
@@ -187,7 +187,7 @@ def test_the_card_is_in_the_favorites_style_with_all_its_emojis() -> None:
 
     lines = card.split("\n")
     assert lines == [
-        frame.title("Wisp stats"),
+        frame.title("WiSP stats"),
         frame.heading("Day 5 ・ ♫ ♪. ♫‿♪", 0),
         frame.heading("Right now", 1),
         frame.item("happy"),
@@ -239,7 +239,7 @@ def test_the_card_opens_with_its_title_and_closes_with_the_footer() -> None:
 def test_the_waiting_card_has_only_its_line_under_the_title() -> None:
     assert waiting(FRAME).split("\n") == [
         TITLE,
-        FRAME.item("No Wisp right now. Waiting for staff to begin again."),
+        FRAME.item("No WiSP right now. Waiting for staff to begin again."),
         FRAME.footer,
     ]
     assert waiting(EMOJI_FRAME).split("\n")[-1] == EMOJI_FRAME.footer

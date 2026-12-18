@@ -171,7 +171,7 @@ async def render_hall_of_fame(bot: "WispBot", guild_id: int) -> str:
     ] or [frame.item("Nobody has earned WC yet")]
     head = [
         frame.title(_HALL_TITLE),
-        frame.note("Every WC earned with every Wisp. It never resets."),
+        frame.note("Every WC earned with every WiSP. It never resets."),
         frame.heading("All time", 0),
         *lines,
     ]
@@ -194,7 +194,7 @@ async def refresh_vault(bot: "WispBot", guild_id: int) -> None:
 # ---
 
 
-@wisp.command(name="board", description="See the leaderboard and Wisp's versions.")
+@wisp.command(name="board", description="See the leaderboard and WiSP's versions.")
 async def wisp_board(interaction: discord.Interaction["WispBot"]) -> None:
     """Show the Vault card to the member who asked, and join them in on first use.
 
@@ -212,7 +212,7 @@ async def wisp_board(interaction: discord.Interaction["WispBot"]) -> None:
         guild_id, interaction.user.id, now, coins=STARTER_COINS
     ):
         coins = with_emoji(bot.emoji(MINI_COIN_EMOJI), f"{STARTER_COINS} WC")
-        welcome = f"♪ You're on Wisp's radar now. Here's {coins} to start."
+        welcome = f"♪ You're on WiSP's radar now. Here's {coins} to start."
         if await bot.players.see_disclaimer(guild_id, interaction.user.id, now):
             welcome = f"{welcome}\n\n{DISCLAIMER}"
         await say_privately(interaction, welcome)

@@ -75,12 +75,12 @@ BEGIN_ID: Final = "wisp:begin"
 BEGIN_AGAIN: Final = "♪ Do you want to begin again?"
 _BABY_STAGE: Final = "baby"
 _GIVING: Final = "giving a keepsake"
-_POSTING: Final = "posting to Wisp's House"
-_EDITING: Final = "editing a post in Wisp's House"
+_POSTING: Final = "posting to WiSP's House"
+_EDITING: Final = "editing a post in WiSP's House"
 _NEW_STAGE: Final = frozenset(
     {EventKind.HATCHED, EventKind.STAGE_UP, EventKind.GREW_OLD}
 )
-_DROPS_TITLE: Final = "♪ Wisp's meters dropped"
+_DROPS_TITLE: Final = "♪ WiSP's meters dropped"
 _DROP_REASONS: Final = {
     Meter.HEALTH: "nobody fed him a track for {span}. Drop a track in {drop}.",
     Meter.WELLBEING: (
@@ -89,17 +89,17 @@ _DROP_REASONS: Final = {
     ),
 }
 _GENERAL_NEWS: Final = (
-    "@everyone\n# Wisp just {news} today! Go give him a birthday poke!"
+    "@everyone\n# WiSP just {news} today! Go give him a birthday poke!"
 )
 _PING_EVERYONE: Final = discord.AllowedMentions(everyone=True, users=False, roles=False)
-_GENERAL_CONTEXT: Final = "sharing Wisp's new stage in general chat"
+_GENERAL_CONTEXT: Final = "sharing WiSP's new stage in general chat"
 # Events whose House post calls the Caretakers (the helper role) to come help.
 _CALLS_CARETAKERS: Final = frozenset({EventKind.LONELY})
 # Events whose House post carries the buttons that answer it: feeding fills
 # his Health, a poke or a game his Wellbeing.
 _FEED_EVENTS: Final = frozenset({EventKind.HUNGRY, EventKind.FADING})
 _COMPANY_EVENTS: Final = frozenset({EventKind.LONELY})
-_TV_WISH_CONTEXT: Final = "asking for Wisp's TV"
+_TV_WISH_CONTEXT: Final = "asking for WiSP's TV"
 _STAGE_KEEPSAKES: Final = {
     Stage.CHILD: KeepsakeKind.FIRST_SPARK,
     Stage.TEEN: KeepsakeKind.TEEN_SPARK,
@@ -407,7 +407,7 @@ async def remember(
         await bot.story.add(guild_id, life_id, entries)
     except (pymysql.err.Error, OSError) as error:
         await bot.report_error(
-            bot.get_guild(guild_id), "saving a moment of Wisp's life", error
+            bot.get_guild(guild_id), "saving a moment of WiSP's life", error
         )
 
 
@@ -523,13 +523,13 @@ async def _ask_for_tv(bot: "WispBot", guild_id: int, house: _House, life: Life) 
     if watched:
         wish = bot.lines.pick(Moment.EPISODE_WISH, mood(life))
         how = (
-            f"♪ Wisp wants episode {episode.number} of {episode.show.name}. "
+            f"♪ WiSP wants episode {episode.number} of {episode.show.name}. "
             f"Give him {named(tv)} with the {VAULT_LABEL} button to play it."
         )
     else:
         wish = bot.lines.pick(Moment.TV_WISH, mood(life))
         how = (
-            f"♪ Wisp wants {named(tv)}. Give them to him with the {VAULT_LABEL} "
+            f"♪ WiSP wants {named(tv)}. Give them to him with the {VAULT_LABEL} "
             "button and he keeps them for sure."
         )
     text = f"{wish}\n{how}"
@@ -833,7 +833,7 @@ async def _winner(
 def winner_text(life: Life, user_id: int, earned: int) -> str:
     """The House line that names the winner of `life`'s game."""
     return (
-        f"♪ <@{user_id}> wins Wisp v{life.label} ・ "
+        f"♪ <@{user_id}> wins WiSP v{life.label} ・ "
         f"top of the Leaderboard with {earned} WC"
     )
 

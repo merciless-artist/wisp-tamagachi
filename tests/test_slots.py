@@ -33,7 +33,7 @@ USER_ID = 1
 OTHER_USER_ID = 2
 NOW = datetime(2026, 12, 14, 12, 0, tzinfo=UTC)
 NO_PING = discord.AllowedMentions.none().to_dict()
-WELCOME = "♪ This is your storage locker with Wisp"
+WELCOME = "♪ This is your storage locker with WiSP"
 CD_WIN = Spin(Result.WIN, SlotSymbol.CD, "wins/win-cd")
 LOSS = Spin(Result.LOSS, None, "losses/loss-1")
 
@@ -107,7 +107,7 @@ def test_pay_text() -> None:
 def test_spins_left_text() -> None:
     assert spins_left_text(3, 1, NOW) == "2 spins left today."
     assert spins_left_text(2, 1, NOW) == "1 spin left today."
-    assert spins_left_text(1, 1, NOW) == "Feed Wisp another track for another spin."
+    assert spins_left_text(1, 1, NOW) == "Feed WiSP another track for another spin."
     assert spins_left_text(3, 3, NOW) == (
         f"That's all 3 spins for today. More {daily_reset(NOW)}."
     )
@@ -279,7 +279,7 @@ async def test_a_spin_posts_its_gif_and_pays(
     (sent,) = server.sends()
     assert sent.args[0] == (
         f"♪ <@{USER_ID}> spun the slots ・ +3 WC\n"
-        "Feed Wisp another track for another spin."
+        "Feed WiSP another track for another spin."
     )
     assert sent.kwargs["file"].filename == "win-cd.gif"
     assert sent.kwargs["view"].children == []

@@ -179,9 +179,9 @@ RACE_TEXT: Final[dict[Language, RaceText]] = {
             "{who} ratted out {other}! +{amount} for the rat, {other} goes back {back}"
         ),
         deal_both_rat="{who} and {other} both ratted. Both lose a turn",
-        mine="{who} hit the landmine! Wisp flipped his coin: tails, they're out!",
+        mine="{who} hit the landmine! WiSP flipped his coin: tails, they're out!",
         mine_survived=(
-            "{who} hit the landmine! Wisp flipped his coin: heads, they stay in!"
+            "{who} hit the landmine! WiSP flipped his coin: heads, they stay in!"
         ),
         rat="{who} found a rat tile. Snitch deal next turn",
         finished="{who} reached the Music Fest!",
@@ -232,20 +232,20 @@ RACE_TEXT: Final[dict[Language, RaceText]] = {
             "♪ {partner}, {who} pulled you into a snitch deal! Press **{button}** "
             "on the board before the turn ends."
         ),
-        tie="♪ It's a tie between {tags}! Wisp flips his coin.",
+        tie="♪ It's a tie between {tags}! WiSP flips his coin.",
         flip_intro="♪ {heads} is heads, {tails} is tails...",
         flip_landed="♪ It's {side}! {winner} wins the flip.",
         heads="heads",
         tails="tails",
         winner="♪ **{who} made it to the Music Fest!**",
         prize_test="This was a test race, so there's no song.",
-        prize_song="Wisp is making them a song right now.",
+        prize_song="WiSP is making them a song right now.",
         nobody=(
-            "♪ Nobody made it to the Music Fest this time. Wisp will catch the "
+            "♪ Nobody made it to the Music Fest this time. WiSP will catch the "
             "next one."
         ),
-        song="♪ {who}, here's your song from Wisp: {url}",
-        jam_song="♪ {who} won the Music Fest race, so Wisp made them a song: {url}",
+        song="♪ {who}, here's your song from WiSP: {url}",
+        jam_song="♪ {who} won the Music Fest race, so WiSP made them a song: {url}",
     ),
     Language.ES: RaceText(
         join="Unirse",
@@ -295,9 +295,9 @@ RACE_TEXT: Final[dict[Language, RaceText]] = {
             "retrocede {back}"
         ),
         deal_both_rat="{who} y {other} se delataron. Los dos pierden un turno",
-        mine="¡{who} pisó la mina! Wisp lanzó su moneda: cruz, ¡queda fuera!",
+        mine="¡{who} pisó la mina! WiSP lanzó su moneda: cruz, ¡queda fuera!",
         mine_survived=(
-            "¡{who} pisó la mina! Wisp lanzó su moneda: cara, ¡sigue en la carrera!"
+            "¡{who} pisó la mina! WiSP lanzó su moneda: cara, ¡sigue en la carrera!"
         ),
         rat="{who} encontró una casilla rata. Trato soplón el próximo turno",
         finished="¡{who} llegó al Music Fest!",
@@ -353,18 +353,18 @@ RACE_TEXT: Final[dict[Language, RaceText]] = {
             "♪ {partner}, ¡{who} te metió en un trato soplón! Pulsa **{button}** "
             "en el tablero antes de que termine el turno."
         ),
-        tie="♪ ¡Empate entre {tags}! Wisp lanza su moneda.",
+        tie="♪ ¡Empate entre {tags}! WiSP lanza su moneda.",
         flip_intro="♪ {heads} es cara, {tails} es cruz...",
         flip_landed="♪ ¡Salió {side}! {winner} gana el lanzamiento.",
         heads="cara",
         tails="cruz",
         winner="♪ **¡{who} llegó al Music Fest!**",
         prize_test="Era una carrera de prueba, así que no hay canción.",
-        prize_song="Wisp le está haciendo una canción ahora mismo.",
-        nobody="♪ Nadie llegó al Music Fest esta vez. Wisp irá al próximo.",
-        song="♪ {who}, aquí está tu canción de Wisp: {url}",
+        prize_song="WiSP le está haciendo una canción ahora mismo.",
+        nobody="♪ Nadie llegó al Music Fest esta vez. WiSP irá al próximo.",
+        song="♪ {who}, aquí está tu canción de WiSP: {url}",
         jam_song=(
-            "♪ {who} ganó la carrera del Music Fest, así que Wisp le hizo una "
+            "♪ {who} ganó la carrera del Music Fest, así que WiSP le hizo una "
             "canción: {url}"
         ),
     ),
@@ -423,9 +423,9 @@ RACE_TEXT: Final[dict[Language, RaceText]] = {
             "recule de {back}"
         ),
         deal_both_rat="{who} et {other} se sont balancés. Les deux perdent un tour",
-        mine="{who} saute sur la mine ! Wisp lance sa pièce : pile, hors course !",
+        mine="{who} saute sur la mine ! WiSP lance sa pièce : pile, hors course !",
         mine_survived=(
-            "{who} saute sur la mine ! Wisp lance sa pièce : face, toujours en course !"
+            "{who} saute sur la mine ! WiSP lance sa pièce : face, toujours en course !"
         ),
         rat="{who} a trouvé une case rat. Pacte de balance au prochain tour",
         finished="{who} a atteint le Music Fest !",
@@ -482,20 +482,20 @@ RACE_TEXT: Final[dict[Language, RaceText]] = {
             "♪ {partner}, {who} te propose un pacte de balance ! Appuie sur "
             "**{button}** sur le plateau avant la fin du tour."
         ),
-        tie="♪ Égalité entre {tags} ! Wisp lance sa pièce.",
+        tie="♪ Égalité entre {tags} ! WiSP lance sa pièce.",
         flip_intro="♪ {heads} prend face, {tails} prend pile...",
         flip_landed="♪ C'est {side} ! {winner} gagne le tirage.",
         heads="face",
         tails="pile",
         winner="♪ **{who} a atteint le Music Fest !**",
         prize_test="C'était une course de test, donc pas de chanson.",
-        prize_song="Wisp lui fait une chanson en ce moment.",
+        prize_song="WiSP lui fait une chanson en ce moment.",
         nobody=(
-            "♪ Personne n'est arrivé au Music Fest cette fois. Wisp ira au " "prochain."
+            "♪ Personne n'est arrivé au Music Fest cette fois. WiSP ira au " "prochain."
         ),
-        song="♪ {who}, voici ta chanson de Wisp : {url}",
+        song="♪ {who}, voici ta chanson de WiSP : {url}",
         jam_song=(
-            "♪ {who} a gagné la course du Music Fest, alors Wisp lui a fait une "
+            "♪ {who} a gagné la course du Music Fest, alors WiSP lui a fait une "
             "chanson : {url}"
         ),
     ),

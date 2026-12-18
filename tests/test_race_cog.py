@@ -263,8 +263,8 @@ def _blocker_bot(races: RaceRepo) -> Any:
     ("after", "scheduled", "expected"),
     [
         (RACE_STAFF_COVERS / 2, True, "staff started this evening's race already"),
-        (RACE_STAFF_COVERS, True, "Wisp isn't alive"),
-        (RACE_STAFF_COVERS / 2, False, "Wisp isn't alive"),
+        (RACE_STAFF_COVERS, True, "WiSP isn't alive"),
+        (RACE_STAFF_COVERS / 2, False, "WiSP isn't alive"),
     ],
     ids=["scheduled soon after", "scheduled once covered", "another staff race"],
 )
@@ -921,7 +921,7 @@ async def test_the_winners_song_goes_to_the_race_their_locker_and_jam_space(
     race_id = await _won_race(races)
     places = SongPlaces(races, monkeypatch)
     await places.deliver(race_id)
-    yours = f"♪ {game.tag(racing(A, B), A)}, here's your song from Wisp: {SONG_URL}"
+    yours = f"♪ {game.tag(racing(A, B), A)}, here's your song from WiSP: {SONG_URL}"
     for place in (places.races_thread, places.locker):
         place.send.assert_awaited_once()
         assert place.send.await_args.args == (yours,)
@@ -932,7 +932,7 @@ async def test_the_winners_song_goes_to_the_race_their_locker_and_jam_space(
     places.jam_space.send.assert_awaited_once()
     jam = places.jam_space.send.await_args
     assert jam.args == (
-        f"♪ <@{A}> won the Music Fest race, so Wisp made them a song: {SONG_URL}",
+        f"♪ <@{A}> won the Music Fest race, so WiSP made them a song: {SONG_URL}",
     )
     assert jam.kwargs["allowed_mentions"].users is False
     places.bot.report_error.assert_not_awaited()
@@ -944,7 +944,7 @@ async def test_the_winners_song_goes_to_the_race_their_locker_and_jam_space(
 @pytest.mark.parametrize(
     "broken",
     [
-        RoomError("Open /wisp board first so Wisp can give you a storage locker."),
+        RoomError("Open /wisp board first so WiSP can give you a storage locker."),
         StudioError("Could not open the Studio thread jam_thread_id."),
     ],
     ids=["no locker", "no jam space"],

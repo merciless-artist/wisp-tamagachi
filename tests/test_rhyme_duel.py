@@ -75,12 +75,12 @@ ENGLISH = DUEL_TEXT[Language.EN]
 PICK = f"♪ Pick a language for your Rhyme Duel in <#{THREAD_ID}>."
 QUALIFYING_ROLE = 7
 NO_PING = discord.AllowedMentions.none().to_dict()
-WELCOME = "♪ This is your storage locker with Wisp"
+WELCOME = "♪ This is your storage locker with WiSP"
 ROOM_BUSY = (
     "♪ You already have a game going in your storage locker. Finish that one first."
 )
 STARTED = f"♪ Your Rhyme Duel is on in <#{THREAD_ID}>."
-NO_HOUSE = "♪ Wisp's House isn't set up, so he can't open your storage locker yet."
+NO_HOUSE = "♪ WiSP's House isn't set up, so he can't open your storage locker yet."
 
 # ---
 # Fakes
@@ -627,7 +627,7 @@ async def test_banned_player_cannot_duel(bot: app.WispBot, server: FakeServer) -
 
     interaction = await duel(bot, server)
 
-    assert replies(interaction) == ["♪ Wisp is not dueling with you right now."]
+    assert replies(interaction) == ["♪ WiSP is not dueling with you right now."]
     server.house.create_thread.assert_not_awaited()
     assert await bot.players.top_rhyme(GUILD_ID, 5) == []
 
@@ -635,9 +635,9 @@ async def test_banned_player_cannot_duel(bot: app.WispBot, server: FakeServer) -
 @pytest.mark.parametrize(
     ("phase", "reason"),
     [
-        (Phase.EGG, "♪ Wisp isn't hatched yet. Rhymes have to wait until he is."),
-        (Phase.HATCHING, "♪ Wisp isn't hatched yet. Rhymes have to wait until he is."),
-        (Phase.DEAD, "♪ Wisp isn't alive right now, so rhymes have to wait."),
+        (Phase.EGG, "♪ WiSP isn't hatched yet. Rhymes have to wait until he is."),
+        (Phase.HATCHING, "♪ WiSP isn't hatched yet. Rhymes have to wait until he is."),
+        (Phase.DEAD, "♪ WiSP isn't alive right now, so rhymes have to wait."),
     ],
 )
 async def test_no_duel_unless_wisp_is_alive(
@@ -1048,7 +1048,7 @@ async def test_a_duel_by_someone_without_a_feeding_role_says_why(
 
     assert receipt(interaction) == (
         "♪ This duel didn't count toward his Wellbeing: "
-        f"you don't have a role that can feed Wisp: <@&{QUALIFYING_ROLE}>."
+        f"you don't have a role that can feed WiSP: <@&{QUALIFYING_ROLE}>."
     )
 
 
@@ -1091,7 +1091,7 @@ async def test_a_duel_when_wisp_died_says_he_isnt_alive(
     await start(interaction)
 
     assert receipt(interaction) == (
-        "♪ This duel didn't count toward his Wellbeing: Wisp isn't alive right now."
+        "♪ This duel didn't count toward his Wellbeing: WiSP isn't alive right now."
     )
 
 
@@ -1118,7 +1118,7 @@ async def test_a_member_banned_during_the_duel_gets_it_uncounted(
 
     assert receipt(interaction) == (
         "♪ This duel didn't count toward his Wellbeing: "
-        "you are banned from feeding Wisp right now."
+        "you are banned from feeding WiSP right now."
     )
     assert (await bot.players.get(GUILD_ID, USER_ID)).balance == 0
 
@@ -1134,7 +1134,7 @@ async def test_a_duel_while_frozen_is_refused_before_it_starts(
     await (start if opener == "command" else press_rhyme_duel)(interaction)
 
     assert replies(interaction) == [
-        "♪ Wisp is frozen right now, so nothing can change until staff unfreeze him."
+        "♪ WiSP is frozen right now, so nothing can change until staff unfreeze him."
     ]
     server.house.create_thread.assert_not_awaited()
     assert (GUILD_ID, USER_ID) not in bot.room_games
@@ -1164,7 +1164,7 @@ async def test_a_freeze_during_a_duel_keeps_it_from_counting(
 
     assert receipt(interaction) == (
         "♪ This duel didn't count toward his Wellbeing: "
-        "Wisp is frozen right now, so nothing can change until staff unfreeze him."
+        "WiSP is frozen right now, so nothing can change until staff unfreeze him."
     )
     assert (await bot.players.get(GUILD_ID, USER_ID)).balance == 0
     current = await bot.lives.current(GUILD_ID)
@@ -1211,7 +1211,7 @@ async def test_play_opens_a_private_menu_of_the_games(
 
     interaction.response.defer.assert_awaited_once_with(ephemeral=True, thinking=True)
     call = interaction.followup.send.await_args
-    assert call.args == ("♪ Pick a game to play with Wisp.",)
+    assert call.args == ("♪ Pick a game to play with WiSP.",)
     assert call.kwargs["ephemeral"] is True
     assert call.kwargs["wait"] is True
     assert call.kwargs["allowed_mentions"].to_dict() == NO_PING
@@ -1220,7 +1220,7 @@ async def test_play_opens_a_private_menu_of_the_games(
     assert (duel.item.label, duel.item.custom_id) == ("Rhyme Duel", "wisp:play:rhyme")
     assert isinstance(craving, CravingButton)
     assert (craving.item.label, craving.item.custom_id) == (
-        "Wisp's Craving",
+        "WiSP's Craving",
         "wisp:play:craving",
     )
     assert isinstance(slots, SlotsButton)
@@ -1274,13 +1274,13 @@ async def test_the_rhyme_duel_button_plays_a_duel_like_the_command(
 @pytest.mark.parametrize(
     ("phase", "banned", "reason"),
     [
-        (Phase.ALIVE, True, "♪ Wisp is not dueling with you right now."),
+        (Phase.ALIVE, True, "♪ WiSP is not dueling with you right now."),
         (
             Phase.EGG,
             False,
-            "♪ Wisp isn't hatched yet. Rhymes have to wait until he is.",
+            "♪ WiSP isn't hatched yet. Rhymes have to wait until he is.",
         ),
-        (Phase.DEAD, False, "♪ Wisp isn't alive right now, so rhymes have to wait."),
+        (Phase.DEAD, False, "♪ WiSP isn't alive right now, so rhymes have to wait."),
     ],
 )
 async def test_the_rhyme_duel_button_gives_the_commands_reasons(
@@ -1316,7 +1316,7 @@ async def test_a_duel_while_he_naps_is_refused_until_he_wakes(
 
     wakes = timestamp(datetime(2026, 11, 6, 10, 46, tzinfo=UTC))
     assert replies(interaction) == [
-        f"♪ Wisp is napping until {wakes}. Poke him awake first."
+        f"♪ WiSP is napping until {wakes}. Poke him awake first."
     ]
     server.house.create_thread.assert_not_awaited()
     assert (GUILD_ID, USER_ID) not in bot.room_games
@@ -1674,7 +1674,7 @@ async def test_a_refused_start_saves_no_language(
         interaction = await pick(bot, server, Language.ES, picker)
 
     [refusal] = replies(interaction)
-    assert refusal.startswith("♪ Wisp is napping until")
+    assert refusal.startswith("♪ WiSP is napping until")
     assert await language_of(bot, FIRST_TIMER) is None
     picker.edit.assert_not_awaited()
     server.house.create_thread.assert_not_awaited()

@@ -283,13 +283,13 @@ async def test_helperrole_saves_the_role_and_gives_it_to_board_opening_feeders(
     answer = await run_helperrole(bot, server, server.role)
 
     assert (await bot.settings.get(GUILD_ID)).helper_role_id == HELPER_ROLE
-    member.add_roles.assert_awaited_once_with(server.role, reason="Fed Wisp a track")
+    member.add_roles.assert_awaited_once_with(server.role, reason="Fed WiSP a track")
     for skipped in (holder, opted_out, newcomer, never_fed):
         skipped.add_roles.assert_not_awaited()
     assert answer == (
-        f"♪ <@&{HELPER_ROLE}> is Wisp's helper role now. His mess, tantrum, "
+        f"♪ <@&{HELPER_ROLE}> is WiSP's helper role now. His mess, tantrum, "
         "lights off, lonely and new episode posts in his House ping it.\n"
-        "・Given to 1 of the members who fed Wisp a track"
+        "・Given to 1 of the members who fed WiSP a track"
     )
 
 
@@ -306,8 +306,8 @@ async def test_a_forbidden_backfill_is_reported_once_and_stops(
     assert report.startswith("Error in giving the helper role: Forbidden:")
     server.members[HOLDER_ID].add_roles.assert_not_awaited()
     assert answer.splitlines()[1:] == [
-        "・Given to 0 of the members who fed Wisp a track",
-        "・Some members didn't get it; the error is above. Wisp needs Manage "
+        "・Given to 0 of the members who fed WiSP a track",
+        "・Some members didn't get it; the error is above. WiSP needs Manage "
         f"Roles, and his own role above <@&{HELPER_ROLE}>.",
     ]
     assert (await bot.settings.get(GUILD_ID)).helper_role_id == HELPER_ROLE
@@ -327,7 +327,7 @@ async def test_another_discord_failure_is_reported_and_the_rest_still_get_it(
     report, answer = server.sent()
     assert report.startswith("Error in giving the helper role: HTTPException:")
     fine.add_roles.assert_awaited_once()
-    assert "・Given to 1 of the members who fed Wisp a track" in answer
+    assert "・Given to 1 of the members who fed WiSP a track" in answer
 
 
 @pytest.mark.parametrize(
@@ -349,8 +349,8 @@ async def test_helperrole_warns_when_wisp_cannot_ping_the_role(
 
     server.channel.permissions_for.assert_called_once_with(server.guild.me)
     warning = (
-        f"・Wisp can't ping <@&{HELPER_ROLE}> yet. Turn on 'Allow anyone to "
-        "@mention this role' for it, or give Wisp Mention Everyone in his House."
+        f"・WiSP can't ping <@&{HELPER_ROLE}> yet. Turn on 'Allow anyone to "
+        "@mention this role' for it, or give WiSP Mention Everyone in his House."
     )
     assert (warning in answer.splitlines()) is warned
 
@@ -363,7 +363,7 @@ async def test_helperrole_without_a_house_checks_the_server_permissions(
 
     answer = await run_helperrole(bot, server, server.role)
 
-    assert answer.splitlines()[-1].startswith(f"・Wisp can't ping <@&{HELPER_ROLE}>")
+    assert answer.splitlines()[-1].startswith(f"・WiSP can't ping <@&{HELPER_ROLE}>")
 
 
 async def test_helperrole_refuses_everyone(
@@ -387,7 +387,7 @@ async def test_helperrole_off_clears_the_role(
 
     assert (await bot.settings.get(GUILD_ID)).helper_role_id is None
     assert server.sent() == [
-        "♪ Wisp has no helper role now, so his House posts ping nobody."
+        "♪ WiSP has no helper role now, so his House posts ping nobody."
     ]
 
 
@@ -450,7 +450,7 @@ async def test_stop_help_pings_takes_the_role_and_remembers_it(
     assert (await bot.players.get(GUILD_ID, MEMBER_ID)).help_pings_off is True
     assert toggle.label() == GET_LABEL
     assert toggle.answers == [
-        "♪ Help pings are off, and Wisp won't give them back on his own. "
+        "♪ Help pings are off, and WiSP won't give them back on his own. "
         "Press Get help pings to turn them on again."
     ]
 
@@ -590,7 +590,7 @@ async def test_pressing_the_switch_again_turns_them_back_on(
     )
     assert (await bot.players.get(GUILD_ID, MEMBER_ID)).help_pings_off is False
     assert answers == [
-        "♪ Help pings are on. Wisp pings you when he needs a hand with a mess, "
+        "♪ Help pings are on. WiSP pings you when he needs a hand with a mess, "
         "a tantrum or the lights, when he's lonely, and when a new episode is "
         "on his TV."
     ]

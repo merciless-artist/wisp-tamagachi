@@ -55,7 +55,7 @@ NO_PING = discord.AllowedMentions.none().to_dict()
 CLOSED = "♪ Beta testing isn't open right now."
 ALREADY = "♪ You're already a beta tester."
 WELCOME = (
-    "♪ You're a beta tester now. Play with Wisp at least once every 14 days "
+    "♪ You're a beta tester now. Play with WiSP at least once every 14 days "
     "to keep the role."
 )
 
@@ -437,10 +437,10 @@ def test_the_post_text_is_plain_and_fits_one_message() -> None:
     text = post_text()
 
     assert text == (
-        "♪ Want to help test Wisp?\n"
+        "♪ Want to help test WiSP?\n"
         "\n"
         "・Press the button to join beta testing.\n"
-        "・Life gets busy, we get it. If you don't play with Wisp for 14 days, "
+        "・Life gets busy, we get it. If you don't play with WiSP for 14 days, "
         "the Beta Testers role goes away on its own, no hard feelings.\n"
         "・When you're ready to test again, come back and press it."
     )
@@ -497,8 +497,8 @@ async def test_beta_saves_the_settings_and_posts_the_button(
         f"・Waiting room: <#{WAITING_ID}>, with the join button\n"
         f"・Beta role: <@&{BETA_ROLE}>\n"
         f"・Feedback channel: <#{FEEDBACK_ID}>\n"
-        "・Testers who don't play with Wisp for 14 days lose the role\n"
-        f"・Wisp needs Manage Roles, and his own role above <@&{BETA_ROLE}>."
+        "・Testers who don't play with WiSP for 14 days lose the role\n"
+        f"・WiSP needs Manage Roles, and his own role above <@&{BETA_ROLE}>."
     )
 
 
@@ -565,7 +565,7 @@ async def test_beta_off_clears_only_the_role(
         settings.beta_button_message_id,
     ) == (WAITING_ID, FEEDBACK_ID, POST_ID)
     assert server.sent()[-1] == (
-        "♪ Beta testing is closed. Wisp won't check testers, and the join "
+        "♪ Beta testing is closed. WiSP won't check testers, and the join "
         "button says it isn't open."
     )
 
@@ -727,7 +727,7 @@ async def test_a_tester_idle_for_more_than_fourteen_days_loses_the_role(
     await sweep_testers(bot, server.guild, NOW)
 
     member.remove_roles.assert_awaited_once_with(
-        server.role, reason="No Wisp testing for 14 days"
+        server.role, reason="No WiSP testing for 14 days"
     )
     assert await bot.beta.joined(GUILD_ID) == {}
     server.here.send.assert_not_awaited()

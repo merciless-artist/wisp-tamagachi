@@ -114,7 +114,7 @@ _NO_PING: Final = discord.AllowedMentions.none()
 def wrong_place(places: list[int]) -> str:
     """Tell a member which of Wisp's channels his commands work in."""
     where = " and ".join(f"<#{place}>" for place in places)
-    return f"♪ Wisp's commands only work in {where}."
+    return f"♪ WiSP's commands only work in {where}."
 
 
 class WispTree(app_commands.CommandTree["WispBot"]):
@@ -358,7 +358,7 @@ class WispBot(commands.Bot):
             await store.open()
             found = await store.count()
         except (ImportError, OSError, MemoryStoreError) as error:
-            context = "opening Wisp's long memory"
+            context = "opening WiSP's long memory"
             log.error("Error in %s", context, exc_info=error)
             self._startup_reports.append((context, _report_line(context, error)))
             return
@@ -515,7 +515,7 @@ class WispBot(commands.Bot):
         channel = guild.get_channel_or_thread(channel_id)
         if isinstance(channel, discord.abc.Messageable):
             return channel
-        log.error("Wisp's House %d is not available", channel_id)
+        log.error("WiSP's House %d is not available", channel_id)
         return None
 
     async def report_error(
@@ -557,7 +557,7 @@ class WispBot(commands.Bot):
                 if (guild := self.get_guild(guild_id)) is not None
             ]
         except Exception:
-            log.exception("Could not list Wisp's guilds to report %s", context)
+            log.exception("Could not list WiSP's guilds to report %s", context)
             guilds = list(self.guilds)
         for guild in guilds:
             await self._post_report(guild, context, line)

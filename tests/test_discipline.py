@@ -224,7 +224,7 @@ async def test_block_bans_for_good_at_once_and_says_nothing_in_the_house(
     assert player.is_banned(discord.utils.utcnow())
     server.house.send.assert_not_awaited()
     assert replies(ctx) == [
-        f"♪ <@{STAFF_ID}> blocked <@{MEMBER_ID}> from Wisp for good: "
+        f"♪ <@{STAFF_ID}> blocked <@{MEMBER_ID}> from WiSP for good: "
         "jailbreaking him"
     ]
 
@@ -324,7 +324,7 @@ async def test_punish_without_a_life_still_bans_and_says_so(
     server.house.send.assert_not_awaited()
     assert replies(ctx) == [
         f"♪ <@{STAFF_ID}> punished <@{MEMBER_ID}> (offense 1, 1 day): {REASON}\n"
-        "・Wisp has no life right now, so nothing was posted in his House."
+        "・WiSP has no life right now, so nothing was posted in his House."
     ]
 
 
@@ -344,7 +344,7 @@ async def test_punish_while_waiting_to_begin_again_says_nothing_in_his_voice(
     server.house.send.assert_not_awaited()
     assert replies(ctx) == [
         f"♪ <@{STAFF_ID}> punished <@{MEMBER_ID}> (offense 1, 1 day): {REASON}\n"
-        "・Wisp has no life right now, so nothing was posted in his House."
+        "・WiSP has no life right now, so nothing was posted in his House."
     ]
 
 
@@ -410,7 +410,7 @@ async def test_unban_keeps_offense_count(bot: app.WispBot) -> None:
     assert (player.banned_until, player.banned_forever) == (None, False)
     assert not player.is_banned(discord.utils.utcnow())
     *_punishments, reply = replies(ctx)
-    assert reply == "♪ <@1> can play with Wisp again. Their offense count stays at 2."
+    assert reply == "♪ <@1> can play with WiSP again. Their offense count stays at 2."
 
 
 async def test_unban_lifts_a_permanent_ban(bot: app.WispBot) -> None:
@@ -472,12 +472,12 @@ async def test_resetname_clears_name_and_posts_a_new_name_button(
 
     assert (await bot.players.get(GUILD_ID, MEMBER_ID)).name is None
     assert replies(ctx) == [
-        "♪ Wisp forgot <@1>'s name. A new name button is in his House."
+        "♪ WiSP forgot <@1>'s name. A new name button is in his House."
     ]
     server.house.send.assert_awaited_once()
     (text,) = server.house.send.await_args.args
     assert text == (
-        "♪ <@1> Wisp forgot your name. "
+        "♪ <@1> WiSP forgot your name. "
         "Press the button to tell him what to call you."
     )
     kwargs = server.house.send.await_args.kwargs
@@ -502,7 +502,7 @@ async def test_resetname_says_when_the_name_button_could_not_be_posted(
 
     assert (await bot.players.get(GUILD_ID, MEMBER_ID)).name is None
     assert replies(ctx)[-1] == (
-        "♪ Wisp forgot <@1>'s name. "
+        "♪ WiSP forgot <@1>'s name. "
         "The new name button couldn't be posted in his House."
     )
 
@@ -528,7 +528,7 @@ async def test_bots_are_refused(
     ctx = make_ctx(bot)
     command = getattr(discipline, command_name)
     await run(command, ctx, make_member(7, bot=True), **extra)
-    assert replies(ctx) == ["♪ <@7> is a bot, and bots do not play with Wisp."]
+    assert replies(ctx) == ["♪ <@7> is a bot, and bots do not play with WiSP."]
     assert (await bot.players.get(GUILD_ID, 7)).offenses == 0
     server.house.send.assert_not_awaited()
 

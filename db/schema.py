@@ -652,7 +652,7 @@ async def _check_columns(db: Database) -> None:
             )
         if extra := present - defined:
             log.warning(
-                "Table %s has columns Wisp does not use: %s",
+                "Table %s has columns WiSP does not use: %s",
                 db.t(name),
                 ", ".join(sorted(extra)),
             )
