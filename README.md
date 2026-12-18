@@ -45,6 +45,7 @@ to him shows in his House:
 - **Games** opens a games menu with two games, **Rhyme Duel** and
   **Wisp's Craving**. They start exactly as `/wisp play rhyme` and
   `/wisp play craving` do.
+- **ViiBeeZ** opens your ViiBeeZ binder, as `/wisp cards` does (see ViiBeeZ).
 - **Lunchbox** shows his lunchbox to you alone. `/wisp lunchbox` still posts
   it in the channel.
 
@@ -54,6 +55,32 @@ and status cards posted long ago.
 Menus the buttons open never time out on their own. After the bot restarts, a
 press on one opened before the restart says the menu closed when Wisp
 restarted (`cogs/menus.py`).
+
+## ViiBeeZ
+
+ViiBeeZ (`cogs/viibeez.py`, the cards in `wisp/viibeez.py`, the pictures in
+`ASSETS/viibeez/<key>.jpg`) are trading cards of WiSP's favorite creators and
+the server's lore: 105 cards, 12 of them rare (the Special Editions). Cards
+belong to the member for good, across every life; wisp coins do not.
+
+- **Binder:** the ViiBeeZ button or `/wisp cards` shows your binder only to
+  you: how many of the cards you have, your wisp coins, then your rare cards
+  and the rest with each copy's number ("Lang x2 ・ #3, #17"). The first time,
+  WiSP hands you a free common card.
+- **Packs:** Open a pack in the binder costs `CARD_PACK_COST` (30) WC for
+  `CARDS_PER_PACK` (3) random cards, each rare with `CARD_RARE_CHANCE` (10%).
+  Doubles happen on purpose: they are what you trade. Buying needs what
+  buying in the Vault needs. A rare pull is announced in the House with its
+  picture; the Blue Hermit is announced as HIS EXCELLENCY.
+- **Numbers:** every copy is printed with the next number for its card on the
+  server ("Toot #3"), so only WiSP's records say who owns which copy.
+- **Showing off:** `/wisp card` posts one of your cards where you are, with
+  its picture and number.
+- **Trading:** `/wisp trade member give want` offers one of your cards for one
+  of theirs, card for card (the lists fill in as you type). The offer is
+  posted in the House and pings them; only they can Accept, and either of you
+  can Decline. If either card changed hands before it is accepted, the trade
+  is called off. Cards are never sold for WC.
 
 ## Begin again
 

@@ -16,6 +16,7 @@ from cogs.conversation import PokeButton
 from cogs.interaction import interaction_layout, interaction_lines
 from cogs.rhyme_duel import PlayButton
 from cogs.snacks import FeedButton, ShopButton, SnackPackButton
+from cogs.viibeez import ViiBeeZButton
 from cogs.wisp_lunchbox import LunchboxButton
 from db.database import Database
 from db.settings import SettingsRepo
@@ -34,6 +35,7 @@ LINES = [
     "Visit the ViiBR Vault to buy presents and vanity roles!",
     "Check your Snack Pack items here or check your personal storage locker",
     "Play games with Wisp!",
+    "Collect and trade ViiBeeZ cards!",
     "Check out Wisp's Lunchbox with his favorite songs, toys and more!",
 ]
 
@@ -138,6 +140,7 @@ async def test_each_line_is_followed_by_its_persistent_button() -> None:
         (ShopButton, "ViiBR Vault", "wisp:vault"),
         (SnackPackButton, "Snack Pack", "wisp:snackpack"),
         (PlayButton, "Games", "wisp:play"),
+        (ViiBeeZButton, "ViiBeeZ", "wisp:cards"),
         (LunchboxButton, "Lunchbox", "wisp:lunchbox"),
     ]
     assert interaction_layout().timeout is None
