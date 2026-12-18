@@ -22,7 +22,7 @@ from cogs.groups import MENU, wispadmin
 from cogs.launch_check import launch_line, song_lines
 from cogs.pictures import Picture, art_kwargs, life_image
 from cogs.rooms import RoomError, ensure_rooms
-from cogs.speech import POKE_ID, poke_view
+from cogs.speech import care_view
 from cogs.staff import StaffContext, guild_of, refused, reply, usage_line
 from db.settings import Settings, meal_points
 from wisp import rules
@@ -60,7 +60,7 @@ _NUMBER_WORDS: Final = (
     "nine",
     "ten",
 )
-HOUSE_PANEL: Final = "♪ Poke Wisp\n・tap the button, or mention @Wisp to talk"
+HOUSE_PANEL: Final = "♪ Take care of Wisp\n・tap a button, or mention @Wisp to talk"
 _PANEL_CONTEXT: Final = "setting up the Poke Wisp panel in Wisp's House"
 _PANEL_ATTR: Final = "house_panel_message_id"
 _HOUSE_IS_TRACKS: Final = (
@@ -696,13 +696,21 @@ def post_url(guild_id: int, channel_id: int | None) -> str | None:
 # ---
 
 
-def _has_poke_button(message: discord.Message) -> bool:
-    return any(
-        isinstance(child, discord.Button) and child.custom_id == POKE_ID
+def _has_care_buttons(message: discord.Message) -> bool:
+    """Whether the panel already carries every button of `care_view`."""
+    shown = {
+        child.custom_id
         for row in message.components
         if isinstance(row, discord.ActionRow)
         for child in row.children
-    )
+        if isinstance(child, discord.Button)
+    }
+    wanted = {
+        child.custom_id
+        for child in care_view().children
+        if isinstance(child, discord.ui.Button)
+    }
+    return wanted <= shown
 
 
 async def _stored_panel(
@@ -733,11 +741,11 @@ def _remember(
 async def ensure_house_panel(
     bot: "WispBot", guild: discord.Guild, where: discord.abc.Messageable | None
 ) -> None:
-    """Make sure Wisp's House has its one pinned Poke Wisp panel.
+    """Make sure Wisp's House has its one pinned panel of care buttons.
 
     The panel shows Wisp's current picture when he has one. A stored panel
     that still exists is left alone, apart from pinning it again, giving it
-    back its button and adding the picture when it has none. One that is gone
+    its buttons (`care_view`) and adding the picture when it has none. One that is gone
     is posted anew, with the picture, and pinned. A failure, such as a missing
     Pin Messages permission, is reported in `where`.
     """
@@ -755,7 +763,7 @@ async def ensure_house_panel(
                 image,
                 lambda art: house.send(
                     HOUSE_PANEL,
-                    view=poke_view(),
+                    view=care_view(),
                     allowed_mentions=_NO_PING,
                     **art_kwargs("file", art),
                 ),
@@ -763,8 +771,8 @@ async def ensure_house_panel(
             _remember(bot, guild.id, panel.id, attached)
             await bot.settings.update(guild.id, house_panel_message_id=panel.id)
         else:
-            if not _has_poke_button(panel):
-                await panel.edit(view=poke_view())
+            if not _has_care_buttons(panel):
+                await panel.edit(content=HOUSE_PANEL, view=care_view())
             if image is not None and not panel.attachments:
                 _, attached = await picture.attach(image, _attachment_edit(panel))
                 _remember(bot, guild.id, panel.id, attached)

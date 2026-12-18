@@ -36,6 +36,7 @@ from cogs.announce import (
 from cogs.assets import MOOD_GIFS
 from cogs.lifetest_runs import LifeTestRun
 from cogs.pictures import life_image
+from cogs.speech import FEED_ID, PLAY_ID, POKE_ID, VAULT_ID
 from db.activity import ActivityRepo, InteractionKind
 from db.badges import BadgeRepo
 from db.database import Database
@@ -1420,10 +1421,10 @@ async def test_a_lonely_post_tags_the_helper_role_and_pings_only_it(
     assert mention == f"<@&{HELPER_ROLE}>"
     assert said(line, Moment.LONELY)
     assert kwargs["allowed_mentions"].to_dict() == HELP_PING
-    (switch,) = kwargs["view"].children
+    assert button_ids(kwargs["view"]) == [POKE_ID, PLAY_ID, "wisp:caretakerpings"]
+    switch = kwargs["view"].children[-1]
     assert isinstance(switch, discord.ui.Button)
     assert switch.label == "Caretaker pings on/off"
-    assert switch.custom_id == "wisp:caretakerpings"
 
 
 async def test_a_test_lifes_lonely_post_pings_nobody(
@@ -1441,7 +1442,7 @@ async def test_a_test_lifes_lonely_post_pings_nobody(
     (post,) = server.house.send.await_args_list
     assert said(post.args[0], Moment.LONELY)
     assert sends_without_pinging(post.kwargs)
-    assert "view" not in post.kwargs
+    assert button_ids(post.kwargs["view"]) == [POKE_ID, PLAY_ID]
 
 
 @pytest.mark.parametrize("kind", [EventKind.HUNGRY, EventKind.FADING, EventKind.SICK])
@@ -1456,6 +1457,69 @@ async def test_other_warnings_never_ping_the_helper_role(
 
     assert "<@&" not in text
     assert sends_without_pinging(kwargs)
+
+
+def button_ids(view: discord.ui.View) -> list[str | None]:
+    """The custom ids of a view's buttons, in order."""
+    return [
+        child.custom_id
+        for child in view.children
+        if isinstance(child, discord.ui.Button)
+    ]
+
+
+@pytest.mark.parametrize("kind", [EventKind.HUNGRY, EventKind.FADING])
+async def test_a_hungry_post_carries_the_feed_button(
+    bot: app.WispBot, server: FakeServer, kind: EventKind
+) -> None:
+    _text, kwargs = await event_post(bot, server, Event(kind, Stage.TEEN))
+
+    assert button_ids(kwargs["view"]) == [FEED_ID]
+
+
+async def test_a_post_nothing_answers_has_no_buttons(
+    bot: app.WispBot, server: FakeServer
+) -> None:
+    _text, kwargs = await event_post(bot, server, Event(EventKind.SICK, Stage.TEEN))
+
+    assert "view" not in kwargs
+
+
+@pytest.mark.parametrize(
+    ("drops", "ids"),
+    [
+        ([Meter.HEALTH], [FEED_ID]),
+        ([Meter.WELLBEING], [POKE_ID, PLAY_ID]),
+        ([Meter.HEALTH, Meter.WELLBEING], [FEED_ID, POKE_ID, PLAY_ID]),
+    ],
+)
+async def test_a_meter_drop_post_carries_the_buttons_that_fill_it(
+    bot: app.WispBot, server: FakeServer, drops: list[Meter], ids: list[str]
+) -> None:
+    await growing_life(bot)
+    events = [
+        Event(EventKind.METER_DROP, meter=meter, lost=8, value=42) for meter in drops
+    ]
+
+    await post_events(bot, GUILD_ID, events)
+
+    post = server.house.send.await_args
+    assert button_ids(post.kwargs["view"]) == ids
+
+
+async def test_his_tv_wish_carries_the_vault_button(
+    bot: app.WispBot, server: FakeServer, assets: Path
+) -> None:
+    life = await growing_life(bot)
+    life.stage = life.peak_stage = Stage.CHILD
+    await bot.lives.save(GUILD_ID, life)
+
+    await post_events(bot, GUILD_ID, [Event(EventKind.STAGE_UP, Stage.CHILD)])
+
+    ask = server.house.send.await_args_list[-1]
+    assert asks_for_tv(ask.args[0])
+    (button,) = ask.kwargs["view"].children
+    assert (button.label, button.custom_id) == ("ViiBR Vault", VAULT_ID)
 
 
 async def test_a_lonely_post_with_no_picture_at_all_is_text_only(
@@ -1727,7 +1791,7 @@ def begs_for(text: str, number: int, show: str) -> bool:
     line, how = text.split("\n")
     return said(line, Moment.EPISODE_WISH) and how == (
         f"♪ Wisp wants episode {number} of {show}. Give him TV Shows with the "
-        "Vault button in `/wisp menu` to play it."
+        "ViiBR Vault button to play it."
     )
 
 
@@ -1817,8 +1881,8 @@ async def test_a_tv_kept_in_an_earlier_life_gets_him_asking_for_the_tv_again(
 
 
 TV_WISH = (
-    "♪ Wisp wants TV Shows. Give them to him with the Vault button "
-    "in `/wisp menu` and he keeps them for sure."
+    "♪ Wisp wants TV Shows. Give them to him with the ViiBR Vault "
+    "button and he keeps them for sure."
 )
 
 
@@ -2144,7 +2208,7 @@ async def test_one_tick_with_two_drops_makes_one_house_post_with_two_lines(
         "・Health -8 (now 42): nobody fed him a track for 6 hours. "
         f"Drop a track in <#{TRACKS_ID}>.\n"
         "・Wellbeing -10 (now 40): nobody chatted, played or poked him, or gave him "
-        "a snack or gift, for 6 hours. Talk to him here or use `/wisp menu`."
+        "a snack or gift, for 6 hours. Talk to him here or use the buttons below."
     )
     assert sends_without_pinging(post.kwargs)
 
@@ -2198,7 +2262,7 @@ async def test_a_drop_without_channels_set_uses_plain_words(
 
     text = server.house.send.await_args.args[0]
     assert "Drop a track in the track drop." in text
-    assert "or use `/wisp menu`." in text
+    assert "or use the buttons below." in text
 
 
 async def test_the_sick_multiplier_shows_in_the_post(
