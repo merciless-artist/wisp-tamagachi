@@ -657,7 +657,7 @@ async def test_setup(
         f"・WiSP's Studio: <#{STUDIO_ID}>\n"
         f"・Track drop: <#{TRACKS_ID}>\n"
         "・General chat: off\n"
-        "・Studio threads: all seven already exist\n"
+        "・Studio threads: all eight already exist\n"
         "・No feeding roles yet, so nobody can feed WiSP. "
         "Add one with !wisp roles add @role.\n"
         "・No helper role yet, so nobody is pinged when WiSP needs a hand. "

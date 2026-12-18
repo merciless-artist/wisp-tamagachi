@@ -48,6 +48,7 @@ HOUSE_ID = 20
 STATUS_ID = 60
 VAULT_ID = 61
 MEALTIME_ID = 62
+GALLERY_ID = 63
 CARD_ID = 777
 ROOM_ID = 900
 VAULT_MESSAGE_ID = 778
@@ -121,7 +122,7 @@ class Sent:
 
 
 class FakeServer:
-    """A guild with Wisp's House, his Status, Vault and Mealtime threads."""
+    """A guild with Wisp's House and his Status, Vault, Mealtime and Gallery."""
 
     def __init__(self) -> None:
         self.sent: list[Sent] = []
@@ -153,6 +154,8 @@ class FakeServer:
         )
         self.mealtime = self._thread(MEALTIME_ID)
         self.mealtime.send = AsyncMock()
+        self.gallery = self._thread(GALLERY_ID)
+        self.gallery.send = AsyncMock()
         self.guild = MagicMock(spec=discord.Guild)
         self.guild.id = GUILD_ID
         self.guild.get_channel_or_thread.side_effect = {HOUSE_ID: self.house}.get
@@ -197,6 +200,7 @@ class FakeServer:
             STATUS_ID: self.status,
             VAULT_ID: self.vault,
             MEALTIME_ID: self.mealtime,
+            GALLERY_ID: self.gallery,
             **self.rooms,
         }
         if channel_id not in threads:
@@ -268,6 +272,7 @@ async def configured(bot: app.WispBot) -> None:
         vault_thread_id=VAULT_ID,
         vault_message_id=VAULT_MESSAGE_ID,
         mealtime_thread_id=MEALTIME_ID,
+        gallery_thread_id=GALLERY_ID,
     )
     await bot.settings.add_role(GUILD_ID, FEEDER_ROLE)
     for user_id in (RUNNER_ID, OTHER_ID):

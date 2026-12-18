@@ -58,13 +58,15 @@ JAM = "⚡｜JAM SPACE (ᴡiꜱᴘ'ꜱ ᴍᴜꜱɪᴄ)"
 FAQ = "📙｜WiSP FAQ (ʀᴜʟᴇꜱ | ɪɴꜰᴏ)"
 SHOP = "🛍️ | ViiBR VAULT (ꜱʜᴏᴘ ꜰᴏʀ ᴛᴏʏꜱ | ꜱɴᴀᴄᴋꜱ | ᴇɴᴛᴇʀᴛᴀɪɴᴍᴇɴᴛ)"
 INTERACTION = "🕹️ | INTERACT (ᴘᴏᴋᴇ | ᴘʟᴀʏ | ꜱɴᴀᴄᴋꜱ | ʟᴜɴᴄʜʙᴏx)"
-THREAD_NAMES = (STATUS, MEALTIME, VAULT, HALL, JAM, FAQ, SHOP)
+GALLERY = "🎨 | GALLERY (ᴡiꜱᴘ'ꜱ ᴅʀᴀᴡɪɴɢꜱ)"
+THREAD_NAMES = (STATUS, MEALTIME, VAULT, HALL, JAM, GALLERY, FAQ, SHOP)
 THREAD_TITLES = (
     "Status",
     "Mealtime",
     "Leaderboard",
     "Hall of Fame",
     "Jam Space",
+    "Gallery",
     "WiSP FAQ",
     "ViiBR Vault",
 )
@@ -74,6 +76,7 @@ OLD_NAMES = (
     OLD_VAULT,
     "Hall of Fame",
     "The Jam Space",
+    "Gallery",
     "How WiSP Works",
     "Shop",
 )
@@ -178,6 +181,7 @@ THREAD_ATTRS = (
     "vault_thread_id",
     "hall_thread_id",
     "jam_thread_id",
+    "gallery_thread_id",
     "rules_thread_id",
     "shop_thread_id",
 )
@@ -559,7 +563,7 @@ def sent_text(ctx: MagicMock) -> str:
 # ---
 
 
-async def test_setup_creates_seven_threads_with_the_vault(
+async def test_setup_creates_eight_threads_with_the_vault(
     bot: app.WispBot, server: FakeServer
 ) -> None:
     ctx = await run_setup(bot, server)
@@ -835,7 +839,7 @@ async def test_setup_is_idempotent(bot: app.WispBot, server: FakeServer) -> None
 
     assert server.created_names == list(THREAD_NAMES)
     assert await bot.settings.get(GUILD_ID) == first
-    assert "Studio threads: all seven already exist" in sent_text(ctx)
+    assert "Studio threads: all eight already exist" in sent_text(ctx)
     assert server.thread_named(FAQ).edit.await_count == 1
     assert server.messages[server.thread_named(STATUS).id].pin.await_count == 1
     assert house_posts(server) == []
@@ -1459,6 +1463,7 @@ async def test_an_old_how_wisp_works_thread_is_renamed_and_filled(
         VAULT,
         HALL,
         JAM,
+        GALLERY,
         SHOP,
     ]
     assert old.name == FAQ
