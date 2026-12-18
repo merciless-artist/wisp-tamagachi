@@ -1,6 +1,6 @@
 # Wisp art still to make
 
-Checked against `ASSETS/` on 2026-12-04. Every stage picture, eating gif,
+Checked against `ASSETS/` on 2026-12-18. Every stage picture, eating gif,
 nap gif, wake-up video, event picture and gift picture exists now. What is
 left is mood gifs for some stages.
 
@@ -22,7 +22,6 @@ Save them in `ASSETS/wispmoods/gifs/` as `<stage><mood>.gif`, for example
 
 | Mood | When he uses it | Missing for |
 |---|---|---|
-| cry | sad moments | Child |
 | happy | happy replies | Baby, Child, Rockstar, Old Fogey |
 | confused | real confusion (the "huh?" face) | Baby, Child, Rockstar, Old Fogey |
 | sus | a suspicious look (also counts as annoyed) | Baby, Child, Rockstar, Old Fogey |
@@ -32,7 +31,7 @@ Save them in `ASSETS/wispmoods/gifs/` as `<stage><mood>.gif`, for example
 | gg | after Rhyme Duel and Wisp's Craving | Baby, Child, Rockstar, Old Fogey |
 
 Teen and Adult have all of these already (most through the shared
-`teen-adult...` gifs). Every stage has angry, annoyed and lol.
+`teen-adult...` gifs). Every stage has angry, annoyed, cry and lol.
 
 ## Gift gifs
 

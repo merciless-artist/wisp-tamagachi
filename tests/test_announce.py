@@ -1304,7 +1304,7 @@ async def lonely_post(
     ("stage", "picture"),
     [
         (Stage.BABY, "babycry.gif"),
-        (Stage.CHILD, "grumpy.gif"),
+        (Stage.CHILD, "childcry.gif"),
         (Stage.TEEN, "teencry.gif"),
         (Stage.ADULT, "adultcry.gif"),
         (Stage.ROCKSTAR, "rockstarcry.gif"),
