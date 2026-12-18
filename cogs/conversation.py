@@ -40,6 +40,7 @@ from cogs.staff import is_command, is_known_staff
 from db.players import Player
 from wisp.bond import tier_for
 from wisp.chores import is_napping
+from wisp.disclaimer import DISCLAIMER
 from wisp.life import Life, Sickness, mood, sickness
 from wisp.limits import Verdict, limit_line
 from wisp.lines import Moment
@@ -471,12 +472,13 @@ class Conversation(commands.Cog):
     ) -> None:
         """Answer someone talking to Wisp, as his stage allows.
 
+        The first time a member talks to him, the AI disclaimer comes first.
         A member answered or poked through within TALK_COOLDOWN gets only
         WAIT_REACTION on their message, so they know to wait a moment. One
         held back by a limit (`AIGate`) is told so in his voice now and then;
         otherwise a minute limit gets WAIT_REACTION and a daily one nothing.
-        Only the first `chat_chars` of the message reach
-        his AI. A failure to post is reported in the House. The time from receiving the
+        Only the first `chat_chars` of the message reach his AI. A failure to
+        post is reported in the House. The time from receiving the
         message to posting the answer is logged.
         """
         life = await self.bot.lives.current(guild.id)
@@ -486,6 +488,13 @@ class Conversation(commands.Cog):
         player = await self.bot.players.get(guild.id, message.author.id)
         if player.is_banned(now):
             return
+        if await self.bot.players.see_disclaimer(guild.id, player.user_id, now):
+            try:
+                await _reply(self.bot, message, DISCLAIMER)
+            except discord.HTTPException as error:
+                await self.bot.report_error(
+                    guild, _CONTEXT, error, where=message.channel
+                )
         if not self.bot.talk.take_turn(guild.id, player.user_id, now):
             await self._react_wait(message, guild)
             return

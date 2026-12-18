@@ -45,6 +45,7 @@ from wisp.chores import (
     start_nap,
     wake,
 )
+from wisp.disclaimer import DISCLAIMER
 from wisp.life import Life, Mood, Phase, new_egg
 from wisp.limits import (
     SLOW_LINES,
@@ -283,7 +284,10 @@ def message(server: FakeServer) -> MessageFactory:
 
 @pytest.fixture(autouse=True)
 async def configured(bot: app.WispBot) -> None:
+    """Wisp's House is set, and the members have already seen the disclaimer."""
     await bot.settings.update(GUILD_ID, house_channel_id=HOUSE_ID)
+    for member in (FIRST, SECOND):
+        await bot.players.see_disclaimer(GUILD_ID, member, START)
 
 
 async def lay(
@@ -355,6 +359,29 @@ def reports(server: FakeServer) -> list[str]:
 # ---
 # Who Wisp answers
 # ---
+
+
+async def test_first_talk_shows_the_disclaimer_once_before_the_answer(
+    cog: Conversation,
+    bot: app.WispBot,
+    ai: AsyncMock,
+    message: MessageFactory,
+    clock: Clock,
+) -> None:
+    await lay(bot)
+    first = message.to_wisp("hi", author=MEMBERS[THIRD])
+
+    await cog.on_message(first)
+
+    texts = [call.args[0] for call in first.reply.await_args_list]
+    assert texts == [DISCLAIMER, "hey you"]
+    for call in first.reply.await_args_list:
+        assert call.kwargs["allowed_mentions"].to_dict() == NO_PING
+    assert (await bot.players.get(GUILD_ID, THIRD)).disclaimer_seen_at == START
+    clock.now += timedelta(minutes=1)
+    again = message.to_wisp("hi again", author=MEMBERS[THIRD])
+    await cog.on_message(again)
+    assert reply_text(again) == "hey you"
 
 
 async def test_mention_gets_an_ai_reply_without_pings(

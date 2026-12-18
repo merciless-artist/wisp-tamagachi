@@ -44,7 +44,7 @@ FAQ_SECTIONS: tuple[FaqSection, ...] = (
     FaqSection(_banners("05_bond", 3), "Your Bond"),
     FaqSection(_banners("06_growing", 4), "Growing Up"),
     FaqSection(_banners("07_chores", 6), "Chores, Colds and Medicine"),
-    FaqSection(_banners("08_talking", 6), "Talking to Him"),
+    FaqSection(_banners("08_talking", 7), "Talking to Him"),
     FaqSection(_banners("09_games", 7), "Games"),
     FaqSection(_banners("10_ending", 3), "The End of a Life"),
     FaqSection(_banners("11_fair", 2), "Fair Play"),

@@ -99,6 +99,36 @@ async def punish(
     )
 
 
+@commands.command(name="block", usage="@member <reason>")
+async def block(
+    ctx: StaffContext,
+    member: discord.Member,
+    *,
+    reason: commands.Range[str, 1, PUNISH_REASON_MAX],
+) -> None:
+    """Ban the member from Wisp for good at once, skipping the ladder.
+
+    For jailbreaking him or using him to cause harm, as the AI disclaimer
+    warns. It counts as an offense. Wisp says nothing in his House; the
+    reason goes in the public answer, with the staff member who gave it.
+    !wisp unban lifts it.
+    """
+    bot = ctx.bot
+    guild_id = guild_of(ctx).id
+    if await _refuse_bot(ctx, member):
+        return
+    async with bot.guild_lock(guild_id):
+        player = await bot.players.get(guild_id, member.id)
+        await bot.players.set_offense(
+            guild_id, member.id, player.offenses + 1, None, True
+        )
+    await reply(
+        ctx,
+        f"♪ {ctx.author.mention} blocked {member.mention} from Wisp for good: "
+        f"{reason}",
+    )
+
+
 # ---
 # Corrections
 # ---
@@ -170,5 +200,5 @@ async def resetname(ctx: StaffContext, member: discord.Member) -> None:
 
 async def setup(bot: "WispBot") -> None:
     """Load the discipline commands."""
-    for command in (punish, unban, strip, resetname):
+    for command in (punish, block, unban, strip, resetname):
         bot.add_command(command)

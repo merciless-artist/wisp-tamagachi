@@ -7,6 +7,7 @@ helper role; one that does not gets a note in his House saying why.
 
 import random
 from collections.abc import Sequence
+from dataclasses import dataclass
 from datetime import datetime
 from typing import TYPE_CHECKING, Final
 
@@ -31,15 +32,16 @@ from db.settings import meal_points
 from wisp.bond import daily_meal_cap, meal_grant
 from wisp.chores import schedule_mess
 from wisp.life import Event, Life, Mood, feed, is_over, mood, track_health
-from wisp.lines import Moment
 from wisp.links import ShareLink, Track, TrackKind, find_track
 from wisp.rules import (
     ACTIVE_FEEDER_WINDOW,
     BOND_PER_VIIBR_TRACK,
     FED_REACTION,
     MEAL_POINTS_MAX,
+    SLOT_SPINS_PER_DAY,
 )
-from wisp.text import count, daily_reset
+from wisp.text import count, daily_reset, with_emoji
+from wisp.voice import MINI_COIN_EMOJI
 
 if TYPE_CHECKING:
     from app import WispBot
@@ -58,6 +60,26 @@ _WORTHLESS: Final = "staff have set that kind of track to 0 meal points."
 
 class NotFed(Exception):
     """The reason a track post did not feed Wisp, worded for the member."""
+
+
+@dataclass(frozen=True)
+class Meal:
+    """What one fed track did: Wisp's events and mood, and what it earned.
+
+    `spin` is whether it was one of the member's first SLOT_SPINS_PER_DAY
+    tracks of the day, which each earn a slot spin.
+    """
+
+    events: list[Event]
+    feeling: Mood
+    coins: int
+    bond: int
+    spin: bool
+
+
+def track_bond(track: Track) -> int:
+    """The bond a fed track earns: BOND_PER_VIIBR_TRACK for viibrmusic.com."""
+    return BOND_PER_VIIBR_TRACK if track.kind is TrackKind.VIIBR else 0
 
 
 # ---
@@ -100,7 +122,6 @@ class Feeding(commands.Cog):
         if not in_channel(message.channel, settings.tracks_channel_id):
             return
         now = discord.utils.utcnow()
-        player = await self.bot.players.get(guild.id, author.id)
         blocker = await feeder_blocker(self.bot, guild.id, author, now)
         if blocker is not None:
             reason = await blocker_reason(self.bot, guild.id, blocker)
@@ -115,17 +136,14 @@ class Feeding(commands.Cog):
             return
         points = meal_points(settings)[track.kind]
         try:
-            events, feeling = await self._feed(
-                guild.id, author.id, track, points, message.id, now
-            )
+            meal = await self._feed(guild.id, author.id, track, points, message.id, now)
         except NotFed as refusal:
             await self._refuse(guild, author, str(refusal))
             return
         await self._react(guild, message)
         await give_on_feed(self.bot, guild, author)
-        name = player.name or author.display_name
-        await self._forward(guild, author, track, name, feeling)
-        await post_events(self.bot, guild.id, events)
+        await self._forward(guild, author, track, meal)
+        await post_events(self.bot, guild.id, meal.events)
         await maybe_meet(
             self.bot, guild.id, author.id, display_name=author.display_name
         )
@@ -184,7 +202,7 @@ class Feeding(commands.Cog):
         points: int,
         message_id: int,
         now: datetime,
-    ) -> tuple[list[Event], Mood]:
+    ) -> Meal:
         """Record a feed worth `points` and apply it.
 
         As much of it as fits under the member's daily track limit is
@@ -214,27 +232,37 @@ class Feeding(commands.Cog):
             events = await credit_feed(
                 bot, guild_id, life, user_id, track, grant, message_id, now, self.rng
             )
-            return events, mood(life)
+            fed = await bot.activity_log.tracks_fed_today(guild_id, user_id, now)
+            return Meal(
+                events,
+                mood(life),
+                grant,
+                track_bond(track),
+                fed <= SLOT_SPINS_PER_DAY,
+            )
 
     async def _forward(
         self,
         guild: discord.Guild,
         author: discord.Member,
         track: Track,
-        name: str,
-        feeling: Mood,
+        meal: Meal,
     ) -> None:
-        """Post the track and Wisp's reaction in Mealtime.
+        """Post the track and what it earned the member in Mealtime.
 
         A failure is posted in Mealtime, or in Wisp's House when Mealtime cannot
         be reached.
         """
-        reaction = self.bot.lines.pick(Moment.TRACK_FED, feeling, name=name)
-        emoji = self.bot.emoji(_MOOD_EMOJIS[feeling])
-        text = (
-            f"♪ {author.mention} fed Wisp ・ {track.url}\n"
-            f"{f'{emoji} ' if emoji else ''}{reaction}"
+        earned = [with_emoji(self.bot.emoji(MINI_COIN_EMOJI), f"{meal.coins} WC")]
+        if meal.bond:
+            earned.append(f"{meal.bond} bond")
+        if meal.spin:
+            earned.append("1 slot spin")
+        receipt = with_emoji(
+            self.bot.emoji(_MOOD_EMOJIS[meal.feeling]),
+            f"This fed Wisp. Here's what it earned you: {' ・ '.join(earned)}",
         )
+        text = f"♪ {author.mention} fed Wisp ・ {track.url}\n{receipt}"
         await say_in_mealtime(self.bot, guild, text, "forwarding a track to Mealtime")
 
 
@@ -272,7 +300,7 @@ async def credit_feed(
         guild_id, life.id, user_id, track, grant, message_id, now
     ):
         raise NotFed(_REPEAT)
-    bond = BOND_PER_VIIBR_TRACK if track.kind is TrackKind.VIIBR else 0
+    bond = track_bond(track)
     await bot.activity_log.record_interaction(
         guild_id, life.id, user_id, InteractionKind.FEED, bond, grant, now
     )

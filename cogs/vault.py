@@ -19,6 +19,7 @@ from cogs.rooms import RoomError, open_room
 from cogs.snacks import vault_buttons
 from cogs.studio import HALL_LINE, LEADERBOARD_LINE
 from wisp.bond import tier_for
+from wisp.disclaimer import DISCLAIMER
 from wisp.life import Life, Phase, age_days
 from wisp.rules import LEADERBOARD_SIZE, RHYME_LEADERBOARD_SIZE, STARTER_COINS
 from wisp.text import (
@@ -197,7 +198,8 @@ async def refresh_vault(bot: "WispBot", guild_id: int) -> None:
 async def wisp_board(interaction: discord.Interaction["WispBot"]) -> None:
     """Show the Vault card to the member who asked, and join them in on first use.
 
-    The first run also gives them `STARTER_COINS` and tells them so. Every
+    The first run also gives them `STARTER_COINS` and tells them so, with
+    the AI disclaimer when they have not seen it yet. Every
     run makes sure they have their room. A room that cannot be made is
     reported and tried again next time; the board still shows. The board's
     buttons end with the help pings button when `board_toggle` shows one.
@@ -210,9 +212,10 @@ async def wisp_board(interaction: discord.Interaction["WispBot"]) -> None:
         guild_id, interaction.user.id, now, coins=STARTER_COINS
     ):
         coins = with_emoji(bot.emoji(MINI_COIN_EMOJI), f"{STARTER_COINS} WC")
-        await say_privately(
-            interaction, f"♪ You're on Wisp's radar now. Here's {coins} to start."
-        )
+        welcome = f"♪ You're on Wisp's radar now. Here's {coins} to start."
+        if await bot.players.see_disclaimer(guild_id, interaction.user.id, now):
+            welcome = f"{welcome}\n\n{DISCLAIMER}"
+        await say_privately(interaction, welcome)
     buttons = vault_buttons()
     if interaction.guild is not None and isinstance(interaction.user, discord.Member):
         holds = await board_toggle(bot, interaction.guild, interaction.user)

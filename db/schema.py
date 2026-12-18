@@ -129,6 +129,7 @@ _DEFINITIONS: dict[str, str] = {
         room_pack_message_id BIGINT NULL,
         rhyme_language VARCHAR(2) NULL,
         help_pings_off BOOL NOT NULL DEFAULT 0,
+        disclaimer_seen_at DATETIME NULL,
         PRIMARY KEY (guild_id, user_id)
     """,
     "feeds": """
@@ -391,6 +392,7 @@ _ADDED_COLUMNS: dict[str, dict[str, str]] = {
         "room_pack_message_id": "BIGINT NULL",
         "rhyme_language": "VARCHAR(2) NULL",
         "help_pings_off": "BOOL NOT NULL DEFAULT 0",
+        "disclaimer_seen_at": "DATETIME NULL",
     },
     "inventory": {"won": "INT NOT NULL DEFAULT 0"},
     "settings": {

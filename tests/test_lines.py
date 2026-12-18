@@ -124,7 +124,6 @@ LONELY_TALK_MOMENTS = [
     Moment.CHAT_FALLBACK,
     Moment.BABY_TALK,
     Moment.QUIET,
-    Moment.TRACK_FED,
     Moment.SNACK,
     Moment.GIFT_KEPT,
     Moment.GIFT_PASSED,
@@ -361,7 +360,6 @@ def test_lonely_talk_has_its_own_lines(moment: Moment) -> None:
 def test_lonely_never_falls_back_to_happy_for_the_everyday_moments() -> None:
     for moment in (
         Moment.QUIET,
-        Moment.TRACK_FED,
         Moment.SNACK,
         Moment.GIFT_KEPT,
         Moment.GIFT_PASSED,
@@ -763,7 +761,7 @@ def test_placeholder_values_land_in_the_line() -> None:
 @pytest.mark.parametrize(
     ("moment", "fields", "message"),
     [
-        (Moment.TRACK_FED, {}, "name"),
+        (Moment.SNACK, {}, "name"),
         (Moment.DIED, {}, "version"),
         (Moment.STAGE_UP, {"name": "Myra"}, "stage"),
         (Moment.QUIET, {"name": "Myra"}, "name"),
