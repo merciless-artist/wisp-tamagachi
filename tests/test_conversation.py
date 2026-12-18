@@ -27,6 +27,7 @@ from cogs.pictures import sick_talk_image, talk_image, talk_mood
 from cogs.speech import dances, expressions
 from db.activity import ActivityRepo
 from db.database import Database
+from db.gifts import GiftRepo
 from db.lives import LifeRepo
 from db.lunchbox import WispLunchboxRepo
 from db.memories import MemoryStore
@@ -77,7 +78,9 @@ from wisp.rules import (
     POX_PICTURES,
     SICK_TALK_PICTURE_CHANCE,
     TALK_COOLDOWN,
+    TV_SHOWS,
     WAIT_REACTION,
+    WANTED_GIFT,
     WELLBEING_PER_POKE,
     WOKEN_FOR,
     Chore,
@@ -259,6 +262,7 @@ def bot(
     wisp_bot.settings = SettingsRepo(db)
     wisp_bot.lives = LifeRepo(db)
     wisp_bot.story = LifeStoryRepo(db)
+    wisp_bot.gifts = GiftRepo(db)
     wisp_bot.players = PlayerRepo(db)
     wisp_bot.activity_log = ActivityRepo(db)
     wisp_bot.notes = NoteRepo(db)
@@ -3045,6 +3049,29 @@ async def test_his_prompt_names_who_helped_him_and_the_wisps_before_him(
     (prompt,) = prompts(ai)
     assert "Aria gave you medicine and cured your cold." in prompt.system
     assert "- WiSP v1 faded away as a Child after 3 days." in prompt.system
+
+
+async def test_his_prompt_tells_what_happens_in_the_episodes_he_watched(
+    bot: app.WispBot, ai: AsyncMock, poke: Press
+) -> None:
+    life = new_egg(1, START - timedelta(days=20))
+    life.phase = Phase.ALIVE
+    life.stage = life.peak_stage = Stage.TEEN
+    life.hatched_at = life.stage_started_at = START - timedelta(days=19)
+    life = await bot.lives.insert(GUILD_ID, life)
+    assert life.id is not None
+    await enroll(bot, FIRST)
+    await bot.gifts.record(
+        GUILD_ID, life.id, FIRST, WANTED_GIFT, True, START, stage=Stage.BABY
+    )
+    ai.return_value = "hi"
+
+    await poke()
+
+    (prompt,) = prompts(ai)
+    llama = TV_SHOWS[0]
+    assert f"- Llama Brain, episode 1: {llama.plots[0]}" in prompt.system
+    assert llama.plots[1] not in prompt.system
 
 
 # ---

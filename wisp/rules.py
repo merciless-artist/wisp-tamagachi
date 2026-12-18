@@ -699,12 +699,14 @@ GIFT_BY_LOOK: dict[str, Gift] = {
 class TvShow:
     """One of Myra's shows on Wisp's TV, watched while he is at one of `stages`.
 
-    `episodes` are its links in order, one for each of its stages.
+    `episodes` are its links in order, one for each of its stages. `plots`
+    say what happens in each episode, from Myra's quiz about them.
     """
 
     name: str
     stages: tuple[Stage, ...]
     episodes: tuple[str, ...]
+    plots: tuple[str, ...]
 
 
 # He watches one episode a stage, each bought with TV Shows (`WANTED_GIFT`):
@@ -718,6 +720,16 @@ TV_SHOWS: tuple[TvShow, ...] = (
             "https://www.youtube.com/watch?v=rpJkTXWM-dI",
             "https://www.youtube.com/shorts/XByD0w9P9lk",
         ),
+        (
+            "Frank is the one who is going to tell you that you are bad. "
+            "Llama Brain eats popcorn, and Llama smells flowers.",
+            "Llama Brain is sniffing flowers at the start of the song when he "
+            "sees the Blue Llama, who goes Clack Clack Clack. With Toot's "
+            "help, Llama Brain and the Blue Llama defeat an Angry Thunderstorm.",
+            "Llama Brain sings through the night and spreads joy and love "
+            'everywhere. The song goes "Ooh, wanna wanna, dreaming of dancing '
+            'with a llama."',
+        ),
     ),
     TvShow(
         "Zephyrine Show",
@@ -726,6 +738,18 @@ TV_SHOWS: tuple[TvShow, ...] = (
             "https://www.youtube.com/watch?v=51X9Rdz2PWk",
             "https://www.youtube.com/watch?v=CtvxQ09LqUY",
             "https://www.youtube.com/watch?v=7cv91dwBUo4",
+        ),
+        (
+            "Weirdo likes collecting and building shit, then breaking shit, "
+            "then figuring out how shit works. Weirdo's cat is named Zorgon, "
+            "and he wears a mean space ship costume made out of a salad bowl.",
+            "Weirdo used industrial (ballet) robots as her own personal "
+            "construction crew, and they built her smokin hot android bod. "
+            'The line everyone quotes is "Never underestimate the power of '
+            'sheer fucking ingenuity, darlin."',
+            "Mr. Roboto is playing in the abandoned space station. Zorgon is "
+            "probably tangled up in Zero Gravity Yarn. Zephyrine's space crew "
+            "is The World Crew: Weirdos of the World Unite.",
         ),
     ),
 )
