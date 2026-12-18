@@ -32,6 +32,10 @@ if TYPE_CHECKING:
 log = logging.getLogger("wisp")
 
 POKE_ID: Final = "wisp:poke"
+FEED_ID: Final = "wisp:feed"
+VAULT_ID: Final = "wisp:vault"
+PLAY_ID: Final = "wisp:play"
+VAULT_LABEL: Final = "ViiBR Vault"
 _OUTAGE_STREAK: Final = "ai"
 _CONTEXT: Final = "Wisp's AI voice"
 # Tries for a line that doesn't just parrot the chat back.
@@ -172,8 +176,47 @@ def poke_button(label: str = "Poke Wisp") -> "discord.ui.Button[discord.ui.View]
     )
 
 
+def feed_button() -> "discord.ui.Button[discord.ui.View]":
+    """The Feed WiSP button. Presses reach `FeedButton` by its custom id."""
+    return discord.ui.Button(
+        label="Feed WiSP", style=discord.ButtonStyle.success, custom_id=FEED_ID
+    )
+
+
+def vault_button(
+    label: str = "Shop the Vault",
+) -> "discord.ui.Button[discord.ui.View]":
+    """The Vault button. Presses reach `ShopButton` by its custom id."""
+    return discord.ui.Button(
+        label=label, style=discord.ButtonStyle.primary, custom_id=VAULT_ID
+    )
+
+
+def games_button() -> "discord.ui.Button[discord.ui.View]":
+    """The Games button. Presses reach `PlayButton` by its custom id."""
+    return discord.ui.Button(
+        label="Games", style=discord.ButtonStyle.primary, custom_id=PLAY_ID
+    )
+
+
+def house_view(*buttons: "discord.ui.Button[discord.ui.View]") -> discord.ui.View:
+    """A view of `buttons` in one row, for a post in Wisp's House.
+
+    Their custom ids are fixed, so they keep working after a restart.
+    """
+    view = discord.ui.View(timeout=None)
+    for button in buttons:
+        view.add_item(button)
+    return view
+
+
 def poke_view() -> discord.ui.View:
     """A view with just the Poke Wisp button, for posts in Wisp's House."""
-    view = discord.ui.View(timeout=None)
-    view.add_item(poke_button())
-    return view
+    return house_view(poke_button())
+
+
+def care_view() -> discord.ui.View:
+    """Every way to look after him at once: feed, poke, the Vault and games."""
+    return house_view(
+        feed_button(), poke_button(), vault_button(VAULT_LABEL), games_button()
+    )

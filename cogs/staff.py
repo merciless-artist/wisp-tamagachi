@@ -225,10 +225,11 @@ _MENU: Final[tuple[tuple[str, tuple[_Entry, ...]], ...]] = (
                 "his House posts.",
             ),
             _Entry(("beta",), "Open or close beta testing."),
+            _Entry(("polls",), "Poll votes there pay WC."),
             _Entry(
                 ("launch",),
-                "When his first real life starts here, and its name (like Beta). "
-                "Alone, it shows what's still missing.",
+                "When his first real life starts, and its name (like Beta). "
+                "Alone: what's still missing.",
             ),
             _Entry(("faq",), "Repost the FAQ thread after its pictures change."),
             _Entry(
@@ -243,7 +244,7 @@ _MENU: Final[tuple[tuple[str, tuple[_Entry, ...]], ...]] = (
             _Entry(
                 ("freeze", "unfreeze"), "Pause or restart his meters, chores and age."
             ),
-            _Entry(("begin",), "Start his next life when no button can be pressed."),
+            _Entry(("begin",), "Start his next life when no button works."),
             _Entry(("say",), "Post as WiSP, here or in a channel."),
             _Entry(("song",), "Post a song in Jam Space as WiSP."),
         ),
@@ -252,12 +253,12 @@ _MENU: Final[tuple[tuple[str, tuple[_Entry, ...]], ...]] = (
         "Members",
         (
             _Entry(("punish",), "Give their next offense and its ban."),
-            _Entry(("block",), "Ban them for good at once, for misusing his AI."),
+            _Entry(("block",), "Ban them for good, for misusing his AI."),
             _Entry(("unban",), "End their ban. Their offense count stays."),
             _Entry(("strip",), "Take WC away, never below 0."),
             _Entry(
                 ("resetname",),
-                "Clear their name and post a new name button in the House.",
+                "Clear their name and post a new name button.",
             ),
         ),
     ),
@@ -268,7 +269,7 @@ _MENU: Final[tuple[tuple[str, tuple[_Entry, ...]], ...]] = (
             # _Entry(("race",), "Start a real race now, outside the schedule."),
             # _Entry(("racetest",), "A test race: no ping, one racer is enough."),
             _Entry(("testlife",), "Play a test life on the real WiSP."),
-            _Entry(("testdrawing",), "WiSP draws one picture right here."),
+            _Entry(("testdrawing",), "WiSP draws a picture here."),
         ),
     ),
 )

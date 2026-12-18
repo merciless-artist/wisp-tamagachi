@@ -270,7 +270,8 @@ and `mp4s/`) are not committed.
   loses points, Wisp posts once in his House, whatever the number of meters:
   `♪ Wisp's meters dropped`, then a line for each, such as
   `・Health -8 (now 42): nobody fed him a track for 6 hours.` It says what
-  to do about it and links the track drop or the Status post. The number is
+  to do about it, links the track drop and carries the buttons that fill
+  those meters (Feed WiSP, Poke Wisp, Games). The number is
   what was really lost (never below Health 1 while he is sick). Nobody is
   pinged. A drop that kills him posts only the death.
 - **Receipts.** What you do to him says what it did where everyone can see:
@@ -387,8 +388,8 @@ where the command was used.
   "# Wisp just became a teen today! Go give him a birthday poke!", pinging
   everyone (he needs Mention @everyone there); leaving `#general` out
   turns that off. Setup also creates the Studio threads that are missing (see
-  Wisp's Studio). It also pins one Poke Wisp panel in the House: "♪ Poke Wisp"
-  with the Poke Wisp button. The panel shows Wisp's current picture (the egg,
+  Wisp's Studio). It also pins one panel in the House: "♪ Take care of Wisp"
+  with the Feed WiSP, Poke Wisp, ViiBR Vault and Games buttons. The panel shows Wisp's current picture (the egg,
   the coal egg or his stage), and the life loop swaps it when the picture
   changes. A rerun leaves a panel that still exists alone, pins it again or
   gives back its button if needed, and posts a new one if it was deleted.
@@ -418,6 +419,9 @@ where the command was used.
   set them, the starting values in `wisp/rules.py` apply. The rules post is
   also brought up to date on each server's first tick after a restart, so a
   new release's rules show without a command.
+- `!wisp polls #channel` sets the polls channel: a member's first vote in
+  each poll there pays 2 WC (`POLL_VOTE_POINTS`), counted on the Leaderboard,
+  for members who can feed him. Nothing is posted. `!wisp polls off` stops it.
 - `!wisp faq` (or `/wispadmin faq`) rebuilds the Wisp FAQ in place: it deletes
   Wisp's own FAQ pictures (one per question, or one per section from before)
   and rules post, posts them fresh and updates the table of contents. Run it
@@ -800,7 +804,8 @@ day also earns 1 Vault point, and the first 3 chats of the day fill his Wellbein
 (see His two meters).
 
 Poking: the Poke Wisp button pokes him at every stage. It is on the House's
-pinned panel, on its new-egg posts, on its nap and quiet posts (where he is
+pinned panel, on its lonely and Wellbeing-drop posts, on its new-egg posts,
+on its nap and quiet posts (where he is
 shown asleep; the nap post keeps it after the lights go off) and on
 `/wisp menu`. The House sees who poked him and his AI
 reaction (a pre-written line if the AI is down), which is usually a giggle,

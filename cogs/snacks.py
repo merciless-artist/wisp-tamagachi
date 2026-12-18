@@ -65,6 +65,7 @@ from cogs.players import (
     too_poor_text,
 )
 from cogs.rooms import RoomError, open_room
+from cogs.speech import FEED_ID, VAULT_ID, feed_button, vault_button
 from db.activity import InteractionKind
 from db.keepsakes import Keepsake
 from db.players import Player
@@ -126,8 +127,6 @@ if TYPE_CHECKING:
     from app import WispBot
 
 _NO_PING: Final = discord.AllowedMentions.none()
-_FEED_ID: Final = "wisp:feed"
-_VAULT_ID: Final = "wisp:vault"
 _SNACK_PACK_ID: Final = "wisp:snackpack"
 
 _NO_SNACKS: Final = (
@@ -1187,7 +1186,7 @@ async def wisp_feed(interaction: discord.Interaction["WispBot"]) -> None:
 
 class ShopButton(
     discord.ui.DynamicItem[discord.ui.Button["discord.ui.View"]],
-    template=re.compile(_VAULT_ID),
+    template=re.compile(VAULT_ID),
 ):
     """The Shop the Vault button, which opens the shop for whoever presses it.
 
@@ -1196,13 +1195,7 @@ class ShopButton(
     """
 
     def __init__(self, label: str = "Shop the Vault") -> None:
-        super().__init__(
-            discord.ui.Button(
-                label=label,
-                style=discord.ButtonStyle.primary,
-                custom_id=_VAULT_ID,
-            )
-        )
+        super().__init__(vault_button(label))
 
     @classmethod
     async def from_custom_id(
@@ -1478,7 +1471,7 @@ async def _offer_snacks(interaction: discord.Interaction) -> None:
 
 class FeedButton(
     discord.ui.DynamicItem[discord.ui.Button["discord.ui.View"]],
-    template=re.compile(_FEED_ID),
+    template=re.compile(FEED_ID),
 ):
     """The Feed WiSP button in `/wisp menu`, for every member who can
     feed Wisp.
@@ -1487,13 +1480,7 @@ class FeedButton(
     """
 
     def __init__(self) -> None:
-        super().__init__(
-            discord.ui.Button(
-                label="Feed WiSP",
-                style=discord.ButtonStyle.success,
-                custom_id=_FEED_ID,
-            )
-        )
+        super().__init__(feed_button())
 
     @classmethod
     async def from_custom_id(

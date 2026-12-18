@@ -15,6 +15,32 @@
   member, with Accept and Decline. `/wisp card` shows one card off.
 - **Numbers:** each copy has its own print number, so a card can't be faked.
 
+## 2026-12-18 (Coins for voting in polls)
+
+- **Asked:** Myra (decided Dec 2): 2 coins for voting in a poll in the polls
+  channel, once per poll.
+- **Votes:** a member's first vote in each poll in the polls channel pays
+  2 WC, which also counts on the Leaderboard. Changing the vote or picking a
+  second answer pays nothing more. Only members who can feed him are paid,
+  and he posts nothing in the polls channel.
+- **Staff:** `!wisp polls #channel` sets the channel; `!wisp polls off` stops
+  the pay. Nothing is paid until staff set it.
+
+## 2026-12-18 (Buttons out in the open)
+
+- **Asked:** Myra, Dec 12: "we need to have all the interaction buttons out
+  there... people arent gong to go hunt them down".
+- **House posts:** each post that asks for something now carries the button
+  that answers it. Hungry and fading: Feed WiSP. Lonely: Poke Wisp and Games
+  (with the Caretaker pings switch after them). His TV wish: ViiBR Vault.
+  "Wisp's meters dropped": Feed WiSP for Health, Poke Wisp and Games for
+  Wellbeing. The TV wish and the meters post say to use the buttons instead
+  of `/wisp menu`.
+- **The pinned House panel** has Feed WiSP, Poke Wisp, ViiBR Vault and Games
+  instead of Poke alone, and reads "Take care of Wisp". An older panel is
+  updated the next time staff run setup.
+- The button ids are unchanged, so old posts and `/wisp menu` keep working.
+
 ## 2026-12-18 (The winner)
 
 - **Asked:** Myra: the top of the Leaderboard when he says goodbye is the

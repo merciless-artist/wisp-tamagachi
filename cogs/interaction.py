@@ -7,7 +7,7 @@ so presses work after a restart and on menus posted long ago, and every
 press is answered only to the member who pressed it.
 """
 
-from typing import TYPE_CHECKING, Any, Final
+from typing import TYPE_CHECKING, Any
 
 import discord
 
@@ -17,13 +17,12 @@ from cogs.groups import require_guild, wisp
 from cogs.one_header import one_header
 from cogs.rhyme_duel import PlayButton
 from cogs.snacks import FeedButton, ShopButton, SnackPackButton
+from cogs.speech import VAULT_LABEL
 from cogs.viibeez import ViiBeeZButton
 from cogs.wisp_lunchbox import LunchboxButton
 
 if TYPE_CHECKING:
     from app import WispBot
-
-_VAULT_LABEL: Final = "ViiBR Vault"
 
 
 # ---
@@ -38,7 +37,7 @@ def interaction_lines() -> list[tuple[str, discord.ui.Item[Any]]]:
         ("Poke Wisp to earn Wisp Coins!", PokeButton("Poke")),
         (
             "Visit the ViiBR Vault to buy presents and vanity roles!",
-            ShopButton(_VAULT_LABEL),
+            ShopButton(VAULT_LABEL),
         ),
         (
             "Check your Snack Pack items here or check your personal storage locker",
