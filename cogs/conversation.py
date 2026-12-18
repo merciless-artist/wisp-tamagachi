@@ -36,12 +36,13 @@ from cogs.players import (
     say_privately,
 )
 from cogs.speech import POKE_ID, ai_reply, dances, expressions, poke_button
-from cogs.staff import is_command
+from cogs.staff import is_command, is_known_staff
 from db.players import Player
 from wisp.bond import tier_for
 from wisp.chores import is_napping
 from wisp.disclaimer import DISCLAIMER
 from wisp.life import Life, Sickness, mood, sickness
+from wisp.limits import Verdict, limit_line
 from wisp.lines import Moment
 from wisp.rules import (
     CHIME_IN_CHANCE,
@@ -50,6 +51,7 @@ from wisp.rules import (
     TALK_COOLDOWN,
     VISION_EMBED_WAIT,
     VISION_TYPES,
+    WAIT_REACTION,
 )
 from wisp.story import life_story, member_ids, past_lives
 from wisp.text import channel_or, count, meter_receipt, strip_emoji
@@ -471,8 +473,12 @@ class Conversation(commands.Cog):
         """Answer someone talking to Wisp, as his stage allows.
 
         The first time a member talks to him, the AI disclaimer comes first.
-        A member answered or poked through within TALK_COOLDOWN gets nothing. A
-        failure to post is reported in the House. The time from receiving the
+        A member answered or poked through within TALK_COOLDOWN gets only
+        WAIT_REACTION on their message, so they know to wait a moment. One
+        held back by a limit (`AIGate`) is told so in his voice now and then;
+        otherwise a minute limit gets WAIT_REACTION and a daily one nothing.
+        Only the first `chat_chars` of the message reach his AI. A failure to
+        post is reported in the House. The time from receiving the
         message to posting the answer is logged.
         """
         life = await self.bot.lives.current(guild.id)
@@ -490,10 +496,23 @@ class Conversation(commands.Cog):
                     guild, _CONTEXT, error, where=message.channel
                 )
         if not self.bot.talk.take_turn(guild.id, player.user_id, now):
+            await self._react_wait(message, guild)
             return
         if is_napping(life):
             await self._snore(message, guild, life)
             return
+        limits = await self.bot.limits(guild.id)
+        found = self.bot.ai_gate.claim(
+            guild.id,
+            player.user_id,
+            now,
+            limits,
+            staff=await is_known_staff(self.bot, message.author),
+        )
+        if found is not Verdict.OK:
+            await self._hold_back(message, guild, level, found, now)
+            return
+        text = text[: limits.chat_chars]
         credited = False
         try:
             credited = (
@@ -515,6 +534,36 @@ class Conversation(commands.Cog):
             await _meet_after_chat(
                 self.bot, guild.id, guild, message.author, _CONTEXT, message.channel
             )
+
+    async def _hold_back(
+        self,
+        message: discord.Message,
+        guild: discord.Guild,
+        level: Talk,
+        found: Verdict,
+        now: datetime,
+    ) -> None:
+        """Tell a member a limit stops his answer, unless they were just told.
+
+        A limit for today is told once a day, any other at most once per
+        NUDGE_GAP (see `AIGate.should_tell`); otherwise he says nothing.
+        """
+        if not self.bot.ai_gate.should_tell(guild.id, message.author.id, found, now):
+            if not found.for_today:
+                await self._react_wait(message, guild)
+            return
+        line = limit_line(found, self.bot.talk.rng, egg=level is Talk.EGG)
+        try:
+            await _reply(self.bot, message, line)
+        except discord.HTTPException as error:
+            await self.bot.report_error(guild, _CONTEXT, error, where=message.channel)
+
+    async def _react_wait(self, message: discord.Message, guild: discord.Guild) -> None:
+        """Put WAIT_REACTION on a message he skipped; a failure is only reported."""
+        try:
+            await message.add_reaction(WAIT_REACTION)
+        except discord.HTTPException as error:
+            await self.bot.report_error(guild, _CONTEXT, error, where=message.channel)
 
     async def _snore(
         self, message: discord.Message, guild: discord.Guild, life: Life
@@ -636,6 +685,9 @@ class Conversation(commands.Cog):
             return
         if not self._chime_in_due(guild.id, now):
             return
+        limits = await self.bot.limits(guild.id)
+        if self.bot.ai_gate.claim(guild.id, None, now, limits) is not Verdict.OK:
+            return
         self._chimed_at[guild.id] = now
         track_drop = await _track_drop(self.bot, guild)
         async with moody_round(self.bot, guild.id, life, now, self.rng) as drawn:
@@ -657,7 +709,7 @@ class Conversation(commands.Cog):
                 moody_phrase=None if drawn is None else drawn.phrase.text,
             )
             reply = await ai_reply(
-                self.bot, guild, prompt, [line.text for line in chat]
+                self.bot, guild, prompt, [line.text for line in chat], light=True
             )
             if reply is None:
                 return
@@ -693,7 +745,9 @@ async def _poke(interaction: discord.Interaction) -> None:
     why privately. A poke on a napping Wisp wakes him cranky: it earns no
     credit and he answers waking up, with his stage's annoyed gif (the nap
     picture when there is none). Any other reaction carries `talk_image`'s
-    picture. The time from the press to the House post is logged.
+    picture. A poke past a limit (`AIGate`) still counts, but he reacts only
+    to say so, now and then; otherwise the post has no words from him. The
+    time from the press to the House post is logged.
     """
     received = time.monotonic()
     await interaction.response.defer(ephemeral=True, thinking=True)
@@ -738,7 +792,19 @@ async def _poke(interaction: discord.Interaction) -> None:
         flavor = PokeFlavor.WOKE_UP
     talk.stir(guild_id, now)
     name = player.name or user.display_name
-    reaction = await _reaction(interaction, life, level, player, name, flavor, now)
+    found = bot.ai_gate.claim(
+        guild_id,
+        user.id,
+        now,
+        await bot.limits(guild_id),
+        staff=await is_known_staff(bot, user),
+    )
+    if found is Verdict.OK:
+        reaction = await _reaction(interaction, life, level, player, name, flavor, now)
+    elif bot.ai_gate.should_tell(guild_id, user.id, found, now):
+        reaction = limit_line(found, talk.rng, egg=level is Talk.EGG)
+    else:
+        reaction = ""
     poked = "the egg" if level is Talk.EGG else "Wisp"
     image = (
         wake_video(life.stage, talk.rng)
@@ -749,10 +815,11 @@ async def _poke(interaction: discord.Interaction) -> None:
     )
     counted = _poke_counted(credit, level)
     tally = _poke_tally(credit) if counted else ""
+    said = f"\n{reaction}" if reaction else ""
     await post_in_house(
         bot,
         guild_id,
-        f"♪ <@{user.id}> poked {poked}{tally}\n{reaction}",
+        f"♪ <@{user.id}> poked {poked}{tally}{said}",
         image,
         ping=user.id,
     )
@@ -835,7 +902,9 @@ async def _reaction(
         poked=flavor,
         track_drop=track_drop is not None,
     )
-    reply = await ai_reply(bot, interaction.guild, prompt, [line.text for line in chat])
+    reply = await ai_reply(
+        bot, interaction.guild, prompt, [line.text for line in chat], light=True
+    )
     if reply is not None:
         if level is not Talk.EGG:
             await bot.wisp_lunchbox.record_expressions(guild_id, reply.expressions)

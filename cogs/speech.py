@@ -57,8 +57,13 @@ async def ai_reply(
     guild: discord.Guild | None,
     prompt: Prompt,
     heard: Sequence[str] = (),
+    *,
+    light: bool = False,
 ) -> Reply | None:
     """Ask Wisp's AI voice for a line, cleaned for posting.
+
+    A `light` line, such as a poke's reaction or a chime-in, asks the chain's
+    light providers first (see `AIChain.order`).
 
     A line that only parrots one of the `heard` lines back (see
     `wisp.voice.echoes`) is asked for once more, then dropped.
@@ -68,7 +73,11 @@ async def ai_reply(
     """
     for _ in range(_ECHO_TRIES):
         try:
-            raw = await bot.ai.complete(prompt)
+            raw = await (
+                bot.ai.complete(prompt, light=True)
+                if light
+                else bot.ai.complete(prompt)
+            )
         except AllProvidersFailed as error:
             await _report_outage(bot, guild, error)
             return None

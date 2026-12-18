@@ -830,6 +830,42 @@ AI_MAX_OUTPUT_TOKENS = 1024
 AI_MAX_CHARS = 600
 
 # ---
+# Limits (staff can change any of these per server with !wisp limits)
+# ---
+
+# His AI runs on free tiers, so the whole chain's daily allowance is shared by
+# everyone. Each Groq, Gemini and SambaNova model has its own small allowance
+# (Groq's is its daily token cap, about 60 to 100 of his replies a model) and
+# OpenRouter's free models share 50; together that is at least about 400
+# replies a day. These keep a day's AI under that with room to spare, and stop
+# a few chatty members using up everyone's Wisp. Staff are never limited.
+AI_PER_MEMBER_DAY = 35
+AI_PER_SERVER_DAY = 350
+# The chain can take roughly 30 to 40 replies a minute across its providers
+# before most of them start refusing, so a busy House stays well under that.
+AI_PER_SERVER_MINUTE = 20
+# Mentions and pokes one member may get AI answers for in a minute.
+AI_PER_MEMBER_MINUTE = 6
+# The window the per-minute limits count over.
+AI_MINUTE = timedelta(minutes=1)
+# The biggest number staff may set a limit to.
+LIMIT_MAX = 100_000
+# How much of a message his AI reads; the rest is never sent.
+CHAT_INPUT_CHARS = 600
+# The same button pressed again by the same member inside this gap is ignored.
+BUTTON_GAP = timedelta(seconds=1.5)
+# A member's presses on any of his buttons in BUTTON_WINDOW, past which the
+# rest are ignored until the window has passed.
+BUTTON_BURST = 8
+BUTTON_WINDOW = timedelta(seconds=10)
+# Past this many remembered presses, the old ones are dropped.
+PRESSES_KEPT = 10_000
+# Between a member's Rhyme Duel starts.
+GAME_GAP = timedelta(seconds=30)
+# A "slow down" note goes to a member at most this often.
+NUDGE_GAP = timedelta(minutes=1)
+
+# ---
 # Pictures
 # ---
 
@@ -870,6 +906,8 @@ DRAWING_FILE_NAME = "wisp_drawing.jpg"
 # ---
 
 TALK_COOLDOWN = timedelta(seconds=4)
+# Wisp's reaction on a message he skipped for going too fast: wait a moment.
+WAIT_REACTION: Final = "\N{HOURGLASS WITH FLOWING SAND}"
 BOARD_NOTICE_LIFETIME = timedelta(seconds=8)
 EGG_LINE_CHARS = 120
 CHIME_IN_CHANCE = 0.04
@@ -880,11 +918,11 @@ MOOD_TALK_PICTURE_CHANCE = 0.35
 # The chance his answer to a mention or a poke shows a sick picture while he is
 # sick; otherwise that answer has no picture at all.
 SICK_TALK_PICTURE_CHANCE = 0.35
-CONTEXT_LINES = 12
+CONTEXT_LINES = 10
 CONTEXT_LINE_CHARS = 300
 NOTES_KEPT = 8
 NOTE_MAX_CHARS = 200
-LIFE_STORY_ENTRIES = 20
+LIFE_STORY_ENTRIES = 12
 PAST_LIVES_REMEMBERED = 5
 
 # ---

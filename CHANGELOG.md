@@ -1,5 +1,31 @@
 # Changelog
 
+## 2026-12-17 (Rate limits and chat limits)
+
+- **Asked:** Myra: set up rate limits and chat limits before Beta goes to the
+  big server. Cost isn't the worry (his AI is free tiers); not draining the
+  chain in one day, and fairness between players, are. No canned lines at
+  the cap: he says he's tired once, then stays quiet for that member.
+- **His AI:** each member gets 35 AI answers a UTC day, the server 350, at
+  most 20 a minute server-wide and 6 a minute per member. Mentions, pokes and
+  chime-ins all count. Past a daily cap he says (once a day) he's talked out,
+  come back tomorrow; past a minute cap he says slow down or "everyone's
+  talking at once" (at most once a minute); otherwise he's quiet. A poke past
+  the cap still counts, just without his AI reaction.
+- **Cheaper calls:** pokes and chime-ins ask Gemini Flash-Lite first, the
+  free model with the biggest daily allowance. His prompt keeps the last 10
+  House lines (was 12) and 12 story entries (was 20), so each reply uses
+  fewer of Groq's daily tokens.
+- **Input:** his AI reads only the first 600 characters of a message.
+- **Too fast:** a mention he skips because it came within 4 s of his last
+  answer to that member (or past a minute limit, after the one slow-down
+  line) gets a ⏳ reaction, so they know to wait a moment.
+- **Buttons:** the same button again inside 1.5 s, or more than 8 presses in
+  10 s, is quietly ignored, with a private "Easy there!" now and then.
+- **Games:** 30 s between one member's Rhyme Duel starts.
+- **Staff:** never limited. `!wisp limits` shows the limits and today's AI
+  use; `!wisp limits set <name> <number>` and `!wisp limits reset <name|all>`
+  change them per server. Counts start over at midnight UTC and on restart.
 ## 2026-12-17 (Simple feed receipts and the AI disclaimer)
 
 - **Asked:** Myra: drop the canned lines on track drop receipts (they didn't

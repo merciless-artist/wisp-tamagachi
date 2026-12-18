@@ -45,6 +45,7 @@ _DEFINITIONS: dict[str, str] = {
         hall_thread_id BIGINT NULL,
         hall_message_id BIGINT NULL,
         hall_title_message_id BIGINT NULL,
+        limits_json TEXT NULL,
         launch_at DATETIME NULL,
         first_life_name VARCHAR(40) NULL,
         PRIMARY KEY (guild_id)
@@ -415,6 +416,7 @@ _ADDED_COLUMNS: dict[str, dict[str, str]] = {
         "hall_thread_id": "BIGINT NULL",
         "hall_message_id": "BIGINT NULL",
         "hall_title_message_id": "BIGINT NULL",
+        "limits_json": "TEXT NULL",
         "launch_at": "DATETIME NULL",
         "first_life_name": "VARCHAR(40) NULL",
     },

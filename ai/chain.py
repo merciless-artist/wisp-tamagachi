@@ -53,6 +53,8 @@ GPT_OSS_OPTIONS: Mapping[str, Any] = {"reasoning_effort": "low"}
 GEMINI_CUT_OFF = "MAX_TOKENS"
 CHAT_CUT_OFF = "length"
 CUT_OFF_REASON = "cut off at the token limit"
+# Providers whose names carry this answer light calls first.
+LIGHT_MODEL_MARK = "flash-lite"
 
 # ---
 # Errors
@@ -245,13 +247,28 @@ class AIChain(SessionOwner):
         self,
         providers: Sequence[Provider],
         clock: Callable[[], float] = time.monotonic,
+        light_first: Sequence[str] = (),
     ) -> None:
         super().__init__(AI_TIMEOUT)
         self.providers = tuple(providers)
+        self.light_first = tuple(light_first)
         self._clock = clock
         self._cooling_until: dict[str, float] = {}
 
-    async def complete(self, prompt: Prompt) -> str:
+    def order(self, *, light: bool = False) -> tuple[Provider, ...]:
+        """The providers in the order they are asked.
+
+        A light call, such as a poke's reaction or a chime-in, asks the
+        `light_first` providers first, so the scarcer free allowances higher
+        up the chain are kept for members talking to him.
+        """
+        if not light or not self.light_first:
+            return self.providers
+        first = [p for p in self.providers if p.name in self.light_first]
+        rest = [p for p in self.providers if p.name not in self.light_first]
+        return (*first, *rest)
+
+    async def complete(self, prompt: Prompt, *, light: bool = False) -> str:
         """Return the first provider's answer; raise AllProvidersFailed if none.
 
         If every provider is cooling down, it fails at once without asking any
@@ -264,7 +281,7 @@ class AIChain(SessionOwner):
         now = self._clock()
         ready = [
             provider
-            for provider in self.providers
+            for provider in self.order(light=light)
             if self._cooling_until.get(provider.name, 0.0) <= now
         ]
         if not ready:
@@ -325,7 +342,9 @@ def chain_from_config() -> AIChain:
     has its own daily allowance. Then the Gemini models (also one allowance
     each), NVIDIA, SambaNova and OpenRouter, whose free models all share one
     small allowance. Cloudflare is left out on purpose: its free allowance is
-    kept for Wisp's drawings.
+    kept for Wisp's drawings. Gemini's Flash-Lite models, which have the
+    biggest free daily allowance, are asked first on light calls (see
+    `AIChain.order`).
     """
     providers: list[Provider] = []
     if config.GROQ_API_KEY and config.GROQ_MODEL:
@@ -401,4 +420,7 @@ def chain_from_config() -> AIChain:
                 ELECTRONHUB_OPTIONS,
             )
         )
-    return AIChain(providers)
+    light_first = [
+        provider.name for provider in providers if LIGHT_MODEL_MARK in provider.name
+    ]
+    return AIChain(providers, light_first=light_first)

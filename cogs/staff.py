@@ -231,6 +231,10 @@ _MENU: Final[tuple[tuple[str, tuple[_Entry, ...]], ...]] = (
                 "Alone, it shows what's still missing.",
             ),
             _Entry(("faq",), "Repost the FAQ thread after its pictures change."),
+            _Entry(
+                ("limits",),
+                "His chat limits and today's AI use.",
+            ),
         ),
     ),
     (
