@@ -19,7 +19,7 @@ from discord.ext import commands
 import app
 from cogs import faq, feeding, groups, pictures, studio
 from cogs.assets import ASSETS_DIR as REAL_ASSETS_DIR
-from cogs.speech import POKE_ID
+from cogs.speech import FEED_ID, PLAY_ID, POKE_ID, VAULT_ID, poke_view
 from cogs.studio import (
     HOUSE_PANEL,
     StudioError,
@@ -1736,20 +1736,20 @@ def test_table_of_contents_fits_one_message() -> None:
 # ---
 
 
-def has_poke_button(message: MagicMock) -> bool:
+def has_care_buttons(message: MagicMock) -> bool:
     return [
         child.custom_id for row in message.components for child in row.children
-    ] == [POKE_ID]
+    ] == [FEED_ID, POKE_ID, VAULT_ID, PLAY_ID]
 
 
-async def test_setup_posts_and_pins_the_poke_panel_in_the_house(
+async def test_setup_posts_and_pins_the_care_panel_in_the_house(
     bot: app.WispBot, server: FakeServer
 ) -> None:
     await run_setup(bot, server)
 
     (panel,) = panels(server)
     assert panel.pinned
-    assert has_poke_button(panel)
+    assert has_care_buttons(panel)
     assert panel.sent_kwargs["allowed_mentions"].to_dict() == (
         discord.AllowedMentions.none().to_dict()
     )
@@ -1817,7 +1817,7 @@ async def test_a_rerun_leaves_the_panel_alone(
     assert (await bot.settings.get(GUILD_ID)).house_panel_message_id == panel.id
 
 
-async def test_a_rerun_pins_the_panel_again_and_gives_back_its_button(
+async def test_a_rerun_pins_the_panel_again_and_gives_back_its_buttons(
     bot: app.WispBot, server: FakeServer
 ) -> None:
     await run_setup(bot, server)
@@ -1829,7 +1829,21 @@ async def test_a_rerun_pins_the_panel_again_and_gives_back_its_button(
 
     assert panels(server) == [panel]
     assert panel.pinned
-    assert has_poke_button(panel)
+    assert has_care_buttons(panel)
+
+
+async def test_an_older_poke_only_panel_gets_every_care_button(
+    bot: app.WispBot, server: FakeServer
+) -> None:
+    await run_setup(bot, server)
+    (panel,) = panels(server)
+    panel.components = button_rows(poke_view())
+
+    await run_setup(bot, server)
+
+    assert panels(server) == [panel]
+    assert has_care_buttons(panel)
+    assert panel.edit.await_args.kwargs["content"] == HOUSE_PANEL
 
 
 async def test_a_deleted_panel_is_posted_again(

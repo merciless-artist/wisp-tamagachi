@@ -41,6 +41,7 @@ from cogs.players import (
     say_privately,
 )
 from cogs.slots import SlotsButton
+from cogs.speech import PLAY_ID, games_button
 from cogs.staff import is_known_staff
 from cogs.vault import refresh_vault
 from db.activity import InteractionKind
@@ -73,7 +74,6 @@ if TYPE_CHECKING:
 
 _NO_PING: Final = discord.AllowedMentions.none()
 _CUT: Final = "..."
-_PLAY_ID: Final = "wisp:play"
 _RHYME_DUEL_ID: Final = "wisp:play:rhyme"
 _PICK_A_GAME: Final = "♪ Pick a game to play with Wisp."
 
@@ -566,7 +566,7 @@ async def _offer_games(interaction: discord.Interaction) -> None:
 
 class PlayButton(
     discord.ui.DynamicItem[discord.ui.Button["discord.ui.View"]],
-    template=re.compile(_PLAY_ID),
+    template=re.compile(PLAY_ID),
 ):
     """The Games button in `/wisp menu`; it opens the games menu privately.
 
@@ -574,13 +574,7 @@ class PlayButton(
     """
 
     def __init__(self) -> None:
-        super().__init__(
-            discord.ui.Button(
-                label="Games",
-                style=discord.ButtonStyle.primary,
-                custom_id=_PLAY_ID,
-            )
-        )
+        super().__init__(games_button())
 
     @classmethod
     async def from_custom_id(

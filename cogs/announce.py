@@ -19,9 +19,17 @@ from cogs.assets import (
     moment_image,
     mood_image,
 )
-from cogs.groups import MENU
 from cogs.pictures import Picture, art_kwargs, life_image, sick_image
-from cogs.speech import ai_reply, poke_view
+from cogs.speech import (
+    VAULT_LABEL,
+    ai_reply,
+    feed_button,
+    games_button,
+    house_view,
+    poke_button,
+    poke_view,
+    vault_button,
+)
 from cogs.studio import (
     StudioError,
     help_ping_role,
@@ -77,7 +85,7 @@ _DROP_REASONS: Final = {
     Meter.HEALTH: "nobody fed him a track for {span}. Drop a track in {drop}.",
     Meter.WELLBEING: (
         "nobody chatted, played or poked him, or gave him a snack or gift, "
-        "for {span}. Talk to him here or use {buttons}."
+        "for {span}. Talk to him here or use the buttons below."
     ),
 }
 _GENERAL_NEWS: Final = (
@@ -87,6 +95,10 @@ _PING_EVERYONE: Final = discord.AllowedMentions(everyone=True, users=False, role
 _GENERAL_CONTEXT: Final = "sharing Wisp's new stage in general chat"
 # Events whose House post calls the Caretakers (the helper role) to come help.
 _CALLS_CARETAKERS: Final = frozenset({EventKind.LONELY})
+# Events whose House post carries the buttons that answer it: feeding fills
+# his Health, a poke or a game his Wellbeing.
+_FEED_EVENTS: Final = frozenset({EventKind.HUNGRY, EventKind.FADING})
+_COMPANY_EVENTS: Final = frozenset({EventKind.LONELY})
 _TV_WISH_CONTEXT: Final = "asking for Wisp's TV"
 _STAGE_KEEPSAKES: Final = {
     Stage.CHILD: KeepsakeKind.FIRST_SPARK,
@@ -436,11 +448,11 @@ async def post_events(bot: "WispBot", guild_id: int, events: list[Event]) -> Non
             else None
         )
         text = _line(bot, moment, life, event)
-        switch = None
+        buttons = _answer_view(event.kind)
         if role_id is not None:
             text = f"<@&{role_id}> {text}"
-            switch = with_caretaker_pings()
-        await house.say(text, _image_for(event), switch, ping_role=role_id)
+            buttons = with_caretaker_pings(buttons)
+        await house.say(text, _image_for(event), buttons, ping_role=role_id)
         if event.kind in _NEW_STAGE and guild_id not in bot.test_runs:
             await _tell_general(bot, guild_id, event)
         if (kind := _milestone(event)) is not None:
@@ -451,7 +463,35 @@ async def post_events(bot: "WispBot", guild_id: int, events: list[Event]) -> Non
         await _ask_for_tv(bot, guild_id, house, life)
     if drops and not is_over(life):
         settings = await bot.settings.get(guild_id)
-        await house.say(meter_drops_text(drops, settings.tracks_channel_id))
+        await house.say(
+            meter_drops_text(drops, settings.tracks_channel_id),
+            view=_drops_view(drops),
+        )
+
+
+def _answer_view(kind: EventKind) -> discord.ui.View | None:
+    """The buttons that answer an event's House post, or None when it has none.
+
+    Members should never have to hunt for them: a hungry or fading Wisp gets
+    Feed WiSP, a lonely one Poke Wisp and Games.
+    """
+    if kind in _FEED_EVENTS:
+        return house_view(feed_button())
+    if kind in _COMPANY_EVENTS:
+        return house_view(poke_button(), games_button())
+    return None
+
+
+def _drops_view(drops: list[Event]) -> discord.ui.View:
+    """The buttons that fill the meters that dropped: Feed WiSP for Health,
+    Poke Wisp and Games for Wellbeing."""
+    dropped = {drop.meter for drop in drops}
+    buttons = []
+    if Meter.HEALTH in dropped:
+        buttons.append(feed_button())
+    if Meter.WELLBEING in dropped:
+        buttons += [poke_button(), games_button()]
+    return house_view(*buttons)
 
 
 # ---
@@ -484,16 +524,18 @@ async def _ask_for_tv(bot: "WispBot", guild_id: int, house: _House, life: Life) 
         wish = bot.lines.pick(Moment.EPISODE_WISH, mood(life))
         how = (
             f"♪ Wisp wants episode {episode.number} of {episode.show.name}. "
-            f"Give him {named(tv)} with the Vault button in {MENU} to play it."
+            f"Give him {named(tv)} with the {VAULT_LABEL} button to play it."
         )
     else:
         wish = bot.lines.pick(Moment.TV_WISH, mood(life))
         how = (
-            f"♪ Wisp wants {named(tv)}. Give them to him with the Vault button "
-            f"in {MENU} and he keeps them for sure."
+            f"♪ Wisp wants {named(tv)}. Give them to him with the {VAULT_LABEL} "
+            "button and he keeps them for sure."
         )
     text = f"{wish}\n{how}"
-    await house.say(text, gift_art(tv, life.stage))
+    await house.say(
+        text, gift_art(tv, life.stage), house_view(vault_button(VAULT_LABEL))
+    )
 
 
 # ---
@@ -517,13 +559,11 @@ def meter_drops_text(
     """One House post naming every meter that dropped in a tick, and why.
 
     The track drop is a channel link when staff set it and plain words when
-    not; the buttons are `/wisp menu`. The numbers are whole, rounded as the card's
-    bars round them, and the loss is the difference of the shown numbers.
+    not; the buttons are under the post (`_drops_view`). The numbers are whole,
+    rounded as the card's bars round them, and the loss is the difference of
+    the shown numbers.
     """
-    where = {
-        "drop": channel_or("the track drop", tracks_channel_id),
-        "buttons": MENU,
-    }
+    where = {"drop": channel_or("the track drop", tracks_channel_id)}
     lengths = {Meter.HEALTH: HEALTH_STRETCH, Meter.WELLBEING: WELLBEING_STRETCH}
     lines = [_DROPS_TITLE]
     for drop in drops:
