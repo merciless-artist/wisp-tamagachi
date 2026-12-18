@@ -154,9 +154,9 @@ def test_the_other_languages_go_under_english_as_small_lines() -> None:
         [Language.FR, Language.ES], lambda text: text.tie.format(tags="T")
     )
     assert line == (
-        "♪ It's a tie between T! Wisp flips his coin.\n"
-        "-# ♪ ¡Empate entre T! Wisp lanza su moneda.\n"
-        "-# ♪ Égalité entre T ! Wisp lance sa pièce."
+        "♪ It's a tie between T! WiSP flips his coin.\n"
+        "-# ♪ ¡Empate entre T! WiSP lanza su moneda.\n"
+        "-# ♪ Égalité entre T ! WiSP lance sa pièce."
     )
 
 

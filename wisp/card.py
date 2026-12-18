@@ -36,8 +36,8 @@ from wisp.text import SPACER, Frame, channel_or, count, round_half_up, timestamp
 # Layout
 # ---
 
-_TITLE: Final = "Wisp stats"
-_WAITING: Final = "No Wisp right now. Waiting for staff to begin again."
+_TITLE: Final = "WiSP stats"
+_WAITING: Final = "No WiSP right now. Waiting for staff to begin again."
 _RIGHT_NOW: Final = "Right now"
 _TODAY: Final = "Today"
 _LONELY: Final = "lonely: chat, play, poke or give him a snack or gift"

@@ -79,7 +79,7 @@ ASSETS = Path(__file__).resolve().parent.parent / "ASSETS"
 KEEP = 0.0
 PASS = 0.99
 BOOK = GIFT_BY_KEY["book_red"]
-GIVE = "Give Wisp a gift"
+GIVE = "Give WiSP a gift"
 LONG_EMOJI = "<a:" + "e" * 23 + ":" + "1" * 19 + ">"
 # Without the style's emojis uploaded, every menu is plain text.
 FRAME = UNICODE_FRAME
@@ -257,7 +257,7 @@ def gave(gift: str, earlier_gifts: int = 0) -> str:
     """The receipt line for a gift given after `earlier_gifts` others today."""
     now = rules.WELLBEING_START + (earlier_gifts + 1) * rules.WELLBEING_PER_GIFT
     return (
-        f"♪ You gave Wisp {gift}. "
+        f"♪ You gave WiSP {gift}. "
         f"Wellbeing +{rules.WELLBEING_PER_GIFT} (now {now:.0f})."
     )
 
@@ -267,7 +267,7 @@ def posted(user_id: int, gift: str, bond: int = 0, earlier_gifts: int = 0) -> st
     now = rules.WELLBEING_START + (earlier_gifts + 1) * rules.WELLBEING_PER_GIFT
     kept = f" ・ bond +{bond}" if bond else ""
     return (
-        f"♪ <@{user_id}> gave Wisp {gift} ・ "
+        f"♪ <@{user_id}> gave WiSP {gift} ・ "
         f"Wellbeing +{rules.WELLBEING_PER_GIFT} (now {now:.0f}){kept}"
     )
 
@@ -526,7 +526,7 @@ def test_the_tv_line_names_the_show_and_episode_over_its_link() -> None:
     assert episode is not None
 
     assert tv_line(episode) == (
-        "♪ Now on Wisp's TV: Llama Brain, episode 2\n"
+        "♪ Now on WiSP's TV: Llama Brain, episode 2\n"
         "https://www.youtube.com/watch?v=rpJkTXWM-dI"
     )
 
@@ -737,7 +737,7 @@ async def test_a_kept_gift_leaves_the_vault_and_gives_bond_and_growth(
     )
     reply = edited(interaction)
     assert reply.startswith(
-        f"{gave('a Blue Alien Doll')}\n♪ Wisp kept your Blue Alien Doll"
+        f"{gave('a Blue Alien Doll')}\n♪ WiSP kept your Blue Alien Doll"
     )
     assert FRAME.note(f"wisp coins: {100 - rules.GIFT_COST}") in reply.splitlines()
     assert "alien_blue" not in await offered(bot)
@@ -785,7 +785,7 @@ async def test_a_passed_gift_stays_in_stock_and_still_costs(
     assert "file" not in kwargs
     assert edited(interaction).startswith(
         f"{gave('a Mimitchi')}\n"
-        "♪ Wisp passed on your Mimitchi. It's back in the Vault."
+        "♪ WiSP passed on your Mimitchi. It's back in the Vault."
     )
     now = discord.utils.utcnow()
     assert await bot.activity_log.people_since(GUILD_ID, now - timedelta(hours=1))
@@ -808,7 +808,7 @@ async def test_a_gift_kept_while_he_naps_gets_a_sleepy_line(
 
     text, _kwargs = house_post(server)
     head, said = text.split("\n")[:2]
-    assert head.startswith(f"♪ <@{USER_ID}> gave Wisp a Blue Alien Doll ・ Wellbeing")
+    assert head.startswith(f"♪ <@{USER_ID}> gave WiSP a Blue Alien Doll ・ Wellbeing")
     assert said == f"[{moment}]"
     pick.assert_called_once_with(
         moment, Mood.HAPPY, name="Member1", gift="Blue Alien Doll"
@@ -895,7 +895,7 @@ async def test_a_gift_from_another_stage_is_refused_and_costs_nothing(
     interaction = await give(bot, "alien_blue", select=select)
 
     text, selects = shown(interaction)
-    assert text.startswith("♪ Alien Dolls are for when Wisp is a Baby.\n")
+    assert text.startswith("♪ Alien Dolls are for when WiSP is a Baby.\n")
     assert "tama_nano" in [option.value for option in gift_select(selects).options]
     assert await balance(bot) == 100
     server.house.send.assert_not_awaited()
@@ -911,7 +911,7 @@ async def test_a_gift_he_kept_meanwhile_is_refused(
     interaction = await give(bot, "alien_blue", OTHER_USER_ID, select=select)
 
     text, _ = shown(interaction)
-    assert text.startswith("♪ Wisp already has the Blue Alien Doll.\n")
+    assert text.startswith("♪ WiSP already has the Blue Alien Doll.\n")
     assert await balance(bot, OTHER_USER_ID) == 100
     assert server.house.send.await_count == 1
 
@@ -937,7 +937,7 @@ async def test_after_two_kept_gifts_he_is_full_for_the_day(
         "users": [OTHER_USER_ID],
     }
     assert edited(interaction).startswith(
-        f"{gave('a Purple Alien Doll', 2)}\n♪ Wisp already kept his gifts for today. "
+        f"{gave('a Purple Alien Doll', 2)}\n♪ WiSP already kept his gifts for today. "
         "Your Purple Alien Doll is back in the Vault."
     )
     assert cast(FixedRandom, cog.rng).rolls == 2
@@ -1033,8 +1033,8 @@ async def test_members_who_cannot_feed_cannot_give(
     interaction = await give(bot, "alien_blue", roles=())
 
     assert edited(interaction).startswith(
-        "♪ Wisp can't take that from you: you don't have a role that can feed "
-        f"Wisp: <@&{QUALIFYING_ROLE}>."
+        "♪ WiSP can't take that from you: you don't have a role that can feed "
+        f"WiSP: <@&{QUALIFYING_ROLE}>."
     )
     assert await balance(bot) == 100
     server.house.send.assert_not_awaited()
@@ -1043,9 +1043,9 @@ async def test_members_who_cannot_feed_cannot_give(
 @pytest.mark.parametrize(
     ("phase", "reason"),
     [
-        (Phase.EGG, "♪ Wisp isn't hatched yet. Gifts have to wait until he is."),
-        (Phase.HATCHING, "♪ Wisp isn't hatched yet. Gifts have to wait until he is."),
-        (Phase.DEAD, "♪ Wisp isn't alive right now, so gifts have to wait."),
+        (Phase.EGG, "♪ WiSP isn't hatched yet. Gifts have to wait until he is."),
+        (Phase.HATCHING, "♪ WiSP isn't hatched yet. Gifts have to wait until he is."),
+        (Phase.DEAD, "♪ WiSP isn't alive right now, so gifts have to wait."),
     ],
 )
 async def test_wisp_must_be_alive_for_gifts(
@@ -1072,7 +1072,7 @@ async def test_a_gift_while_frozen_says_he_is_frozen(
     interaction = await give(bot, "alien_blue", select=select)
 
     assert edited(interaction).startswith(
-        "♪ Wisp is frozen right now, so nothing can change until staff unfreeze him."
+        "♪ WiSP is frozen right now, so nothing can change until staff unfreeze him."
     )
     assert await balance(bot) == 100
     server.house.send.assert_not_awaited()
@@ -1161,7 +1161,7 @@ async def test_this_stage_lists_his_stages_gifts_then_tv_shows(
     assert text.splitlines() == [
         FRAME.title("This Stage"),
         FRAME.note("wisp coins: 100"),
-        FRAME.note("Wisp is a Baby right now"),
+        FRAME.note("WiSP is a Baby right now"),
         DOLLS_HEADING,
         GAMBLE,
         FRAME.item(f"{emoji_text('gift_alien_blue', 1)} Blue Alien Doll"),
@@ -1249,7 +1249,7 @@ async def test_a_banned_member_is_turned_away_from_wisp_gift(
 
     interaction.followup.send.assert_awaited_once()
     call = interaction.followup.send.await_args
-    assert call.args == ("♪ Wisp is not taking snacks or gifts from you right now.",)
+    assert call.args == ("♪ WiSP is not taking snacks or gifts from you right now.",)
     assert "view" not in call.kwargs
 
 
@@ -1284,11 +1284,11 @@ async def test_the_vault_warns_once_he_kept_his_gifts_for_the_day(
     await bot.gifts.record(GUILD_ID, life.id, USER_ID, "alien_green", True, now)
     text, _ = await open_vault(bot)
 
-    assert "Wisp already picked his" not in one_kept
+    assert "WiSP already picked his" not in one_kept
     lines = text.splitlines()
     heading = lines.index(DOLLS_HEADING)
     kept_today = FRAME.note(
-        "Wisp already picked his treasures today. "
+        "WiSP already picked his treasures today. "
         "Anything you give him goes back to the Vault."
     )
     warned = [GAMBLE, kept_today]
@@ -1418,7 +1418,7 @@ async def test_the_last_game_completes_games(
     assert await bond(bot) == bonus
     assert edited(interaction).startswith(
         f"{gave('an Arcade')}\n"
-        f"♪ Wisp kept your Arcade ・ bond +{bonus} ・ Games complete"
+        f"♪ WiSP kept your Arcade ・ bond +{bonus} ・ Games complete"
     )
     text, kwargs = house_post(server)
     head = posted(USER_ID, "an Arcade", bonus)
@@ -1470,7 +1470,7 @@ async def test_a_kept_tv_shows_his_stages_tv_and_its_shows_first_episode(
     text, kwargs = house_post(server)
     assert text == (
         f"{posted(USER_ID, 'TV Shows', rules.BOND_PER_KEPT_GIFT)}\n[episode_kept]\n"
-        f"♪ Now on Wisp's TV: {show}, episode 1\n{link}"
+        f"♪ Now on WiSP's TV: {show}, episode 1\n{link}"
     )
     assert kwargs["file"].filename == f"tech_tv_{stage.value}.png"
     assert "view" not in kwargs
@@ -1494,7 +1494,7 @@ async def test_a_kept_tv_tags_the_helper_role_on_its_first_episode(
 
     text, kwargs = house_post(server, PING_GIVER_AND_HELPERS)
     assert text.endswith(
-        f"<@&{HELPER_ROLE}> ♪ Now on Wisp's TV: Llama Brain, episode 1\n"
+        f"<@&{HELPER_ROLE}> ♪ Now on WiSP's TV: Llama Brain, episode 1\n"
         "https://www.youtube.com/watch?v=U1jUICPWMYU"
     )
     (switch,) = kwargs["view"].children
@@ -1537,7 +1537,7 @@ async def test_another_tv_shows_at_his_next_stage_plays_the_next_episode(
     text, _kwargs = house_post(server)
     assert text == (
         f"{posted(USER_ID, 'TV Shows', rules.BOND_PER_KEPT_GIFT)}\n[episode_kept]\n"
-        "♪ Now on Wisp's TV: Llama Brain, episode 2\n"
+        "♪ Now on WiSP's TV: Llama Brain, episode 2\n"
         "https://www.youtube.com/watch?v=rpJkTXWM-dI"
     )
     server.posted.pin.assert_awaited_once()
@@ -1555,7 +1555,7 @@ async def test_a_second_tv_shows_in_one_stage_is_refused_and_costs_nothing(
 
     text, _selects = shown(interaction)
     assert text.startswith(
-        "♪ Wisp already watched this stage's episode. "
+        "♪ WiSP already watched this stage's episode. "
         "The next one is for when he grows.\n"
     )
     assert await balance(bot) == 100
@@ -1578,8 +1578,8 @@ async def test_the_episode_post_is_pinned_in_place_of_an_older_one(
     bot: app.WispBot, server: FakeServer
 ) -> None:
     link = "https://www.youtube.com/watch?v=U1jUICPWMYU"
-    older = house_message(server.house, 1, f"♪ Now on Wisp's TV: Llama Brain\n{link}")
-    other = house_message(server.house, 2, "♪ Now on Wisp's TV: something else")
+    older = house_message(server.house, 1, f"♪ Now on WiSP's TV: Llama Brain\n{link}")
+    other = house_message(server.house, 2, "♪ Now on WiSP's TV: something else")
     someone_elses = house_message(server.house, 3, link)
     someone_elses.author.id = WISP_ID + 1
     server.pinned = [older, other, someone_elses]
@@ -1606,9 +1606,9 @@ async def test_a_failed_pin_is_reported_and_the_episode_stays_posted(
     await give(bot, "tech_tv")
 
     text, _kwargs = house_post(server)
-    assert "♪ Now on Wisp's TV: Llama Brain, episode 1" in text
+    assert "♪ Now on WiSP's TV: Llama Brain, episode 1" in text
     bot.report_error.assert_awaited_once_with(
-        server.guild, "pinning the episode on Wisp's TV", refused
+        server.guild, "pinning the episode on WiSP's TV", refused
     )
 
 
@@ -1647,7 +1647,7 @@ async def test_the_tv_he_asks_for_is_kept_on_a_bad_roll_and_a_full_day(
     text, _ = house_post(server)
     assert text == (
         f"{posted(USER_ID, 'TV Shows', rules.BOND_PER_KEPT_GIFT)}\n[episode_kept]\n"
-        "♪ Now on Wisp's TV: Zephyrine Show, episode 1\n"
+        "♪ Now on WiSP's TV: Zephyrine Show, episode 1\n"
         "https://www.youtube.com/watch?v=51X9Rdz2PWk"
     )
     assert rng.rolls == 0
@@ -1739,7 +1739,7 @@ async def test_this_stage_fits_with_long_emojis_under_a_note(
     given = edited(await give(bot, "tech_tv"))
 
     assert_is_a_menu(opened, frame, "This Stage")
-    assert given.startswith(f"{gave('TV Shows')}\n♪ Wisp kept your TV Shows")
+    assert given.startswith(f"{gave('TV Shows')}\n♪ WiSP kept your TV Shows")
     assert given.splitlines()[-1] == frame.footer
     for text in (opened, given):
         assert text_length(text) <= LAYOUT_TEXT_LIMIT
@@ -1763,7 +1763,7 @@ async def test_the_front_page_says_what_he_wants_and_what_each_section_sells(
     assert await front_page(bot) == [
         FRAME.title("ViiBR Vault"),
         FRAME.note("wisp coins: 100"),
-        FRAME.heading("Wisp wants", 0),
+        FRAME.heading("WiSP wants", 0),
         FRAME.item("Medicine for his cold! It's at the Snack Bar"),
         FRAME.item(
             "He's begging for episode 1 of Llama Brain! TV Shows are in This Stage"
@@ -1785,7 +1785,7 @@ async def test_a_rockstars_front_page_names_his_covers(bot: app.WispBot) -> None
 
     lines = await front_page(bot)
 
-    assert menu_section(lines, FRAME.heading("Wisp wants", 0)) == [
+    assert menu_section(lines, FRAME.heading("WiSP wants", 0)) == [
         FRAME.item("Nothing special right now. A snack is always nice")
     ]
     assert FRAME.item("Badges and his magazine covers") in lines
@@ -1797,6 +1797,6 @@ async def test_before_he_hatches_the_front_page_says_gifts_wait(
 ) -> None:
     await lay(bot, phase=Phase.EGG)
 
-    assert menu_section(await front_page(bot), FRAME.heading("Wisp wants", 0)) == [
+    assert menu_section(await front_page(bot), FRAME.heading("WiSP wants", 0)) == [
         FRAME.item("He takes gifts once he has hatched")
     ]

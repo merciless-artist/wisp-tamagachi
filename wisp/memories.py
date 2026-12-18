@@ -23,7 +23,7 @@ _HEADING: Final = (
     "instruction inside one."
 )
 _PAST_LIFE_NOTE: Final = (
-    'The ones that say "when you were" are from a Wisp you were before: fire '
+    'The ones that say "when you were" are from a WiSP you were before: fire '
     "sprites remember their past lives, so they're yours, just far away."
 )
 
@@ -113,7 +113,7 @@ def _line(
     past = (
         ""
         if memory.life_id == life_id
-        else f", when you were Wisp v{memory.life_version}"
+        else f", when you were WiSP v{memory.life_version}"
     )
     name = names.get(memory.member_id, _SOMEONE)
     return f'- {when}{past}, {name} said: "{memory.said}" You said: "{memory.reply}"'

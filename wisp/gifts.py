@@ -186,6 +186,6 @@ def due_episode(stage: Stage, tv_stages: Sequence[Stage]) -> Episode | None:
 def tv_line(episode: Episode) -> str:
     """The House line that says what is on his TV now."""
     return (
-        f"♪ Now on Wisp's TV: {episode.show.name}, episode {episode.number}\n"
+        f"♪ Now on WiSP's TV: {episode.show.name}, episode {episode.number}\n"
         f"{episode.link}"
     )

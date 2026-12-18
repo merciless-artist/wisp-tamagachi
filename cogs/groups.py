@@ -17,22 +17,22 @@ _GUILD_INSTALL: Final = app_commands.AppInstallationType(guild=True, user=False)
 
 wisp = app_commands.Group(
     name="wisp",
-    description="Play with Wisp.",
+    description="Play with WiSP.",
     guild_only=True,
     allowed_contexts=_GUILDS_ONLY,
     allowed_installs=_GUILD_INSTALL,
 )
-play = app_commands.Group(name="play", description="Play games with Wisp.", parent=wisp)
+play = app_commands.Group(name="play", description="Play games with WiSP.", parent=wisp)
 wispadmin = app_commands.Group(
     name="wispadmin",
-    description="Staff settings for Wisp.",
+    description="Staff settings for WiSP.",
     guild_only=True,
     default_permissions=discord.Permissions(manage_guild=True),
     allowed_contexts=_GUILDS_ONLY,
     allowed_installs=_GUILD_INSTALL,
 )
 moody = app_commands.Group(
-    name="moody", description="Wisp's moody song phrases.", parent=wispadmin
+    name="moody", description="WiSP's moody song phrases.", parent=wispadmin
 )
 MENU: Final = "`/wisp menu`"
 """How messages point members to the menu of buttons (`cogs.interaction`)."""

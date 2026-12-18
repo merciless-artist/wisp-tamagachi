@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-18 (WiSP, spelled right)
+
+- **Asked:** Myra: his name is WiSP. Titles already said so; the sentences
+  members read still said "Wisp".
+- **Text:** every sentence, button, menu line, command description, keepsake
+  title and canned line now says WiSP, and so do his AI prompts. Nothing
+  changes length, so every size limit holds. Left alone: `@Wisp` (his
+  Discord name), emoji and file names, and the FAQ pictures, which need
+  redrawing.
+
 ## 2026-12-18 (Coins for voting in polls)
 
 - **Asked:** Myra (decided Dec 2): 2 coins for voting in a poll in the polls

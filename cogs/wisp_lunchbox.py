@@ -36,7 +36,7 @@ if TYPE_CHECKING:
 
 _NO_PING: Final = discord.AllowedMentions.none()
 _LUNCHBOX_ID: Final = "wisp:lunchbox"
-_TITLE: Final = "Wisp's favorites"
+_TITLE: Final = "WiSP's favorites"
 _NOTHING_YET: Final = "none yet"
 
 # ---
@@ -106,9 +106,9 @@ async def pick_favorite_song(
     await say_in_mealtime(
         bot,
         guild,
-        f"♪ Wisp put <@{favorite.user_id}>'s {track} in his lunchbox ・ "
+        f"♪ WiSP put <@{favorite.user_id}>'s {track} in his lunchbox ・ "
         f"{favorite.url}\n{line}",
-        "posting Wisp's favorite song to Mealtime",
+        "posting WiSP's favorite song to Mealtime",
     )
 
 
@@ -232,7 +232,7 @@ async def _send_privately(interaction: discord.Interaction, text: str) -> None:
     )
 
 
-@wisp.command(name="lunchbox", description="See the things Wisp keeps in his lunchbox.")
+@wisp.command(name="lunchbox", description="See the things WiSP keeps in his lunchbox.")
 async def wisp_lunchbox(interaction: discord.Interaction["WispBot"]) -> None:
     """Show Wisp's lunchbox in the channel where it was asked for. Anyone may look.
 
@@ -247,7 +247,7 @@ async def wisp_lunchbox(interaction: discord.Interaction["WispBot"]) -> None:
     await interaction.response.defer(ephemeral=True)
     settings = await bot.settings.get(guild_id)
     text = await lunchbox_text(bot, guild_id)
-    await show_where_asked(interaction, settings, _layout(text), "Wisp's lunchbox")
+    await show_where_asked(interaction, settings, _layout(text), "WiSP's lunchbox")
 
 
 async def _show_privately(interaction: discord.Interaction) -> None:

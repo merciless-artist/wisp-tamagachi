@@ -33,7 +33,7 @@ USER_ID = 1
 NOW = datetime(2026, 11, 23, 12, 0, tzinfo=UTC)
 WELCOME = "\n".join(
     [
-        f"♪ This is your storage locker with Wisp, <@{USER_ID}>.",
+        f"♪ This is your storage locker with WiSP, <@{USER_ID}>.",
         "・Your games with him happen here.",
         "・Your Snack Pack gets pinned here each time you open it with /wisp snackpack.",
     ]
@@ -483,7 +483,7 @@ async def test_board_without_a_house_still_shows_the_board(
     interaction = await board(bot, server)
 
     (report,) = interaction.channel.send.await_args.args
-    assert report.startswith("Error in making a room: RoomError: Wisp's House")
+    assert report.startswith("Error in making a room: RoomError: WiSP's House")
     assert len(interaction.followup.send.await_args_list) == 2
 
 

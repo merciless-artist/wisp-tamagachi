@@ -62,15 +62,15 @@ POST_TEXT = "a chore post"
 NO_PING = discord.AllowedMentions.none().to_dict()
 ALREADY_DONE = "♪ Someone already took care of that."
 NO_ROLE = (
-    "♪ You can't take care of Wisp: you don't have a role that can feed Wisp: "
+    "♪ You can't take care of WiSP: you don't have a role that can feed WiSP: "
     f"<@&{QUALIFYING_ROLE}>."
 )
-NOT_OPENED = "♪ You can't take care of Wisp: you haven't opened /wisp board yet."
-BANNED = "♪ You can't take care of Wisp: you are banned from feeding Wisp right now."
-FROZEN = "♪ Wisp is frozen right now, so nothing can change until staff unfreeze him."
+NOT_OPENED = "♪ You can't take care of WiSP: you haven't opened /wisp board yet."
+BANNED = "♪ You can't take care of WiSP: you are banned from feeding WiSP right now."
+FROZEN = "♪ WiSP is frozen right now, so nothing can change until staff unfreeze him."
 NO_POST = "♪ That post can't be found, so nothing was done."
-OLD_POST = "♪ That post is from a Wisp who is gone now."
-NOT_ALIVE = "♪ Wisp isn't alive right now, so there is nothing to do."
+OLD_POST = "♪ That post is from a WiSP who is gone now."
+NOT_ALIVE = "♪ WiSP isn't alive right now, so there is nothing to do."
 LATER = datetime(2026, 11, 2, 12, 0, tzinfo=UTC)
 COLD_WORDS = (
     "cold",
@@ -292,7 +292,7 @@ async def test_a_mess_posts_poop_gif_and_a_clean_up_button_without_pings(
 
     (sent,) = server.house.send.await_args_list
     head, line = sent.args[0].split("\n")
-    assert head == "♪ Wisp's mess: poop."
+    assert head == "♪ WiSP's mess: poop."
     assert line in lines(Moment.MESS)
     assert filename(sent.kwargs) == "poop.gif"
     assert sent.kwargs["allowed_mentions"].to_dict() == NO_PING
@@ -326,9 +326,9 @@ async def test_a_teen_mess_is_a_zit_breakout_with_a_face_wash_button(
 @pytest.mark.parametrize(
     ("stage", "head"),
     [
-        (Stage.BABY, "♪ Wisp's mess: poop."),
-        (Stage.TEEN, "♪ Wisp's mess: a zit breakout."),
-        (Stage.OLD_FOGEY, "♪ Wisp's mess: dentures that need a soak."),
+        (Stage.BABY, "♪ WiSP's mess: poop."),
+        (Stage.TEEN, "♪ WiSP's mess: a zit breakout."),
+        (Stage.OLD_FOGEY, "♪ WiSP's mess: dentures that need a soak."),
     ],
 )
 async def test_a_mess_post_names_the_mess_of_his_stage(
@@ -548,7 +548,7 @@ async def test_a_failed_chore_post_is_reported_and_the_chore_dropped(
     await post_chores(bot, GUILD_ID, life, [ChoreEvent(kind)])
 
     (report,) = house_reports(server)
-    assert report.startswith("Error in posting to Wisp's House: HTTPException")
+    assert report.startswith("Error in posting to WiSP's House: HTTPException")
     after = await current_life(bot)
     assert message_id(after, chore) is None
     assert not is_open(after, chore)
@@ -694,7 +694,7 @@ async def test_a_missing_post_to_edit_is_reported(
     )
 
     (report,) = house_reports(server)
-    assert report.startswith("Error in editing a post in Wisp's House: NotFound")
+    assert report.startswith("Error in editing a post in WiSP's House: NotFound")
 
 
 # ---
@@ -771,7 +771,7 @@ async def test_a_cleanup_without_its_happy_gif_keeps_the_mess_picture(
 @pytest.mark.parametrize(
     ("chore", "did", "left"),
     [
-        (Chore.TANTRUM, "scolded Wisp", []),
+        (Chore.TANTRUM, "scolded WiSP", []),
         (Chore.NAP, "turned off the lights", ["wisp:poke"]),
     ],
 )
@@ -981,7 +981,7 @@ async def test_a_mess_left_open_when_his_life_ended_pays_nothing(
 @pytest.mark.parametrize(
     ("chore", "done", "moment"),
     [
-        (Chore.TANTRUM, "scolded Wisp", Moment.SCOLDED),
+        (Chore.TANTRUM, "scolded WiSP", Moment.SCOLDED),
         (Chore.NAP, "turned off the lights", Moment.LIGHTS_OFF),
     ],
 )
@@ -1087,7 +1087,7 @@ async def test_a_mess_post_with_a_helper_role_still_names_the_mess(
 
     (sent,) = server.house.send.await_args_list
     head, line = sent.args[0].split("\n")
-    assert head == f"<@&{HELPER_ROLE}> ♪ Wisp's mess: poop."
+    assert head == f"<@&{HELPER_ROLE}> ♪ WiSP's mess: poop."
     assert line in lines(Moment.MESS)
 
 

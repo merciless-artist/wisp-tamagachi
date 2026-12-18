@@ -305,8 +305,8 @@ async def test_viibr_track_feeds_five_and_forwards(
     server.mealtime.send.assert_awaited_once()
     (text,) = server.mealtime.send.await_args.args
     first, second = text.split("\n")
-    assert first == f"♪ <@{FIRST_USER}> fed Wisp ・ {VIIBR_URL}"
-    assert second.startswith("This fed Wisp. Here's what it earned you: 5 WC")
+    assert first == f"♪ <@{FIRST_USER}> fed WiSP ・ {VIIBR_URL}"
+    assert second.startswith("This fed WiSP. Here's what it earned you: 5 WC")
     assert sends_without_pinging(server.mealtime.send.await_args.kwargs)
     assert post.method_calls == []
     server.house.send.assert_not_awaited()
@@ -350,7 +350,7 @@ async def test_a_fed_track_gives_the_helper_role(
 
     await cog.on_message(message(VIIBR_URL, author=author))
 
-    author.add_roles.assert_awaited_once_with(role, reason="Fed Wisp a track")
+    author.add_roles.assert_awaited_once_with(role, reason="Fed WiSP a track")
 
 
 async def test_a_track_that_does_not_feed_gives_no_helper_role(
@@ -473,7 +473,7 @@ async def test_receipt_shows_what_a_hangry_feed_earned(
 
     (text,) = server.mealtime.send.await_args.args
     assert text.split("\n")[1] == (
-        "<:wisp_hangry:1> This fed Wisp. Here's what it earned you: "
+        "<:wisp_hangry:1> This fed WiSP. Here's what it earned you: "
         "<:coin:3> 1 WC ・ 1 slot spin"
     )
 
@@ -489,7 +489,7 @@ async def test_receipt_counts_viibr_bond(
 
     (text,) = server.mealtime.send.await_args.args
     assert text.split("\n")[1] == (
-        "This fed Wisp. Here's what it earned you: "
+        "This fed WiSP. Here's what it earned you: "
         f"5 WC ・ {rules.BOND_PER_VIIBR_TRACK} bond ・ 1 slot spin"
     )
 
@@ -507,7 +507,7 @@ async def test_receipt_drops_the_spin_after_the_days_spins(
     await cog.on_message(message(SUNO_URL))
 
     (text,) = server.mealtime.send.await_args.args
-    assert text.split("\n")[1] == "This fed Wisp. Here's what it earned you: 1 WC"
+    assert text.split("\n")[1] == "This fed WiSP. Here's what it earned you: 1 WC"
 
 
 async def test_happy_mood_gets_the_happy_emoji(
@@ -525,7 +525,7 @@ async def test_happy_mood_gets_the_happy_emoji(
     await cog.on_message(message(SUNO_URL))
 
     (text,) = server.mealtime.send.await_args.args
-    assert text.split("\n")[1].startswith("<:wisp_happy:2> This fed Wisp.")
+    assert text.split("\n")[1].startswith("<:wisp_happy:2> This fed WiSP.")
 
 
 async def test_suno_track_feeds_one_no_bond(
@@ -1136,10 +1136,10 @@ async def test_egg_feed_that_completes_starts_hatching_event(
     assert life.hatched_by == FIRST_USER
     cracking, won = server.house.send.await_args_list
     assert mentions_version(cracking.args[0], 1)
-    assert won.args[0].startswith("♪ Member1 gets Wisp v1's Eggshell")
+    assert won.args[0].startswith("♪ Member1 gets WiSP v1's Eggshell")
     assert all(sends_without_pinging(post.kwargs) for post in (cracking, won))
     kept = await bot.keepsakes.of(GUILD_ID, FIRST_USER)
-    assert [keepsake.title for keepsake in kept] == ["Wisp v1's Eggshell"]
+    assert [keepsake.title for keepsake in kept] == ["WiSP v1's Eggshell"]
     server.mealtime.send.assert_awaited_once()
 
 
@@ -1154,7 +1154,7 @@ async def test_no_life_gets_a_reason_and_the_key_is_not_recorded(
 
     await cog.on_message(message(VIIBR_URL))
 
-    assert_refused(server, "no living Wisp")
+    assert_refused(server, "no living WiSP")
     life = await start_life(bot)
     assert life.id is not None
     track = Track(TrackKind.VIIBR, VIIBR_URL.rsplit("/", 1)[1], VIIBR_URL)
@@ -1217,7 +1217,7 @@ async def test_finished_life_gets_the_no_wisp_reason(
 
     await cog.on_message(message(VIIBR_URL))
 
-    assert_refused(server, "no living Wisp")
+    assert_refused(server, "no living WiSP")
     now = discord.utils.utcnow()
     assert await bot.activity_log.track_points_today(GUILD_ID, FIRST_USER, now) == 0
 
@@ -1525,7 +1525,7 @@ async def test_a_missing_house_is_logged_once_and_no_egg_is_laid(
     after = await current_life(bot)
     assert (after.version, after.phase) == (1, Phase.DEAD)
     server.house.send.assert_not_awaited()
-    assert caplog.text.count("Error in posting to Wisp's House") == 1
+    assert caplog.text.count("Error in posting to WiSP's House") == 1
 
 
 async def test_failed_house_posts_are_reported_and_no_egg_is_laid(
@@ -1544,7 +1544,7 @@ async def test_failed_house_posts_are_reported_and_no_egg_is_laid(
     posts = server.house.send.await_args_list
     assert len(posts) == 4
     for report in posts[1::2]:
-        assert report.args[0].startswith("Error in posting to Wisp's House: Forbidden")
+        assert report.args[0].startswith("Error in posting to WiSP's House: Forbidden")
     assert asks_to_begin_again(posts[2])
 
 

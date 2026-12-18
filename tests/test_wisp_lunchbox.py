@@ -437,7 +437,7 @@ async def test_the_favorite_is_announced_in_mealtime_without_pings(
     server.mealtime.send.assert_awaited_once()
     (text,) = server.mealtime.send.await_args.args
     assert text == (
-        f"♪ Wisp put <@{FIRST}>'s track in his lunchbox ・ {viibr(1).url}\nmine now"
+        f"♪ WiSP put <@{FIRST}>'s track in his lunchbox ・ {viibr(1).url}\nmine now"
     )
     kwargs = server.mealtime.send.await_args.kwargs
     assert set(kwargs) == {"allowed_mentions"}
@@ -461,7 +461,7 @@ async def test_the_announcement_names_the_song_he_read(
 
     (text,) = server.mealtime.send.await_args.args
     assert text == (
-        f'♪ Wisp put <@{FIRST}>\'s track "Time Goes \\*Foggy\\*" in his lunchbox ・ '
+        f'♪ WiSP put <@{FIRST}>\'s track "Time Goes \\*Foggy\\*" in his lunchbox ・ '
         f"{viibr(1).url}\nmine now"
     )
     (favorite,) = await bot.wisp_lunchbox.favorites(GUILD_ID, 10)
@@ -479,7 +479,7 @@ async def test_an_unreadable_page_is_announced_without_a_name_and_left_unread(
     await pick_favorite_song(bot, server.guild, life, random.Random(), NOW)
 
     (text,) = server.mealtime.send.await_args.args
-    assert text.startswith(f"♪ Wisp put <@{FIRST}>'s track in his lunchbox ・ ")
+    assert text.startswith(f"♪ WiSP put <@{FIRST}>'s track in his lunchbox ・ ")
     (favorite,) = await bot.wisp_lunchbox.favorites(GUILD_ID, 10)
     assert favorite.title is None
     assert server.house.send.await_count == 0
@@ -566,7 +566,7 @@ async def test_a_failed_announcement_is_posted_in_mealtime(
 
     report = server.mealtime.send.await_args.args[0]
     assert report.startswith(
-        "Error in posting Wisp's favorite song to Mealtime: HTTPException"
+        "Error in posting WiSP's favorite song to Mealtime: HTTPException"
     )
     assert len(await bot.wisp_lunchbox.favorites(GUILD_ID, 10)) == 1
     server.house.send.assert_not_awaited()
@@ -583,7 +583,7 @@ async def test_an_unreachable_mealtime_is_reported_in_the_house(
 
     (report,) = server.house.send.await_args.args
     assert report.startswith(
-        "Error in posting Wisp's favorite song to Mealtime: StudioError"
+        "Error in posting WiSP's favorite song to Mealtime: StudioError"
     )
     assert server.house.send.await_args.kwargs["allowed_mentions"].to_dict() == (
         NO_PING
@@ -684,7 +684,7 @@ async def test_asked_for_in_the_track_drop_it_goes_to_the_house(
     (post,) = server.house.send.await_args_list
     assert posted(post) == await lunchbox_text(bot, GUILD_ID)
     told = interaction.followup.send.await_args
-    assert told.args == (f"♪ Wisp's lunchbox is open in <#{HOUSE_ID}>.",)
+    assert told.args == (f"♪ WiSP's lunchbox is open in <#{HOUSE_ID}>.",)
     assert told.kwargs["ephemeral"] is True
     assert told.kwargs["allowed_mentions"].to_dict() == NO_PING
 
@@ -1105,7 +1105,7 @@ def test_the_lunchbox_command_is_wisps_own() -> None:
     assert isinstance(wisp_lunchbox.wisp_lunchbox, app_commands.Command)
     assert (
         wisp_lunchbox.wisp_lunchbox.description
-        == "See the things Wisp keeps in his lunchbox."
+        == "See the things WiSP keeps in his lunchbox."
     )
 
 

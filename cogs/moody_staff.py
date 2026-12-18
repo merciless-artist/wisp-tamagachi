@@ -40,7 +40,7 @@ def list_messages(stage: Stage, phrases: Sequence[Phrase]) -> list[str]:
         return [f"♪ There are no moody phrases for {stage.label} yet."]
     lines = [f"♪ Moody phrases for {stage.label}"]
     if short := songs_short(phrases):
-        lines.append(f"・Wisp needs {count(short, 'more different song')} to use them.")
+        lines.append(f"・WiSP needs {count(short, 'more different song')} to use them.")
     lines.extend(_listed(phrase) for phrase in phrases)
     messages: list[str] = []
     current = ""
@@ -58,10 +58,10 @@ async def _answer(interaction: discord.Interaction["WispBot"], text: str) -> Non
     await interaction.followup.send(text, ephemeral=True, allowed_mentions=_NO_PING)
 
 
-@moody.command(name="add", description="Add a song phrase Wisp may grumble.")
+@moody.command(name="add", description="Add a song phrase WiSP may grumble.")
 @app_commands.describe(
     stage="The stage that says it",
-    phrase="The words, as Wisp will say them",
+    phrase="The words, as WiSP will say them",
     artist="Who sings the song",
     song="The song's title",
     year="The year the song came out",
@@ -153,7 +153,7 @@ async def copy_answer(
     """Copy the phrases of server `server` here when `user` is staff there."""
     source = bot.get_guild(int(server)) if server.strip().isdigit() else None
     if source is None:
-        return "♪ Wisp isn't in a server with that id."
+        return "♪ WiSP isn't in a server with that id."
     if source.id == guild_id:
         return "♪ That's this server."
     member = source.get_member(user.id)
@@ -163,7 +163,7 @@ async def copy_answer(
         except discord.HTTPException:
             member = None
     if member is None or not await is_staff(bot, member):
-        return f"♪ You need to be Wisp staff in {source.name} to copy from it."
+        return f"♪ You need to be WiSP staff in {source.name} to copy from it."
     copied = await bot.moody.copy(source.id, guild_id, user.id, discord.utils.utcnow())
     return f"♪ Copied {count(copied, 'moody phrase')} from {source.name}."
 

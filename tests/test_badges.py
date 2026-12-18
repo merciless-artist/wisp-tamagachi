@@ -56,7 +56,7 @@ LEFT_USER_ID = 3
 QUALIFYING_ROLE = 7
 NO_PING = discord.AllowedMentions.none().to_dict()
 NO_ROLE = (
-    "♪ Wisp can't take that from you: you don't have a role that can feed Wisp: "
+    "♪ WiSP can't take that from you: you don't have a role that can feed WiSP: "
     f"<@&{QUALIFYING_ROLE}>."
 )
 BANDMATE_BOND = BOND_TIERS[-1][1]
@@ -392,7 +392,7 @@ async def test_setup_renames_a_role_whose_name_is_not_its_badges(
     bot: app.WispBot, server: FakeServer
 ) -> None:
     await bot.badges.set_role(GUILD_ID, "team_viibr", 9)
-    old = server.add_role(9, "Team Wisp", b"icon")
+    old = server.add_role(9, "Team WiSP", b"icon")
 
     lines = await set_up_roles(bot, server)
 
@@ -454,7 +454,7 @@ async def test_the_sweep_takes_back_a_badge_no_longer_sold(
     await sweep_badges(bot, GUILD_ID, discord.utils.utcnow())
 
     server.members[USER_ID].remove_roles.assert_awaited_once_with(
-        egg, reason="Wisp v1's life ended"
+        egg, reason="WiSP v1's life ended"
     )
     assert await bot.badges.pending(GUILD_ID) == []
 
@@ -679,7 +679,7 @@ async def test_buying_spends_gives_bond_and_the_role(
         ("pickle_diplomat", "♪ Aria is now a Pickle Diplomat"),
         ("flame_keeper", "♪ Aria is now a Flame Keeper"),
         ("team_viibr", "♪ Aria joined Team ViiBR"),
-        ("bandmate", "♪ Aria is now one of Wisp's Bandmates"),
+        ("bandmate", "♪ Aria is now one of WiSP's Bandmates"),
     ],
 )
 async def test_the_house_announces_each_badge_in_its_own_words(
@@ -726,7 +726,7 @@ async def test_a_second_purchase_in_the_same_life_is_refused(
         await select.callback(interaction)
 
     assert shown_note(interaction) == (
-        "♪ You already have the Pickle Diplomat badge for Wisp v1."
+        "♪ You already have the Pickle Diplomat badge for WiSP v1."
     )
     player = await bot.players.get(GUILD_ID, USER_ID)
     assert (player.balance, player.bond) == (75, 5)
@@ -799,7 +799,7 @@ async def test_a_banned_member_is_refused(bot: app.WispBot, server: FakeServer) 
     await select.callback(interaction)
 
     assert shown_note(interaction) == (
-        "♪ Wisp is not taking snacks or gifts from you right now."
+        "♪ WiSP is not taking snacks or gifts from you right now."
     )
     assert (await bot.players.get(GUILD_ID, USER_ID)).balance == 1000
     server.members[USER_ID].add_roles.assert_not_awaited()
@@ -881,7 +881,7 @@ async def test_a_purchase_already_recorded_is_refunded(
     interaction = await buy(bot, server, "pickle_diplomat")
 
     assert shown_note(interaction) == (
-        "♪ You already have the Pickle Diplomat badge for Wisp v1."
+        "♪ You already have the Pickle Diplomat badge for WiSP v1."
     )
     player = await bot.players.get(GUILD_ID, USER_ID)
     assert (player.balance, player.bond) == (75, 5)
@@ -901,7 +901,7 @@ async def test_badges_wait_for_a_wisp(bot: app.WispBot, server: FakeServer) -> N
 
     await select.callback(interaction)
 
-    assert shown_note(interaction) == "♪ There's no Wisp to wear a badge for right now."
+    assert shown_note(interaction) == "♪ There's no WiSP to wear a badge for right now."
     assert (await bot.players.get(GUILD_ID, USER_ID)).balance == 1000
 
 
@@ -953,7 +953,7 @@ async def test_the_sweep_takes_an_ended_lifes_badges_back_once(
         await role_of(bot, server, "pickle_diplomat"),
         await role_of(bot, server, "team_viibr"),
     }
-    assert first.await_args.kwargs["reason"] == "Wisp v1's life ended"
+    assert first.await_args.kwargs["reason"] == "WiSP v1's life ended"
     second = server.members[OTHER_USER_ID].remove_roles
     second.assert_awaited_once()
     assert set(second.await_args.args) == {await role_of(bot, server, "flame_keeper")}
@@ -1095,7 +1095,7 @@ async def test_a_purchase_landing_mid_sweep_gets_its_role_back(
 
     member.remove_roles.assert_awaited_once()
     member.add_roles.assert_awaited_once_with(
-        await role_of(bot, server, "pickle_diplomat"), reason="Bought again for Wisp v2"
+        await role_of(bot, server, "pickle_diplomat"), reason="Bought again for WiSP v2"
     )
     assert await bot.badges.pending(GUILD_ID) == []
 
@@ -1144,9 +1144,9 @@ async def test_the_snack_pack_lists_every_badge_ever_bought_retired_too(
     text = await snack_pack(bot, server)
 
     assert vault_section(text, "Badges") == [
-        FRAME.item("Wisp v3's ViiBR Roadie"),
-        FRAME.item("Wisp v2's <:badge_team_viibr:1>"),
-        FRAME.item("Wisp v1's Egg Warmer"),
+        FRAME.item("WiSP v3's ViiBR Roadie"),
+        FRAME.item("WiSP v2's <:badge_team_viibr:1>"),
+        FRAME.item("WiSP v1's Egg Warmer"),
     ]
 
 
@@ -1190,4 +1190,4 @@ async def test_the_fullest_snack_pack_still_fits_one_message(
     assert keepsakes[-1].startswith(more) and keepsakes[-1].endswith(" more")
     assert badge_lines[-1].startswith(more) and badge_lines[-1].endswith(" more")
     assert len(keepsakes) > 2 and len(badge_lines) > 2
-    assert badge_lines[0] == FRAME.item(f"Wisp v1029's {bot.emoji('badge_bandmate')}")
+    assert badge_lines[0] == FRAME.item(f"WiSP v1029's {bot.emoji('badge_bandmate')}")

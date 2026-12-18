@@ -587,7 +587,7 @@ async def test_post_in_house_returns_the_message_or_none(
     ]
     assert await post_in_house(bot, GUILD_ID, "hello") is None
     report = server.house.send.await_args.args[0]
-    assert report.startswith("Error in posting to Wisp's House: HTTPException")
+    assert report.startswith("Error in posting to WiSP's House: HTTPException")
 
     await bot.settings.update(GUILD_ID, house_channel_id=None)
     assert await post_in_house(bot, GUILD_ID, "hello") is None
@@ -670,7 +670,7 @@ async def test_edit_in_house_reports_a_missing_message(
     await edit_in_house(bot, GUILD_ID, 55, "new words")
 
     (report,) = server.house.send.await_args.args
-    assert report.startswith("Error in editing a post in Wisp's House: NotFound")
+    assert report.startswith("Error in editing a post in WiSP's House: NotFound")
 
 
 # ---
@@ -734,7 +734,7 @@ def said(text: str, moment: Moment, **fields: str) -> bool:
 
 def gift_said(text: str, name: str, version: int) -> bool:
     heading, goodbye = text.split("\n")
-    return heading == f"♪ {name} gets Wisp v{version}'s Last Ember" and said(
+    return heading == f"♪ {name} gets WiSP v{version}'s Last Ember" and said(
         goodbye, Moment.LAST_EMBER, name=name, version=str(version)
     )
 
@@ -792,7 +792,7 @@ async def test_farewell_posts_line_then_gifts_then_asks_to_begin_again(
     assert all(sends_without_pinging(post.kwargs) for post in posts)
     assert [old.version for old in await bot.lives.history(GUILD_ID)] == [3]
     for user_id in (NAMED, MEMBER, NAMELESS):
-        assert await embers(bot, user_id) == ["Wisp v3's Last Ember"]
+        assert await embers(bot, user_id) == ["WiSP v3's Last Ember"]
     assert await embers(bot, FOURTH) == []
 
 
@@ -810,7 +810,7 @@ async def test_an_ending_names_the_leaderboard_winner_after_the_embers(
     _farewell, _ember, winner, question = server.house.send.await_args_list
     assert winner.args[0] == winner_text(life, MEMBER, 55)
     assert winner.args[0] == (
-        f"♪ <@{MEMBER}> wins Wisp v3 ・ top of the Leaderboard with 55 WC"
+        f"♪ <@{MEMBER}> wins WiSP v3 ・ top of the Leaderboard with 55 WC"
     )
     assert sends_without_pinging(winner.kwargs)
     assert asks_to_begin_again(question)
@@ -911,7 +911,7 @@ async def test_begin_again_after_farewell_lays_one_coal_egg_halfway_hatched(
     assert sends_without_pinging(coal.kwargs)
     assert [old.version for old in await bot.lives.history(GUILD_ID)] == [4, 3]
     for user_id in (NAMED, MEMBER, NAMELESS):
-        assert await embers(bot, user_id) == ["Wisp v3's Last Ember"]
+        assert await embers(bot, user_id) == ["WiSP v3's Last Ember"]
 
 
 async def test_begin_again_gives_embers_an_unannounced_farewell_never_gave(
@@ -929,7 +929,7 @@ async def test_begin_again_gives_embers_an_unannounced_farewell_never_gave(
     assert said(coal.args[0], Moment.COAL_EGG, version="4")
     assert "file" not in coal.kwargs
     for user_id in (NAMED, MEMBER, NAMELESS):
-        assert await embers(bot, user_id) == ["Wisp v3's Last Ember"]
+        assert await embers(bot, user_id) == ["WiSP v3's Last Ember"]
 
 
 async def test_banned_top_sharer_gets_no_ember(
@@ -962,7 +962,7 @@ async def test_expired_ban_does_not_stop_the_ember(
 
     await post_events(bot, GUILD_ID, [Event(EventKind.FAREWELL)])
 
-    assert await embers(bot, MEMBER) == ["Wisp v3's Last Ember"]
+    assert await embers(bot, MEMBER) == ["WiSP v3's Last Ember"]
 
 
 async def test_neglect_death_gives_no_gifts_and_begins_again_with_a_fresh_egg(
@@ -1099,7 +1099,7 @@ async def test_the_new_egg_post_has_the_poke_button(
     view = laid.kwargs["view"]
     (button,) = view.children
     assert isinstance(button, discord.ui.Button)
-    assert (button.label, button.custom_id) == ("Poke Wisp", "wisp:poke")
+    assert (button.label, button.custom_id) == ("Poke WiSP", "wisp:poke")
     assert view.timeout is None
 
 
@@ -1176,9 +1176,9 @@ async def test_farewell_with_missing_house_is_logged_once_and_gifts_still_given(
         await post_events(bot, GUILD_ID, [Event(EventKind.FAREWELL)])
 
     assert (await current_life(bot)).version == 3
-    assert await embers(bot, NAMED) == ["Wisp v3's Last Ember"]
+    assert await embers(bot, NAMED) == ["WiSP v3's Last Ember"]
     server.house.send.assert_not_awaited()
-    assert caplog.text.count("Error in posting to Wisp's House") == 1
+    assert caplog.text.count("Error in posting to WiSP's House") == 1
 
 
 async def test_grew_old_is_announced_with_its_image(
@@ -1230,18 +1230,18 @@ async def test_last_ember_goodbye_uses_ai_then_falls_back(
         call.args[0] for call in server.house.send.await_args_list
     ]
     assert named == (
-        "♪ Aria gets Wisp v3's Last Ember\n"
+        "♪ Aria gets WiSP v3's Last Ember\n"
         "thanks for every track, Aria. the ember's yours"
     )
     assert gift_said(member, "Bea", 3)
     assert gift_said(nameless, f"<@{NAMELESS}>", 3)
     assert question == BEGIN_AGAIN
     to_aria, to_bea, _ = [call.args[0] for call in ai.await_args_list]
-    assert "Wisp v3" in to_aria.user
+    assert "WiSP v3" in to_aria.user
     assert "Aria" in to_aria.user and "plays bass" in to_aria.user
     assert "Bea" in to_bea.user and "plays bass" not in to_bea.user
     assert lock_held == [False, False, False]
-    assert report == "Error in Wisp's AI voice: AllProvidersFailed: gemini: timed out"
+    assert report == "Error in WiSP's AI voice: AllProvidersFailed: gemini: timed out"
 
 
 # ---
@@ -1296,10 +1296,10 @@ async def test_hatching_gives_the_eggshell_to_whoever_filled_the_egg(
 
     cracking, won = server.house.send.await_args_list
     assert said(cracking.args[0], Moment.HATCH_STARTED, version="1")
-    assert keepsake_said(won.args[0], "Aria", "Wisp v1's Eggshell")
+    assert keepsake_said(won.args[0], "Aria", "WiSP v1's Eggshell")
     assert won.kwargs["file"].filename == "eggshell.png"
     assert sends_without_pinging(won.kwargs)
-    assert await embers(bot, NAMED) == ["Wisp v1's Eggshell"]
+    assert await embers(bot, NAMED) == ["WiSP v1's Eggshell"]
     assert await embers(bot, MEMBER) == []
 
 
@@ -1717,10 +1717,10 @@ async def test_keepsake_art_prefers_the_animated_gif(
 @pytest.mark.parametrize(
     "stage,title",
     [
-        (Stage.CHILD, "Wisp v1's First Spark"),
-        (Stage.TEEN, "Wisp v1's Teen Spark"),
-        (Stage.ADULT, "Wisp v1's Adult Spark"),
-        (Stage.ROCKSTAR, "Wisp v1's Guitar Pick"),
+        (Stage.CHILD, "WiSP v1's First Spark"),
+        (Stage.TEEN, "WiSP v1's Teen Spark"),
+        (Stage.ADULT, "WiSP v1's Adult Spark"),
+        (Stage.ROCKSTAR, "WiSP v1's Guitar Pick"),
     ],
 )
 async def test_a_stage_up_gives_its_keepsake_to_the_latest_interactor(
@@ -1754,7 +1754,7 @@ async def test_growing_old_gives_the_time_piece(
     await post_events(bot, GUILD_ID, [Event(EventKind.GREW_OLD, Stage.OLD_FOGEY)])
 
     _old, won, _ask = server.house.send.await_args_list
-    title = "Wisp v1's Time Piece"
+    title = "WiSP v1's Time Piece"
     assert keepsake_said(won.args[0], f"<@{NAMELESS}>", title)
     assert won.kwargs["file"].filename == "time_piece.png"
     assert await embers(bot, NAMELESS) == [title]
@@ -1784,13 +1784,13 @@ async def test_growing_airs_no_episode_on_its_own(
     await post_events(bot, GUILD_ID, [Event(EventKind.STAGE_UP, Stage.CHILD)])
 
     texts = [call.args[0] for call in server.house.send.await_args_list]
-    assert not any("Now on Wisp's TV" in text for text in texts)
+    assert not any("Now on WiSP's TV" in text for text in texts)
 
 
 def begs_for(text: str, number: int, show: str) -> bool:
     line, how = text.split("\n")
     return said(line, Moment.EPISODE_WISH) and how == (
-        f"♪ Wisp wants episode {number} of {show}. Give him TV Shows with the "
+        f"♪ WiSP wants episode {number} of {show}. Give him TV Shows with the "
         "ViiBR Vault button to play it."
     )
 
@@ -1881,7 +1881,7 @@ async def test_a_tv_kept_in_an_earlier_life_gets_him_asking_for_the_tv_again(
 
 
 TV_WISH = (
-    "♪ Wisp wants TV Shows. Give them to him with the ViiBR Vault "
+    "♪ WiSP wants TV Shows. Give them to him with the ViiBR Vault "
     "button and he keeps them for sure."
 )
 
@@ -1942,7 +1942,7 @@ async def test_a_database_failure_asks_for_no_tv_and_is_reported(
     await post_events(bot, GUILD_ID, [Event(EventKind.STAGE_UP, Stage.CHILD)])
 
     assert server.house.send.await_count == 1
-    assert [call.args[1] for call in report.await_args_list] == ["asking for Wisp's TV"]
+    assert [call.args[1] for call in report.await_args_list] == ["asking for WiSP's TV"]
 
 
 async def test_a_milestone_with_nobody_there_gives_nothing(
@@ -1990,7 +1990,7 @@ async def test_a_milestone_keepsake_is_given_once(
     await post_events(bot, GUILD_ID, grew)
 
     assert server.house.send.await_count == 5
-    assert await embers(bot, NAMED) == ["Wisp v1's Teen Spark"]
+    assert await embers(bot, NAMED) == ["WiSP v1's Teen Spark"]
 
 
 async def test_the_last_ember_carries_its_art_when_it_exists(
@@ -2060,7 +2060,7 @@ async def test_a_failed_keepsake_never_stops_the_question(
     assert said(farewell, Moment.FAREWELL, version="3")
     assert report.startswith("Error in giving a keepsake: OperationalError")
     assert question == BEGIN_AGAIN
-    assert await embers(bot, NAMED) == ["Wisp v3's Last Ember"]
+    assert await embers(bot, NAMED) == ["WiSP v3's Last Ember"]
 
 
 # ---
@@ -2080,7 +2080,7 @@ async def test_a_failed_keepsake_never_stops_the_question(
 )
 def test_general_news_is_myras_line(event: Event, news: str) -> None:
     assert general_news(event) == (
-        f"@everyone\n# Wisp just {news} today! Go give him a birthday poke!"
+        f"@everyone\n# WiSP just {news} today! Go give him a birthday poke!"
     )
 
 
@@ -2096,7 +2096,7 @@ async def test_a_stage_up_is_shared_in_general_chat_with_its_picture(
     server.general.send.assert_awaited_once()
     call = server.general.send.await_args
     assert call.args == (
-        "@everyone\n# Wisp just became a teen today! Go give him a birthday poke!",
+        "@everyone\n# WiSP just became a teen today! Go give him a birthday poke!",
     )
     assert call.kwargs["file"].filename == "teen.png"
     mentions = call.kwargs["allowed_mentions"]
@@ -2158,7 +2158,7 @@ async def test_a_general_chat_that_cannot_be_seen_is_reported_in_the_house(
     report, ask = [call.args[0] for call in server.house.send.await_args_list[-2:]]
     assert asks_for_tv(ask)
     assert report.startswith(
-        "Error in sharing Wisp's new stage in general chat: LookupError"
+        "Error in sharing WiSP's new stage in general chat: LookupError"
     )
 
 
@@ -2174,10 +2174,10 @@ async def test_a_failed_general_post_is_reported_and_the_rest_still_happens(
 
     texts = [call.args[0] for call in server.house.send.await_args_list]
     assert any(
-        text.startswith("Error in sharing Wisp's new stage in general chat: Forbidden")
+        text.startswith("Error in sharing WiSP's new stage in general chat: Forbidden")
         for text in texts
     )
-    assert await embers(bot, MEMBER) == ["Wisp v1's Teen Spark"]
+    assert await embers(bot, MEMBER) == ["WiSP v1's Teen Spark"]
 
 
 # ---
@@ -2204,7 +2204,7 @@ async def test_one_tick_with_two_drops_makes_one_house_post_with_two_lines(
     server.house.send.assert_awaited_once()
     post = server.house.send.await_args
     assert post.args[0] == (
-        "♪ Wisp's meters dropped\n"
+        "♪ WiSP's meters dropped\n"
         "・Health -8 (now 42): nobody fed him a track for 6 hours. "
         f"Drop a track in <#{TRACKS_ID}>.\n"
         "・Wellbeing -10 (now 40): nobody chatted, played or poked him, or gave him "
@@ -2314,7 +2314,7 @@ async def test_drops_come_after_the_other_events_of_the_tick(
 
     first, second = server.house.send.await_args_list
     assert said(first.args[0], Moment.HUNGRY)
-    assert second.args[0].startswith("♪ Wisp's meters dropped\n")
+    assert second.args[0].startswith("♪ WiSP's meters dropped\n")
 
 
 async def test_a_moment_worth_keeping_is_saved_to_his_story(
@@ -2346,7 +2346,7 @@ async def test_a_moment_that_cannot_be_saved_is_reported_and_still_announced(
     await post_events(bot, GUILD_ID, [Event(EventKind.RECOVERED, Stage.CHILD)])
 
     report, post = [call.args[0] for call in server.house.send.await_args_list]
-    assert report.startswith("Error in saving a moment of Wisp's life")
+    assert report.startswith("Error in saving a moment of WiSP's life")
     assert said(post, Moment.RECOVERED)
 
 
@@ -2377,7 +2377,7 @@ async def test_begin_again_starts_a_new_game_and_keeps_the_hall_of_fame(
     assert (member.lifetime_points, nameless.lifetime_points) == (40, 12)
     assert await bot.activity_log.inventory(GUILD_ID, MEMBER) == {}
     assert await bot.activity_log.inventory(GUILD_ID, NAMELESS) == {}
-    assert await embers(bot, MEMBER) == ["Wisp v3's Last Ember"]
+    assert await embers(bot, MEMBER) == ["WiSP v3's Last Ember"]
     assert egg.id is not None
     assert await bot.players.top_earners(GUILD_ID, egg.id, 10) == []
 

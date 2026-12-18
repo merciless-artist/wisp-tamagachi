@@ -133,8 +133,8 @@ _NO_SNACKS: Final = (
     f"♪ You have no snacks. Buy some at the Snack Bar: press ViiBR Vault in {MENU}."
 )
 _SINE_USED: Final = "♪ You've had today's free Sine Wave. A new one comes tomorrow."
-_NO_WISP: Final = "♪ There's no Wisp to wear a badge for right now."
-_NO_COLD: Final = "♪ Wisp doesn't have a cold right now."
+_NO_WISP: Final = "♪ There's no WiSP to wear a badge for right now."
+_NO_COLD: Final = "♪ WiSP doesn't have a cold right now."
 _BADGE_NOT_READY: Final = (
     "♪ That badge isn't ready yet. Staff can set it up with !wisp setup."
 )
@@ -251,7 +251,7 @@ class GiftSelect(discord.ui.Select[Any]):
         self, options: list[discord.SelectOption], on_choice: _GiftChoice
     ) -> None:
         super().__init__(
-            placeholder="Give Wisp a gift", options=options, custom_id=menu_id("gifts")
+            placeholder="Give WiSP a gift", options=options, custom_id=menu_id("gifts")
         )
         self._on_choice = on_choice
 
@@ -299,7 +299,7 @@ class MedicineSelect(discord.ui.Select[Any]):
 
     def __init__(self, bot: "WispBot") -> None:
         super().__init__(
-            placeholder="Give Wisp medicine",
+            placeholder="Give WiSP medicine",
             custom_id=menu_id("medicine"),
             options=[
                 discord.SelectOption(
@@ -467,7 +467,7 @@ async def _front_page(
             else f"{gifts.collection.name} and TV Shows"
         ),
     }
-    lines = [frame.heading("Wisp wants", 0), *wishes(frame, life, gifts)]
+    lines = [frame.heading("WiSP wants", 0), *wishes(frame, life, gifts)]
     for place, (name, sold) in enumerate(shelves.items(), start=1):
         lines += [frame.heading(name, place), frame.item(sold)]
     buttons = [
@@ -597,7 +597,7 @@ def _pack_keepsake(bot: "WispBot", frame: Frame, keepsake: Keepsake) -> str:
     """A Snack Pack item: "Wisp v3's" and the keepsake's emoji, else its title."""
     emoji = bot.emoji(f"keepsake_{keepsake.kind.value}")
     return frame.item(
-        f"Wisp v{keepsake.version}'s {emoji}" if emoji else keepsake.title
+        f"WiSP v{keepsake.version}'s {emoji}" if emoji else keepsake.title
     )
 
 
@@ -631,7 +631,7 @@ async def _snack_pack_text(bot: "WispBot", guild_id: int, user_id: int) -> str:
         frame.title(_PACK_TITLE),
         frame.note(f"<@{user_id}> snack pack"),
         frame.note(balance),
-        frame.note(f"Drawings from Wisp: {drawings}"),
+        frame.note(f"Drawings from WiSP: {drawings}"),
         frame.heading("Snacks", 0),
         *(snacks or [frame.item(_NOTHING_SAVED)]),
         frame.heading("Keepsakes", 1),
@@ -700,7 +700,7 @@ async def _feed_from_vault(interaction: discord.Interaction, snack: Snack) -> No
         interaction,
         _snack_bar,
         f"♪ You fed WiSP {snack.name}.",
-        "confirming the free snack (Wisp ate it)",
+        "confirming the free snack (WiSP ate it)",
     )
     await maybe_meet(
         bot_of(interaction),
@@ -868,7 +868,7 @@ async def _take_badge(
 
 
 def _already_have(badge: Badge, life: Life) -> str:
-    return f"♪ You already have the {badge.name} badge for Wisp v{life.version}."
+    return f"♪ You already have the {badge.name} badge for WiSP v{life.version}."
 
 
 async def _return_badge(
@@ -954,7 +954,7 @@ async def _take_magazine(
 
 
 def _already_own(magazine: Magazine, life: Life) -> str:
-    return f"♪ You already have the {magazine.name} for Wisp v{life.version}."
+    return f"♪ You already have the {magazine.name} for WiSP v{life.version}."
 
 
 async def give_medicine(interaction: discord.Interaction) -> None:
@@ -982,7 +982,7 @@ async def give_medicine(interaction: discord.Interaction) -> None:
     await _confirm(
         interaction,
         _snack_bar,
-        f"♪ You gave Wisp his medicine ・ +{MEDICINE_POINTS} WC",
+        f"♪ You gave WiSP his medicine ・ +{MEDICINE_POINTS} WC",
         "confirming medicine (the medicine went through)",
     )
     given = Entry(EntryKind.MEDICINE, life.stage, user.id, discord.utils.utcnow())
@@ -1159,14 +1159,14 @@ async def show_pack_in_room(
 
 
 @wisp.command(
-    name="vault", description="Buy snacks and gifts for Wisp in the ViiBR Vault."
+    name="vault", description="Buy snacks and gifts for WiSP in the ViiBR Vault."
 )
 async def wisp_vault(interaction: discord.Interaction["WispBot"]) -> None:
     """Show the Vault's front page, only to the member."""
     await _open_vault(interaction)
 
 
-@wisp.command(name="gift", description="Give Wisp a gift from the ViiBR Vault.")
+@wisp.command(name="gift", description="Give WiSP a gift from the ViiBR Vault.")
 async def wisp_gift(interaction: discord.Interaction["WispBot"]) -> None:
     """Show the Vault's This Stage page, only to the member."""
     await _open_page(interaction, _this_stage)
@@ -1178,7 +1178,7 @@ async def wisp_snackpack(interaction: discord.Interaction["WispBot"]) -> None:
     await _open_snack_pack(interaction)
 
 
-@wisp.command(name="feed", description="Feed Wisp a snack from your Snack Pack.")
+@wisp.command(name="feed", description="Feed WiSP a snack from your Snack Pack.")
 async def wisp_feed(interaction: discord.Interaction["WispBot"]) -> None:
     """Offer the member their snacks to feed Wisp, as the Feed WiSP button does."""
     await _offer_snacks(interaction)
@@ -1331,7 +1331,7 @@ async def _eat(
 def full_text(now: datetime) -> str:
     """Why Wisp takes no more snacks from a member today; tracks still feed him."""
     return (
-        "♪ Wisp is full of snacks from you today. Your tracks still feed him. "
+        "♪ WiSP is full of snacks from you today. Your tracks still feed him. "
         f"Snacks reset at {daily_reset(now)}."
     )
 
@@ -1425,7 +1425,7 @@ async def _serve(interaction: discord.Interaction, snack: Snack) -> None:
         name=meal.player.name or user.display_name,
         snack=snack.name,
         prefix=(
-            f"♪ <@{user.id}> fed Wisp {snack.name} ・ {wellbeing}\n"
+            f"♪ <@{user.id}> fed WiSP {snack.name} ・ {wellbeing}\n"
             f"{f'{emoji} ' if emoji else ''}"
         ),
         image=_eating_gif(gif_name),
@@ -1461,7 +1461,7 @@ async def _offer_snacks(interaction: discord.Interaction) -> None:
         await say_privately(interaction, _NO_SNACKS)
         return
     await interaction.followup.send(
-        "♪ What should Wisp eat?",
+        "♪ What should WiSP eat?",
         view=menu,
         ephemeral=True,
         allowed_mentions=_NO_PING,

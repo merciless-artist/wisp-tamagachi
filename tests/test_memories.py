@@ -166,7 +166,7 @@ def test_a_memory_says_when_who_and_both_sides() -> None:
 def test_a_memory_from_a_past_life_says_which_wisp_he_was() -> None:
     text = memories_text([found(life_id=2, life_version=1)], 7, {MEMBER: "Cat"}, NOW)
 
-    assert ", when you were Wisp v1, Cat said:" in text
+    assert ", when you were WiSP v1, Cat said:" in text
     assert "fire sprites remember their past lives" in text
 
 
@@ -500,7 +500,7 @@ async def test_a_new_life_remembers_the_last_one(bot: app.WispBot) -> None:
 
     text = await recall(bot, GUILD_ID, life_of(3, 6), "my dog", MEMBER, LATER)
 
-    assert "when you were Wisp v2" in text
+    assert "when you were WiSP v2" in text
 
 
 async def test_another_members_memory_is_told_under_their_own_name(
@@ -591,7 +591,7 @@ async def test_a_memory_failure_is_reported_once_and_he_talks_on(
     assert (first, second) == ("", "")
     report: Any = bot.report_error
     report.assert_awaited_once()
-    assert report.await_args.args[1] == "using Wisp's long memory"
+    assert report.await_args.args[1] == "using WiSP's long memory"
 
 
 async def test_working_again_ends_the_streak(
@@ -666,8 +666,8 @@ async def test_a_broken_chroma_install_is_reported_and_wisp_still_starts(
 
     assert bot.memory is None
     ((context, line),) = bot._startup_reports
-    assert context == "opening Wisp's long memory"
-    assert line.startswith("Error in opening Wisp's long memory: ")
+    assert context == "opening WiSP's long memory"
+    assert line.startswith("Error in opening WiSP's long memory: ")
 
 
 async def test_a_memory_that_cannot_open_is_reported(

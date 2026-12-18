@@ -21,7 +21,7 @@ if TYPE_CHECKING:
 _CARD_ATTR: Final = "status_message_id"
 _LABEL: Final = "status card"
 _PICTURE_KEY: Final = "status picture"
-STATUS_FIRST_LINE: Final = "♪ How Wisp is doing, live. His card is just below."
+STATUS_FIRST_LINE: Final = "♪ How WiSP is doing, live. His card is just below."
 _NO_PING: Final = discord.AllowedMentions.none()
 _CARD: Final = HeadedCard(
     title_attr="status_title_message_id",

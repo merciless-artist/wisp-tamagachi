@@ -65,7 +65,7 @@ THREAD_TITLES = (
     "Leaderboard",
     "Hall of Fame",
     "Jam Space",
-    "Wisp FAQ",
+    "WiSP FAQ",
     "ViiBR Vault",
 )
 OLD_NAMES = (
@@ -74,7 +74,7 @@ OLD_NAMES = (
     OLD_VAULT,
     "Hall of Fame",
     "The Jam Space",
-    "How Wisp Works",
+    "How WiSP Works",
     "Shop",
 )
 BANNERS = {
@@ -157,11 +157,11 @@ OLD_FAQ_PICTURES = (
     "10_fair_play.png",
 )
 FAQ_TITLES = (
-    "How Wisp Works",
+    "How WiSP Works",
     "The Basics",
     "Feeding Him",
     "The ViiBR Vault and Your Snack Pack",
-    "Wisp's Lunchbox and Gifts",
+    "WiSP's Lunchbox and Gifts",
     "Your Bond",
     "Growing Up",
     "Chores, Colds and Medicine",
@@ -591,7 +591,7 @@ async def test_setup_creates_seven_threads_with_the_vault(
     assert f"Created threads: {quoted}" in text
     assert "・Badge roles created: Pickle Diplomat, Flame Keeper" in text
     assert (
-        "・No feeding roles yet, so nobody can feed Wisp. "
+        "・No feeding roles yet, so nobody can feed WiSP. "
         "Add one with !wisp roles add @role."
     ) in text
     assert not re.search(EMOJI, text)
@@ -765,7 +765,7 @@ async def test_a_starter_with_old_pictures_keeps_only_the_banner(
     await ensure_studio(bot, GUILD_ID)
 
     assert starter.attachments == [UPLOADED[MEALTIME]]
-    assert starter.content == "Every track that feeds Wisp lands here."
+    assert starter.content == "Every track that feeds WiSP lands here."
 
 
 async def test_a_redrawn_banner_is_swapped_in(
@@ -878,8 +878,8 @@ async def test_setup_names_the_house_permissions_rooms_still_need(
     ctx = await run_setup(bot, server)
 
     text = sent_text(ctx)
-    assert text.startswith("♪ Wisp is set up.")
-    assert "・Wisp needs these in his House: Pin Messages" in text.splitlines()
+    assert text.startswith("♪ WiSP is set up.")
+    assert "・WiSP needs these in his House: Pin Messages" in text.splitlines()
 
 
 async def test_setup_with_every_house_permission_names_none(
@@ -900,7 +900,7 @@ async def test_setup_says_when_no_helper_role_is_set(
     ctx = await run_setup(bot, server)
 
     assert (
-        "・No helper role yet, so nobody is pinged when Wisp needs a hand. "
+        "・No helper role yet, so nobody is pinged when WiSP needs a hand. "
         "Set one with !wisp helperrole @role."
     ) in sent_text(ctx).splitlines()
 
@@ -931,8 +931,8 @@ async def test_setup_warns_when_wisp_cannot_ping_the_helper_role(
 
     lines = sent_text(ctx).splitlines()
     assert lines[lines.index("・Helper role: <@&55>") + 1] == (
-        "・Wisp can't ping <@&55> yet. Turn on 'Allow anyone to @mention this "
-        "role' for it, or give Wisp Mention Everyone in his House."
+        "・WiSP can't ping <@&55> yet. Turn on 'Allow anyone to @mention this "
+        "role' for it, or give WiSP Mention Everyone in his House."
     )
 
 
@@ -1004,7 +1004,7 @@ async def test_a_failed_post_pin_is_posted_in_its_thread_and_setup_carries_on(
     (line,) = [line for line in lines if line.startswith("Error in")]
     assert line.startswith("Error in pinning the Status post: Forbidden")
     assert server.created_names == list(THREAD_NAMES)
-    assert sent_text(ctx).startswith("♪ Wisp is set up.")
+    assert sent_text(ctx).startswith("♪ WiSP is set up.")
 
 
 async def test_setup_shows_the_studio_as_a_list_once(
@@ -1040,10 +1040,10 @@ async def test_a_failed_list_switch_is_posted_in_the_house_and_setup_carries_on(
 
     (post,) = house_posts(server)
     assert post.args[0].startswith(
-        "Error in setting Wisp's Studio to list view: Forbidden"
+        "Error in setting WiSP's Studio to list view: Forbidden"
     )
     assert server.created_names == list(THREAD_NAMES)
-    assert sent_text(ctx).startswith("♪ Wisp is set up.")
+    assert sent_text(ctx).startswith("♪ WiSP is set up.")
 
 
 async def test_setup_recreates_deleted_thread(
@@ -1062,7 +1062,7 @@ async def test_setup_recreates_deleted_thread(
     assert settings.status_thread_id == before.status_thread_id
     assert settings.status_message_id == before.status_message_id
     (post,) = house_posts(server)
-    assert post.args == ('Wisp\'s Studio: recreated "Mealtime".',)
+    assert post.args == ('WiSP\'s Studio: recreated "Mealtime".',)
     assert post.kwargs["allowed_mentions"].to_dict() == (
         discord.AllowedMentions.none().to_dict()
     )
@@ -1078,7 +1078,7 @@ async def test_recreated_threads_are_named_one_by_one_in_the_house(
     await ensure_studio(bot, GUILD_ID)
 
     (post,) = house_posts(server)
-    assert post.args == ('Wisp\'s Studio: recreated "Mealtime", "Jam Space".',)
+    assert post.args == ('WiSP\'s Studio: recreated "Mealtime", "Jam Space".',)
 
 
 async def test_setup_recreates_a_pinned_card_thread_with_new_message_ids(
@@ -1153,7 +1153,7 @@ async def test_lock_failure_is_posted_in_its_thread_and_setup_carries_on(
 
     assert server.created_names == list(THREAD_NAMES)
     (line,) = server.thread_named(FAQ).send.await_args_list[0].args
-    assert line.startswith("Error in locking Wisp FAQ: Forbidden")
+    assert line.startswith("Error in locking WiSP FAQ: Forbidden")
     assert house_posts(server) == []
 
 
@@ -1440,7 +1440,7 @@ async def test_an_old_how_wisp_works_thread_is_renamed_and_filled(
 ) -> None:
     add_thumbnails(art_dir)
     old = server.add_thread(
-        "How Wisp Works", rules_text(rules.MEAL_POINTS, day=today())
+        "How WiSP Works", rules_text(rules.MEAL_POINTS, day=today())
     )
     old.locked = True
     await bot.settings.update(
@@ -1453,7 +1453,7 @@ async def test_an_old_how_wisp_works_thread_is_renamed_and_filled(
     await ensure_studio(bot, GUILD_ID)
 
     assert server.created_names == [
-        "How Wisp Works",
+        "How WiSP Works",
         STATUS,
         MEALTIME,
         VAULT,
@@ -1497,10 +1497,10 @@ async def test_missing_faq_pictures_are_posted_in_the_thread_and_setup_carries_o
 
     thread = server.thread_named(FAQ)
     (report,) = [post.content for post in thread.posts]
-    assert report.startswith("Error in building the Wisp FAQ: FileNotFoundError")
+    assert report.startswith("Error in building the WiSP FAQ: FileNotFoundError")
     assert "05_bond_2.png" in report
     assert (await bot.settings.get(GUILD_ID)).faq_message_ids is None
-    assert sent_text(ctx).startswith("♪ Wisp is set up.")
+    assert sent_text(ctx).startswith("♪ WiSP is set up.")
     assert house_posts(server) == []
 
     missing.write_bytes(b"png")
@@ -1538,7 +1538,7 @@ async def test_a_build_that_fails_part_way_keeps_what_it_posted(
 
     thread = server.thread_named(FAQ)
     *posted, report = server.live_posts(thread)
-    assert report.content.startswith("Error in building the Wisp FAQ: HTTPException")
+    assert report.content.startswith("Error in building the WiSP FAQ: HTTPException")
     assert [post.attachments for post in posted] == [
         [name] for name in FAQ_PICTURES[:19]
     ]
@@ -1595,7 +1595,7 @@ async def test_faq_command_deletes_and_reposts_the_faq(
     assert rules_post.content == rules_text(rules.MEAL_POINTS, day=today())
     starter = server.messages[thread.id]
     assert starter.content.splitlines() == toc_lines(thread.id, after.faq_message_ids)
-    assert sent_text(ctx) == "♪ The Wisp FAQ is rebuilt."
+    assert sent_text(ctx) == "♪ The WiSP FAQ is rebuilt."
     assert server.created_names == list(THREAD_NAMES)
     assert house_posts(server) == []
 
@@ -1705,7 +1705,7 @@ async def test_faq_command_skips_posts_already_gone_and_never_the_first_post(
     assert server.deleted == kept
     assert thread.id in server.messages
     assert_faq_built(server.live_posts(thread))
-    assert sent_text(ctx) == "♪ The Wisp FAQ is rebuilt."
+    assert sent_text(ctx) == "♪ The WiSP FAQ is rebuilt."
 
 
 async def test_faq_command_without_a_studio_says_how_to_set_it_up(
@@ -1800,7 +1800,7 @@ async def test_a_panel_without_art_is_posted_and_pinned_without_a_picture(
     (panel,) = panels(server)
     assert panel.attachments == []
     assert panel.pinned
-    assert sent_text(ctx).startswith("♪ Wisp is set up.")
+    assert sent_text(ctx).startswith("♪ WiSP is set up.")
 
 
 async def test_a_rerun_leaves_the_panel_alone(
@@ -1882,9 +1882,9 @@ async def test_a_panel_that_cannot_be_pinned_is_reported_where_setup_ran(
     assert (await bot.settings.get(GUILD_ID)).house_panel_message_id == panel.id
     report, answer = (call.args[0] for call in ctx.channel.send.await_args_list)
     assert report.startswith(
-        "Error in setting up the Poke Wisp panel in Wisp's House: Forbidden"
+        "Error in setting up the Poke WiSP panel in WiSP's House: Forbidden"
     )
-    assert answer.startswith("♪ Wisp is set up.")
+    assert answer.startswith("♪ WiSP is set up.")
     assert house_posts(server) == []
 
 
@@ -1963,7 +1963,7 @@ async def test_roles_add_list_remove(
 
     ctx = make_ctx(server, bot)
     await invoke(feeding.roles_remove, ctx, [make_role(5)])
-    assert sent_text(ctx) == "♪ <@&5> no longer feeds Wisp."
+    assert sent_text(ctx) == "♪ <@&5> no longer feeds WiSP."
     assert await bot.settings.roles(GUILD_ID) == {7}
 
 
@@ -1977,13 +1977,13 @@ async def test_several_roles_are_added_and_removed_in_one_command(
     ctx = make_ctx(server, bot)
     await invoke(feeding.roles_add, ctx, levels)
 
-    assert sent_text(ctx) == "♪ <@&5>, <@&10> and <@&20> can now feed Wisp."
+    assert sent_text(ctx) == "♪ <@&5>, <@&10> and <@&20> can now feed WiSP."
     assert await bot.settings.roles(GUILD_ID) == {5, 10, 20}
 
     ctx = make_ctx(server, bot)
     await invoke(feeding.roles_remove, ctx, [make_role(5), make_role(20)])
 
-    assert sent_text(ctx) == "♪ <@&5> and <@&20> no longer feed Wisp."
+    assert sent_text(ctx) == "♪ <@&5> and <@&20> no longer feed WiSP."
     assert await bot.settings.roles(GUILD_ID) == {10}
     assert refresh.await_count == 2
 
@@ -2029,12 +2029,12 @@ async def test_freezing_says_meters_and_chores_pause(
     ctx = make_ctx(server, bot)
     await invoke(studio.freeze, ctx)
     assert sent_text(ctx) == (
-        "♪ Wisp is frozen. His meters, chores and age pause until you unfreeze him."
+        "♪ WiSP is frozen. His meters, chores and age pause until you unfreeze him."
     )
 
     ctx = make_ctx(server, bot)
     await invoke(studio.unfreeze, ctx)
-    assert sent_text(ctx) == "♪ Wisp is unfrozen. His meters, chores and age run again."
+    assert sent_text(ctx) == "♪ WiSP is unfrozen. His meters, chores and age run again."
 
 
 # ---
@@ -2146,7 +2146,7 @@ async def test_the_rules_post_has_a_blank_line_when_the_emoji_divider_is_too_lon
     text = await studio.rules_post(bot, GUILD_ID)
 
     assert text == rules_text(rules.MEAL_POINTS, roles, day=today(), divider="")
-    assert "One Wisp per server: share music and he grows.\n\nWho can" in text
+    assert "One WiSP per server: share music and he grows.\n\nWho can" in text
     assert SEPARATOR not in text and "<a:" not in text
     assert text_length(text) < MESSAGE_LIMIT
 
@@ -2258,7 +2258,7 @@ def test_rules_text_fits_with_many_long_feeding_roles() -> None:
 @pytest.mark.parametrize(
     ("roles", "line"),
     [
-        ((), "・Anyone with a role that can feed Wisp who opened /wisp board"),
+        ((), "・Anyone with a role that can feed WiSP who opened /wisp board"),
         ((7,), "・Anyone with <@&7> who opened /wisp board"),
         ((9, 7), "・Anyone with <@&7> or <@&9> who opened /wisp board"),
         ((9, 7, 8), "・Anyone with <@&7>, <@&8> or 1 more who opened /wisp board"),
@@ -2286,17 +2286,17 @@ def test_rules_text_has_meters_vault_life_and_talking_sections() -> None:
         "His meters",
         "The ViiBR Vault",
         "His life",
-        "Talking to Wisp",
+        "Talking to WiSP",
     ):
         assert f"\n{heading}\n" in text, heading
     assert "The Lunchbox" not in text
     assert "/wisp vault" in text
-    assert "・New Wisp: WC and snacks reset" in text
+    assert "・New WiSP: WC and snacks reset" in text
     assert "Old Fogey" in text
     assert "Last Ember" in text
     assert "coal" in text
     assert "neglect" in text
-    assert "Mention or reply to him in Wisp's House" in text
+    assert "Mention or reply to him in WiSP's House" in text
     assert "your lunchbox" not in text.lower()
 
 
@@ -2446,7 +2446,7 @@ def test_rules_text_explains_gifts_with_numbers_from_the_rules(
 def test_rules_text_covers_every_topic() -> None:
     text = rules_text(rules.MEAL_POINTS, day=today())
     for phrase in (
-        "a role that can feed Wisp",
+        "a role that can feed WiSP",
         "/wisp board",
         "Suno",
         "viibrmusic.com",

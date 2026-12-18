@@ -23,7 +23,7 @@ if TYPE_CHECKING:
 # ---
 
 
-NOT_JOINED: Final = "Open /wisp board first so Wisp can give you a storage locker."
+NOT_JOINED: Final = "Open /wisp board first so WiSP can give you a storage locker."
 _RENAME_CONTEXT: Final = "renaming a room"
 _MAKE_CONTEXT: Final = "making a storage locker"
 
@@ -44,7 +44,7 @@ def room_name(name: str) -> str:
 def _welcome(member: discord.abc.User) -> str:
     return "\n".join(
         [
-            f"♪ This is your storage locker with Wisp, {member.mention}.",
+            f"♪ This is your storage locker with WiSP, {member.mention}.",
             "・Your games with him happen here.",
             "・Your Snack Pack gets pinned here each time you open it "
             "with /wisp snackpack.",
@@ -62,7 +62,7 @@ async def _house(bot: "WispBot", guild: discord.Guild) -> discord.TextChannel:
     house = None if house_id is None else guild.get_channel_or_thread(house_id)
     if not isinstance(house, discord.TextChannel):
         raise RoomError(
-            "Wisp's House isn't set up, so he can't open your storage locker yet."
+            "WiSP's House isn't set up, so he can't open your storage locker yet."
         )
     return house
 

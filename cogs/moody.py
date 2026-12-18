@@ -47,7 +47,7 @@ _MENU_TEMPLATE: Final = re.compile(r"wisp:moody:(?P<round>[0-9]+)")
 _MENU_CONTEXT: Final = "the moody phrase menu"
 _PLACEHOLDER: Final = "♪ Name that song"
 
-_BANNED: Final = "♪ Wisp is not playing with you right now."
+_BANNED: Final = "♪ WiSP is not playing with you right now."
 _NOPE: Final = "♪ Nope, not that one."
 _ALREADY: Final = "♪ You already took your guess."
 _TOO_LATE: Final = "♪ Too late, this one's done."

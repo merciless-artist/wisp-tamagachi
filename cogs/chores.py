@@ -61,8 +61,8 @@ _NO_PING: Final = discord.AllowedMentions.none()
 _CONTEXT: Final = "the chore button"
 _ALREADY_DONE: Final = "♪ Someone already took care of that."
 _NO_POST: Final = "♪ That post can't be found, so nothing was done."
-_OLD_POST: Final = "♪ That post is from a Wisp who is gone now."
-_NOT_ALIVE: Final = "♪ Wisp isn't alive right now, so there is nothing to do."
+_OLD_POST: Final = "♪ That post is from a WiSP who is gone now."
+_NOT_ALIVE: Final = "♪ WiSP isn't alive right now, so there is nothing to do."
 _LABELS: Final = {Chore.TANTRUM: "Scold", Chore.NAP: "Lights off"}
 _POSTED: Final = {
     ChoreEventKind.MESS: Chore.MESS,
@@ -76,7 +76,7 @@ _ENDED: Final = {
 }
 _DONE: Final = {
     Chore.MESS: ("cleaned up the mess", Moment.MESS_CLEANED),
-    Chore.TANTRUM: ("scolded Wisp", Moment.SCOLDED),
+    Chore.TANTRUM: ("scolded WiSP", Moment.SCOLDED),
     Chore.NAP: ("turned off the lights", Moment.LIGHTS_OFF),
 }
 
@@ -175,7 +175,7 @@ def _picture(chore: Chore, stage: Stage) -> Path | None:
 
 def _mess_named(stage: Stage) -> str:
     """The first line of a mess post: what the mess is at `stage`."""
-    return f"♪ Wisp's mess: {MESSES[stage][0]}.\n"
+    return f"♪ WiSP's mess: {MESSES[stage][0]}.\n"
 
 
 async def post_chores(

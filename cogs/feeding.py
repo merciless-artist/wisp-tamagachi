@@ -52,8 +52,8 @@ _MOOD_EMOJIS: Final = {
     Mood.HANGRY: "wisp_hangry",
     Mood.LONELY: "wisp_sad",
 }
-_NO_WISP: Final = "there's no living Wisp to feed right now."
-_REPEAT: Final = "that track already fed this Wisp."
+_NO_WISP: Final = "there's no living WiSP to feed right now."
+_REPEAT: Final = "that track already fed this WiSP."
 _NO_SONG: Final = "that viibrmusic.com share link names no song."
 _WORTHLESS: Final = "staff have set that kind of track to 0 meal points."
 
@@ -178,7 +178,7 @@ class Feeding(commands.Cog):
         await post_in_house(
             self.bot,
             guild.id,
-            f"♪ {member.mention} your track didn't feed Wisp: {reason}",
+            f"♪ {member.mention} your track didn't feed WiSP: {reason}",
         )
 
     async def _react(self, guild: discord.Guild, message: discord.Message) -> None:
@@ -260,9 +260,9 @@ class Feeding(commands.Cog):
             earned.append("1 slot spin")
         receipt = with_emoji(
             self.bot.emoji(_MOOD_EMOJIS[meal.feeling]),
-            f"This fed Wisp. Here's what it earned you: {' ・ '.join(earned)}",
+            f"This fed WiSP. Here's what it earned you: {' ・ '.join(earned)}",
         )
-        text = f"♪ {author.mention} fed Wisp ・ {track.url}\n{receipt}"
+        text = f"♪ {author.mention} fed WiSP ・ {track.url}\n{receipt}"
         await say_in_mealtime(self.bot, guild, text, "forwarding a track to Mealtime")
 
 
@@ -337,7 +337,7 @@ async def refresh_rules(bot: "WispBot", guild_id: int) -> None:
         "rules_thread_id",
         "rules_message_id",
         await rules_post(bot, guild_id),
-        "Wisp FAQ rules post",
+        "WiSP FAQ rules post",
     )
 
 
@@ -376,7 +376,7 @@ async def roles_add(ctx: StaffContext, given: commands.Greedy[discord.Role]) -> 
     for role in chosen:
         await ctx.bot.settings.add_role(guild_id, role.id)
     await refresh_rules(ctx.bot, guild_id)
-    await reply(ctx, f"♪ {_named(chosen)} can now feed Wisp.")
+    await reply(ctx, f"♪ {_named(chosen)} can now feed WiSP.")
 
 
 @roles.command(name="remove", usage="@role [@role...]", ignore_extra=False)
@@ -391,7 +391,7 @@ async def roles_remove(ctx: StaffContext, given: commands.Greedy[discord.Role]) 
         await ctx.bot.settings.remove_role(guild_id, role.id)
     await refresh_rules(ctx.bot, guild_id)
     verb = "feeds" if len(chosen) == 1 else "feed"
-    await reply(ctx, f"♪ {_named(chosen)} no longer {verb} Wisp.")
+    await reply(ctx, f"♪ {_named(chosen)} no longer {verb} WiSP.")
 
 
 @roles.command(name="list")
@@ -400,7 +400,7 @@ async def roles_list(ctx: StaffContext) -> None:
     role_ids = await ctx.bot.settings.roles(guild_of(ctx).id)
     if role_ids:
         mentions = (f"・<@&{role_id}>" for role_id in sorted(role_ids))
-        text = "\n".join(["♪ Roles that can feed Wisp", *mentions])
+        text = "\n".join(["♪ Roles that can feed WiSP", *mentions])
     else:
         text = "♪ No qualifying roles yet. Add one with !wisp roles add @role."
     await reply(ctx, text)

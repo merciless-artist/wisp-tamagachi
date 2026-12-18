@@ -27,9 +27,9 @@ if TYPE_CHECKING:
 
 BADGE_ART: Final = ASSETS_DIR / "badges"
 _ROLE_ICONS: Final = "ROLE_ICONS"
-_SET_UP: Final = "Wisp's badge for the ViiBR Vault"
+_SET_UP: Final = "WiSP's badge for the ViiBR Vault"
 _TAKING_BACK: Final = "taking back badge roles"
-_FORGOTTEN: Final = "Wisp could not remember this badge role"
+_FORGOTTEN: Final = "WiSP could not remember this badge role"
 _RETIRED: Final = "This badge is no longer sold in the ViiBR Vault"
 _NO_ICONS: Final = (
     "・Role icons are not available on this server (it needs more boosts), "
@@ -37,7 +37,7 @@ _NO_ICONS: Final = (
 )
 OWNED: Final = "owned"
 COMING_SOON: Final = "coming soon"
-BETWEEN_WISPS: Final = "with the next Wisp"
+BETWEEN_WISPS: Final = "with the next WiSP"
 
 # ---
 # Roles in the server
@@ -314,7 +314,7 @@ def badge_pack_lines(
     """
     return [
         frame.item(
-            f"Wisp v{badge.version}'s "
+            f"WiSP v{badge.version}'s "
             + (bot.emoji(f"badge_{badge.badge}") or badge_name(badge.badge))
         )
         for badge in owned
@@ -362,7 +362,7 @@ async def sweep_badges(bot: "WispBot", guild_id: int, now: datetime) -> None:
             if roles:
                 member = await guild.fetch_member(user_id)
                 await member.remove_roles(
-                    *roles.values(), reason=f"Wisp v{version}'s life ended"
+                    *roles.values(), reason=f"WiSP v{version}'s life ended"
                 )
                 await _give_back_rebought(bot, guild_id, member, roles)
         except discord.NotFound:
@@ -398,5 +398,5 @@ async def _give_back_rebought(
     rebought = [role for key, role in removed.items() if key in owned]
     if rebought:
         await member.add_roles(
-            *rebought, reason=f"Bought again for Wisp v{life.version}"
+            *rebought, reason=f"Bought again for WiSP v{life.version}"
         )

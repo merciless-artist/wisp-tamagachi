@@ -56,7 +56,7 @@ ROOM_ID = 900
 NOW = datetime(2026, 11, 6, 12, 0, tzinfo=UTC)
 MIDNIGHT = datetime(2026, 11, 6, tzinfo=UTC)
 JPEG = b"\xff\xd8\xff-doodle"
-SCENE = "Wisp smiles on a stage, holding up a paper star for Wisp's friend"
+SCENE = "WiSP smiles on a stage, holding up a paper star for WiSP's friend"
 NO_WORDS = "No words, no letters, no text and no signature"
 STYLE = "Style: polished 2D digital illustration"
 FROM_REFERENCE = (
@@ -330,7 +330,7 @@ async def test_a_missing_stage_picture_is_reported_before_any_ai_call(
     (text,) = server.posts()
     assert text == (
         "Error in making a drawing for Member1: ProviderError: "
-        "no picture of Wisp as a Teen in ASSETS/stages"
+        "no picture of WiSP as a Teen in ASSETS/stages"
     )
     complete, drawn = bot.ai.complete, bot.images.draw
     assert isinstance(complete, AsyncMock) and isinstance(drawn, AsyncMock)
@@ -657,7 +657,7 @@ async def test_testdrawing_draws_here_for_the_member_as_he_looks_now(
 
     text, art = answer(server)
     assert text.startswith(
-        f"♪ Test drawing for <@{USER_ID}>, with Wisp as a Teen. It isn't counted."
+        f"♪ Test drawing for <@{USER_ID}>, with WiSP as a Teen. It isn't counted."
     )
     assert f"\n・Prompt: {FROM_REFERENCE} the fire sprite smiles" in text
     assert STYLE in text
@@ -675,7 +675,7 @@ async def test_testdrawing_draws_him_at_a_named_stage_for_whoever_typed_it(
     await type_testdrawing(bot, server, stage=Stage.ROCKSTAR)
 
     text, _ = answer(server)
-    assert f"for <@{OTHER_ID}>, with Wisp as a Rockstar." in text
+    assert f"for <@{OTHER_ID}>, with WiSP as a Rockstar." in text
     assert worker_got(bot)[1] == stage_png(Stage.ROCKSTAR)
     prompt = ai_prompt(bot)
     assert "Member2" in prompt.user and "Rockstar" in prompt.user
@@ -706,7 +706,7 @@ async def test_testdrawing_with_no_life_needs_a_stage(
 
     text, art = answer(server)
     assert text == (
-        "♪ Wisp has no life now, so name a stage: [@member] "
+        "♪ WiSP has no life now, so name a stage: [@member] "
         "[egg | baby | child | teen | adult | rockstar | old_fogey]"
     )
     assert art is None
@@ -791,7 +791,7 @@ async def test_testdrawing_is_a_staff_command(bot: app.WispBot) -> None:
 # ---
 
 
-@pytest.mark.parametrize("scene", ["a very long scene ", "Wisp in a long scene "])
+@pytest.mark.parametrize("scene", ["a very long scene ", "WiSP in a long scene "])
 def test_the_picture_prompt_is_cut_to_fit_with_the_reference_line_and_style_kept(
     scene: str,
 ) -> None:
@@ -823,7 +823,7 @@ def test_his_name_is_swapped_whatever_its_case_but_not_inside_other_words() -> N
 
 
 def test_a_full_scene_fits_whole_with_the_reference_line_and_style() -> None:
-    scene = "Wisp " + "x" * (DRAWING_SCENE_MAX_CHARS - 5)
+    scene = "WiSP " + "x" * (DRAWING_SCENE_MAX_CHARS - 5)
 
     text = picture_prompt(scene)
 

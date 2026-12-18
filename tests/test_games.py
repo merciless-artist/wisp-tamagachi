@@ -163,7 +163,7 @@ async def test_enter_room_refuses_with_the_reason_and_reports_it(
 ) -> None:
     guild = MagicMock(spec=discord.Guild)
     refused = RoomError(
-        "Wisp's House isn't set up, so he can't open your storage locker yet."
+        "WiSP's House isn't set up, so he can't open your storage locker yet."
     )
     monkeypatch.setattr("cogs.games.open_room", AsyncMock(side_effect=refused))
     reported = AsyncMock()
@@ -178,7 +178,7 @@ async def test_enter_room_refuses_with_the_reason_and_reports_it(
     interaction.followup.send.assert_awaited_once()
     assert interaction.followup.send.await_args is not None
     assert interaction.followup.send.await_args.args == (
-        "♪ Wisp's House isn't set up, so he can't open your storage locker yet.",
+        "♪ WiSP's House isn't set up, so he can't open your storage locker yet.",
     )
     assert interaction.followup.send.await_args.kwargs["ephemeral"] is True
 

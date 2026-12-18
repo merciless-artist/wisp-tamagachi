@@ -39,7 +39,7 @@ if TYPE_CHECKING:
 
 _NO_PING: Final = discord.AllowedMentions.none()
 EXPECTED_FAILURES: Final = (pymysql.err.Error, discord.DiscordException)
-NOT_TAKING: Final = "♪ Wisp is not taking snacks or gifts from you right now."
+NOT_TAKING: Final = "♪ WiSP is not taking snacks or gifts from you right now."
 
 # ---
 # Status card text
@@ -57,7 +57,7 @@ async def status_text(bot: "WispBot", guild_id: int, life: Life, now: datetime) 
     """
     wisp_user = bot.user
     if wisp_user is None:
-        raise RuntimeError("Wisp is not logged in, so his card cannot mention him.")
+        raise RuntimeError("WiSP is not logged in, so his card cannot mention him.")
     today = now.astimezone(UTC).replace(hour=0, minute=0, second=0, microsecond=0)
     viibr, suno = await bot.activity_log.tracks_today(guild_id, now)
     settings = await bot.settings.get(guild_id)
@@ -195,14 +195,14 @@ class Blocker(Enum):
 
 
 BLOCKER_REASONS: Final = {
-    Blocker.BANNED: "you are banned from feeding Wisp right now.",
-    Blocker.NO_ROLE: "you don't have a role that can feed Wisp.",
+    Blocker.BANNED: "you are banned from feeding WiSP right now.",
+    Blocker.NO_ROLE: "you don't have a role that can feed WiSP.",
     Blocker.NOT_OPENED: "you haven't opened /wisp board yet.",
 }
 """Why not, as the end of a sentence; see `blocker_reason` for the roles."""
-NOT_ALIVE_REASON: Final = "Wisp isn't alive right now."
+NOT_ALIVE_REASON: Final = "WiSP isn't alive right now."
 FROZEN_REASON: Final = (
-    "Wisp is frozen right now, so nothing can change until staff unfreeze him."
+    "WiSP is frozen right now, so nothing can change until staff unfreeze him."
 )
 
 
@@ -255,7 +255,7 @@ async def blocker_reason(bot: "WispBot", guild_id: int, blocker: Blocker) -> str
     if not roles:
         return BLOCKER_REASONS[blocker]
     named = any_role(roles, FEEDING_ROLES_SHOWN)
-    return f"you don't have a role that can feed Wisp: {named}."
+    return f"you don't have a role that can feed WiSP: {named}."
 
 
 async def is_frozen(bot: "WispBot", guild_id: int) -> bool:
@@ -266,7 +266,7 @@ async def is_frozen(bot: "WispBot", guild_id: int) -> bool:
 async def chore_refusal_text(bot: "WispBot", guild_id: int, blocker: Blocker) -> str:
     """What a member who may not feed Wisp is told when they try to do a chore."""
     return (
-        f"♪ You can't take care of Wisp: {await blocker_reason(bot, guild_id, blocker)}"
+        f"♪ You can't take care of WiSP: {await blocker_reason(bot, guild_id, blocker)}"
     )
 
 
@@ -275,7 +275,7 @@ async def refusal_text(bot: "WispBot", guild_id: int, blocker: Blocker) -> str:
     if blocker is Blocker.BANNED:
         return NOT_TAKING
     reason = await blocker_reason(bot, guild_id, blocker)
-    return f"♪ Wisp can't take that from you: {reason}"
+    return f"♪ WiSP can't take that from you: {reason}"
 
 
 def no_wisp_text(life: Life | None, things: str) -> str:
@@ -284,8 +284,8 @@ def no_wisp_text(life: Life | None, things: str) -> str:
     `things` is capitalised and plural, such as "Snacks".
     """
     if life is not None and life.phase in (Phase.EGG, Phase.HATCHING):
-        return f"♪ Wisp isn't hatched yet. {things} have to wait until he is."
-    return f"♪ Wisp isn't alive right now, so {things.lower()} have to wait."
+        return f"♪ WiSP isn't hatched yet. {things} have to wait until he is."
+    return f"♪ WiSP isn't alive right now, so {things.lower()} have to wait."
 
 
 def too_poor_text(bot: "WispBot", line: str, cost: int, balance: int) -> str:
@@ -421,19 +421,19 @@ async def _name_refusal(interaction: discord.Interaction) -> str | None:
         require_guild(interaction), interaction.user.id
     )
     if player.is_banned(discord.utils.utcnow()):
-        return "♪ Wisp is not taking names from you right now."
+        return "♪ WiSP is not taking names from you right now."
     if player.name is not None:
         return (
-            "♪ Wisp already knows your name. Staff can reset it if it needs to change."
+            "♪ WiSP already knows your name. Staff can reset it if it needs to change."
         )
     return None
 
 
-class NameModal(discord.ui.Modal, title="Tell Wisp your name"):
+class NameModal(discord.ui.Modal, title="Tell WiSP your name"):
     """The form where a member tells Wisp what to call them."""
 
     name = discord.ui.TextInput["NameModal"](
-        label="What should Wisp call you?", max_length=NAME_MAX
+        label="What should WiSP call you?", max_length=NAME_MAX
     )
 
     async def on_submit(self, interaction: discord.Interaction) -> None:
@@ -447,14 +447,14 @@ class NameModal(discord.ui.Modal, title="Tell Wisp your name"):
         if (refusal := await _name_refusal(interaction)) is not None:
             reply = refusal
         elif not name:
-            reply = "♪ Wisp needs something to call you. Press the button to try again."
+            reply = "♪ WiSP needs something to call you. Press the button to try again."
         elif len(name) > NAME_MAX:
-            reply = f"♪ Wisp only remembers names up to {count(NAME_MAX, 'character')}."
+            reply = f"♪ WiSP only remembers names up to {count(NAME_MAX, 'character')}."
         else:
             bot = bot_of(interaction)
             guild_id = require_guild(interaction)
             await bot.players.set_name(guild_id, interaction.user.id, name)
-            reply = f"♪ Wisp will call you {name} from now on."
+            reply = f"♪ WiSP will call you {name} from now on."
             saved = True
         await interaction.response.send_message(
             reply, ephemeral=True, allowed_mentions=_NO_PING
@@ -487,7 +487,7 @@ class NameButton(
     def __init__(self, user_id: int) -> None:
         super().__init__(
             discord.ui.Button(
-                label="Tell Wisp your name",
+                label="Tell WiSP your name",
                 style=discord.ButtonStyle.primary,
                 custom_id=f"wisp:name:{user_id}",
             )

@@ -406,7 +406,7 @@ async def test_a_second_purchase_in_the_same_life_is_refused(
     for picture in sent_files(first):
         picture.close()
     assert shown(second).splitlines()[0] == (
-        "♪ You already have the VIIBRATIONS cover for Wisp v1."
+        "♪ You already have the VIIBRATIONS cover for WiSP v1."
     )
     assert sent_files(second) == []
     assert await balance(bot) == 200
@@ -452,7 +452,7 @@ async def test_a_banned_member_is_refused(bot: app.WispBot, guild: MagicMock) ->
     interaction = await pick(select, bot, guild, "viibrations")
 
     assert shown(interaction).splitlines()[0] == (
-        "♪ Wisp is not taking snacks or gifts from you right now."
+        "♪ WiSP is not taking snacks or gifts from you right now."
     )
     assert await balance(bot) == 1000
 
@@ -469,8 +469,8 @@ async def test_a_member_who_cannot_feed_is_refused(
     interaction = await pick(select, bot, guild, "viibrations", member(roles=()))
 
     assert shown(interaction).splitlines()[0] == (
-        "♪ Wisp can't take that from you: you don't have a role that can feed "
-        f"Wisp: <@&{QUALIFYING_ROLE}>."
+        "♪ WiSP can't take that from you: you don't have a role that can feed "
+        f"WiSP: <@&{QUALIFYING_ROLE}>."
     )
     assert await balance(bot) == 1000
 
@@ -576,9 +576,9 @@ async def test_the_snack_pack_keeps_every_cover_from_every_life_newest_first(
     text = await snack_pack(bot, guild)
 
     assert section(text, "Magazines") == [
-        FRAME.item("Wisp v3's VIIBRATIONS cover"),
-        FRAME.item("Wisp v3's Music & Science cover"),
-        FRAME.item("Wisp v1's VIIBRATIONS cover"),
+        FRAME.item("WiSP v3's VIIBRATIONS cover"),
+        FRAME.item("WiSP v3's Music & Science cover"),
+        FRAME.item("WiSP v1's VIIBRATIONS cover"),
     ]
     lines = text.splitlines()
     assert lines.index(FRAME.heading("Badges", 0)) < lines.index(
@@ -627,5 +627,5 @@ async def test_the_fullest_snack_pack_with_magazines_still_fits_one_message(
         assert len(lines) > 2, heading
         assert lines[-1].startswith(FRAME.item("and ")) and lines[-1].endswith(" more")
     assert section(text, "Magazines")[0] == FRAME.item(
-        "Wisp v1029's Music & Science cover"
+        "WiSP v1029's Music & Science cover"
     )

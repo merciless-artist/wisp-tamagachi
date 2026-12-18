@@ -30,7 +30,7 @@ async def _refuse_bot(ctx: StaffContext, member: discord.Member) -> bool:
     """Tell staff that bots take no part in Wisp; True if `member` is one."""
     if not member.bot:
         return False
-    await reply(ctx, f"♪ {member.mention} is a bot, and bots do not play with Wisp.")
+    await reply(ctx, f"♪ {member.mention} is a bot, and bots do not play with WiSP.")
     return True
 
 
@@ -77,7 +77,7 @@ async def punish(
     notes = []
     life = await bot.lives.current(guild_id)
     if life is None or is_over(life):
-        notes.append("Wisp has no life right now, so nothing was posted in his House.")
+        notes.append("WiSP has no life right now, so nothing was posted in his House.")
     else:
         await say_in_house(
             bot,
@@ -124,7 +124,7 @@ async def block(
         )
     await reply(
         ctx,
-        f"♪ {ctx.author.mention} blocked {member.mention} from Wisp for good: "
+        f"♪ {ctx.author.mention} blocked {member.mention} from WiSP for good: "
         f"{reason}",
     )
 
@@ -148,7 +148,7 @@ async def unban(ctx: StaffContext, member: discord.Member) -> None:
     await bot.players.set_offense(guild_id, member.id, player.offenses, None, False)
     await reply(
         ctx,
-        f"♪ {member.mention} can play with Wisp again. "
+        f"♪ {member.mention} can play with WiSP again. "
         f"Their offense count stays at {player.offenses}.",
     )
 
@@ -185,7 +185,7 @@ async def resetname(ctx: StaffContext, member: discord.Member) -> None:
     posted = await post_in_house(
         ctx.bot,
         guild_id,
-        f"♪ {member.mention} Wisp forgot your name. "
+        f"♪ {member.mention} WiSP forgot your name. "
         "Press the button to tell him what to call you.",
         view=view,
         ping=member.id,
@@ -195,7 +195,7 @@ async def resetname(ctx: StaffContext, member: discord.Member) -> None:
         if posted is not None
         else "The new name button couldn't be posted in his House."
     )
-    await reply(ctx, f"♪ Wisp forgot {member.mention}'s name. {where}")
+    await reply(ctx, f"♪ WiSP forgot {member.mention}'s name. {where}")
 
 
 async def setup(bot: "WispBot") -> None:

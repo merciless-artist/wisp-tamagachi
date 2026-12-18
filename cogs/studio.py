@@ -60,24 +60,24 @@ _NUMBER_WORDS: Final = (
     "nine",
     "ten",
 )
-HOUSE_PANEL: Final = "♪ Take care of Wisp\n・tap a button, or mention @Wisp to talk"
-_PANEL_CONTEXT: Final = "setting up the Poke Wisp panel in Wisp's House"
+HOUSE_PANEL: Final = "♪ Take care of WiSP\n・tap a button, or mention @Wisp to talk"
+_PANEL_CONTEXT: Final = "setting up the Poke WiSP panel in WiSP's House"
 _PANEL_ATTR: Final = "house_panel_message_id"
 _HOUSE_IS_TRACKS: Final = (
-    "♪ Wisp's House can't be the track drop, since Wisp never posts there. "
+    "♪ WiSP's House can't be the track drop, since WiSP never posts there. "
     "Pick a different channel for one of them."
 )
 _GENERAL_IS_TRACKS: Final = (
-    "♪ General chat can't be the track drop, since Wisp never posts there. "
+    "♪ General chat can't be the track drop, since WiSP never posts there. "
     "Pick a different channel for one of them."
 )
-_PANEL_LABEL: Final = "Poke Wisp panel"
+_PANEL_LABEL: Final = "Poke WiSP panel"
 _NO_FEEDING_ROLES: Final = (
-    "・No feeding roles yet, so nobody can feed Wisp. "
+    "・No feeding roles yet, so nobody can feed WiSP. "
     "Add one with !wisp roles add @role."
 )
 _NO_HELPER_ROLE: Final = (
-    "・No helper role yet, so nobody is pinged when Wisp needs a hand. "
+    "・No helper role yet, so nobody is pinged when WiSP needs a hand. "
     "Set one with !wisp helperrole @role."
 )
 _HELPER_ROLE_DELETED: Final = (
@@ -85,8 +85,8 @@ _HELPER_ROLE_DELETED: Final = (
     "Set one with !wisp helperrole @role."
 )
 _CANNOT_PING: Final = (
-    "・Wisp can't ping {role} yet. Turn on 'Allow anyone to @mention this role' "
-    "for it, or give Wisp Mention Everyone in his House."
+    "・WiSP can't ping {role} yet. Turn on 'Allow anyone to @mention this role' "
+    "for it, or give WiSP Mention Everyone in his House."
 )
 TRACK_LABELS: dict[TrackKind, str] = {
     TrackKind.VIIBR: "viibrmusic.com track",
@@ -121,7 +121,7 @@ def rules_text(
     on `day`, as timestamps. `divider` is the line under the opening lines.
     """
     feeders = any_role(feeding_roles, rules.FEEDING_ROLES_SHOWN) or (
-        "a role that can feed Wisp"
+        "a role that can feed WiSP"
     )
     meals = [
         f"・{TRACK_LABELS[kind]}: {count(points, 'meal point')}"
@@ -142,7 +142,7 @@ def rules_text(
     return "\n".join(
         [
             "♪ Quick rules (current numbers)",
-            "One Wisp per server: share music and he grows.",
+            "One WiSP per server: share music and he grows.",
             divider,
             "Who can feed him and earn WC",
             f"・Anyone with {feeders} who opened /wisp board",
@@ -196,13 +196,13 @@ def rules_text(
             f"{rules.COAL_EGG_FOOD} of {rules.EGG_FOOD_NEEDED} fed",
             f"・That life's top {count(rules.LAST_EMBER_GIFTS, 'sharer')} get his "
             "Last Ember, unless he was neglected",
-            "・New Wisp: WC and snacks reset",
+            "・New WiSP: WC and snacks reset",
             f"・Once, as a Baby or Child: Monster Pox, {sick_hours} h max, "
             f"{pox_minutes} min off per meal point. He can't die, tracks count up "
             f"to {sick_cap} a day",
             "",
-            "Talking to Wisp",
-            "・Mention or reply to him in Wisp's House. Talking earns no bond",
+            "Talking to WiSP",
+            "・Mention or reply to him in WiSP's House. Talking earns no bond",
             f"・First chat or poke each day earns {chat_points}",
             "",
             "Fair play",
@@ -293,7 +293,7 @@ STUDIO_THREADS: tuple[StudioThread, ...] = (
         "status_thread_id",
         "☀️ | STATUS (ʜᴇᴀʟᴛʜ | ᴡᴇʟʟʙᴇɪɴɢ | ʟɪꜰᴇ ꜱᴛᴀɢᴇ)",
         "Status",
-        "Wisp's status card will appear here.",
+        "WiSP's status card will appear here.",
         message_attr="status_message_id",
         pinned_post=True,
     ),
@@ -301,7 +301,7 @@ STUDIO_THREADS: tuple[StudioThread, ...] = (
         "mealtime_thread_id",
         "🧡 | MEALTIME (ᴡʜᴀᴛ ᴡiꜱᴘ ᴀᴛᴇ)",
         "Mealtime",
-        "Every track that feeds Wisp lands here.",
+        "Every track that feeds WiSP lands here.",
         image=f"{BANNERS}/mealtime.png",
     ),
     StudioThread(
@@ -324,13 +324,13 @@ STUDIO_THREADS: tuple[StudioThread, ...] = (
         "jam_thread_id",
         "⚡｜JAM SPACE (ᴡiꜱᴘ'ꜱ ᴍᴜꜱɪᴄ)",
         "Jam Space",
-        "Wisp's music space: his favorite songs and the lyrics he is writing.",
+        "WiSP's music space: his favorite songs and the lyrics he is writing.",
         image=f"{BANNERS}/jamspace.png",
     ),
     StudioThread(
         "rules_thread_id",
         "📙｜WiSP FAQ (ʀᴜʟᴇꜱ | ɪɴꜰᴏ)",
-        "Wisp FAQ",
+        "WiSP FAQ",
         "Loading the FAQ...",
         locked=True,
         image=f"{BANNERS}/faq.png",
@@ -358,7 +358,7 @@ def _studio_forum(
 ) -> discord.ForumChannel:
     guild = bot.get_guild(guild_id)
     if guild is None:
-        raise StudioError("Wisp cannot see this server.")
+        raise StudioError("WiSP cannot see this server.")
     if settings.studio_forum_id is None:
         raise StudioError("The Studio forum is not set. Run !wisp setup first.")
     forum = guild.get_channel(settings.studio_forum_id)
@@ -419,7 +419,7 @@ async def _show_as_list(bot: "WispBot", forum: discord.ForumChannel) -> None:
     try:
         await forum.edit(default_layout=discord.ForumLayoutType.list_view)
     except discord.HTTPException as error:
-        await bot.report_error(forum.guild, "setting Wisp's Studio to list view", error)
+        await bot.report_error(forum.guild, "setting WiSP's Studio to list view", error)
 
 
 async def _create_thread(
@@ -576,7 +576,7 @@ async def _build_faq(
     try:
         await fill_faq(bot, guild.id, thread, rules)
     except (discord.HTTPException, OSError) as error:
-        await bot.report_error(guild, "building the Wisp FAQ", error, where=thread)
+        await bot.report_error(guild, "building the WiSP FAQ", error, where=thread)
 
 
 async def ensure_studio(bot: "WispBot", guild_id: int) -> Settings:
@@ -647,7 +647,7 @@ async def _announce(bot: "WispBot", guild: discord.Guild, names: list[str]) -> N
         return
     try:
         await house.send(
-            f"Wisp's Studio: recreated {_thread_list(names)}.",
+            f"WiSP's Studio: recreated {_thread_list(names)}.",
             allowed_mentions=_NO_PING,
         )
     except discord.HTTPException as error:
@@ -972,14 +972,14 @@ async def set_up(
     helper_lines = _helper_lines(guild, after, house)
     missing = missing_house_permissions(house, guild.me)
     permissions_line = (
-        [f"・Wisp needs these in his House: {', '.join(missing)}"] if missing else []
+        [f"・WiSP needs these in his House: {', '.join(missing)}"] if missing else []
     )
     lockers_line = [] if missing else [await _lockers_line(bot, guild, where)]
     return "\n".join(
         [
-            "♪ Wisp is set up.",
-            f"・Wisp's House: {house.mention}",
-            f"・Wisp's Studio: {studio.mention}",
+            "♪ WiSP is set up.",
+            f"・WiSP's House: {house.mention}",
+            f"・WiSP's Studio: {studio.mention}",
             f"・Track drop: {tracks.mention}",
             f"・General chat: {'off' if general is None else general.mention}",
             f"・{threads}",
@@ -1018,17 +1018,17 @@ async def rebuild(bot: "WispBot", guild_id: int) -> str:
     async with _studio_locks.setdefault(guild_id, asyncio.Lock()):
         rules = await rules_post(bot, guild_id)
         await fill_faq(bot, guild_id, thread, rules)
-    return "♪ The Wisp FAQ is rebuilt."
+    return "♪ The WiSP FAQ is rebuilt."
 
 
 @wispadmin.command(
-    name="setup", description="Set Wisp's channels, Studio and badge roles."
+    name="setup", description="Set WiSP's channels, Studio and badge roles."
 )
 @app_commands.describe(
-    house="Where Wisp talks and announces his big moments",
-    studio="The forum for Wisp's Studio threads",
-    tracks="The track drop channel Wisp eats from",
-    general="General chat, where Wisp shares each new stage (leave empty for none)",
+    house="Where WiSP talks and announces his big moments",
+    studio="The forum for WiSP's Studio threads",
+    tracks="The track drop channel WiSP eats from",
+    general="General chat, where WiSP shares each new stage (leave empty for none)",
 )
 async def setup_slash(
     interaction: discord.Interaction["WispBot"],
@@ -1053,7 +1053,7 @@ async def setup_slash(
     await interaction.followup.send(text, ephemeral=True, allowed_mentions=_NO_PING)
 
 
-@wispadmin.command(name="faq", description="Rebuild the Wisp FAQ thread.")
+@wispadmin.command(name="faq", description="Rebuild the WiSP FAQ thread.")
 async def faq_slash(interaction: discord.Interaction["WispBot"]) -> None:
     """The slash form of `!wisp faq`, answered privately."""
     if await refused(interaction) or interaction.guild_id is None:
@@ -1095,7 +1095,7 @@ async def freeze(ctx: StaffContext) -> None:
     await ctx.bot.settings.update(guild_of(ctx).id, frozen=True)
     await reply(
         ctx,
-        "♪ Wisp is frozen. His meters, chores and age pause until you unfreeze him.",
+        "♪ WiSP is frozen. His meters, chores and age pause until you unfreeze him.",
     )
 
 
@@ -1103,7 +1103,7 @@ async def freeze(ctx: StaffContext) -> None:
 async def unfreeze(ctx: StaffContext) -> None:
     """Unfreeze Wisp so his meters, chores and age run again."""
     await ctx.bot.settings.update(guild_of(ctx).id, frozen=False)
-    await reply(ctx, "♪ Wisp is unfrozen. His meters, chores and age run again.")
+    await reply(ctx, "♪ WiSP is unfrozen. His meters, chores and age run again.")
 
 
 def _http_link(argument: str) -> str:

@@ -206,7 +206,7 @@ async def test_house_channel_is_none_and_logged_when_it_cannot_be_seen(
     with caplog.at_level(logging.ERROR, logger="wisp"):
         assert await bot.house_channel(make_guild(None)) is None
 
-    assert f"Wisp's House {HOUSE_ID} is not available" in caplog.text
+    assert f"WiSP's House {HOUSE_ID} is not available" in caplog.text
 
 
 def test_there_is_no_errors_channel_any_more(bot: app.WispBot) -> None:
@@ -322,7 +322,7 @@ async def test_report_error_falls_back_to_the_house_on_a_transport_failure(
         (discord.Thread, 902, TRACKS_ID),
         (discord.PartialMessageable, 903, None),
     ],
-    ids=["the track drop", "a thread in the track drop", "a channel Wisp cannot place"],
+    ids=["the track drop", "a thread in the track drop", "a channel WiSP cannot place"],
 )
 async def test_report_error_never_posts_in_the_track_drop(
     bot: app.WispBot, spec: type, channel_id: int, parent_id: int | None
@@ -529,8 +529,8 @@ async def test_a_slash_command_naming_a_channel_wisp_cannot_see_says_so(
     await bot.tree.on_error(interaction, error)
 
     interaction.response.send_message.assert_awaited_once_with(
-        "♪ Wisp can't see <#123456789012345678>. If it's the right channel, "
-        "give Wisp View Channel there, then try again.",
+        "♪ WiSP can't see <#123456789012345678>. If it's the right channel, "
+        "give WiSP View Channel there, then try again.",
         ephemeral=True,
     )
     bot.report_error.assert_not_awaited()
@@ -624,7 +624,7 @@ async def test_wisp_commands_elsewhere_say_where_they_work(
 
     assert await bot.tree.interaction_check(interaction) is False
     interaction.response.send_message.assert_awaited_once_with(
-        f"♪ Wisp's commands only work in <#{HOUSE_ID}> and <#{STUDIO_ID}>.",
+        f"♪ WiSP's commands only work in <#{HOUSE_ID}> and <#{STUDIO_ID}>.",
         ephemeral=True,
     )
 
@@ -638,7 +638,7 @@ async def test_the_refusal_names_only_the_channels_that_are_set(
 
     assert await bot.tree.interaction_check(interaction) is False
     interaction.response.send_message.assert_awaited_once_with(
-        f"♪ Wisp's commands only work in <#{HOUSE_ID}>.", ephemeral=True
+        f"♪ WiSP's commands only work in <#{HOUSE_ID}>.", ephemeral=True
     )
 
 

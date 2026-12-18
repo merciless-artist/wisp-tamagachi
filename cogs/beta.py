@@ -35,17 +35,17 @@ BETA_JOIN_ID: Final = "wisp:betajoin"
 JOIN_LABEL: Final = "Join beta testing"
 _DAYS: Final = BETA_IDLE.days
 _JOIN_REASON: Final = "Joined beta testing"
-_IDLE_REASON: Final = f"No Wisp testing for {_DAYS} days"
+_IDLE_REASON: Final = f"No WiSP testing for {_DAYS} days"
 _CLOSED: Final = "♪ Beta testing isn't open right now."
 _ALREADY: Final = "♪ You're already a beta tester."
 _WELCOME: Final = (
-    "♪ You're a beta tester now. Play with Wisp at least once every "
+    "♪ You're a beta tester now. Play with WiSP at least once every "
     f"{_DAYS} days to keep the role."
 )
 _NOT_EVERYONE: Final = (
     "♪ Everyone has that role, so it can't mark beta testers. Pick another role."
 )
-_NEEDS: Final = "・Wisp needs Manage Roles, and his own role above {role}."
+_NEEDS: Final = "・WiSP needs Manage Roles, and his own role above {role}."
 _NO_PING: Final = discord.AllowedMentions.none()
 _SWEEP_CONTEXT: Final = "the beta testing check"
 _FEEDBACK_CONTEXT: Final = "counting a feedback post as testing"
@@ -66,10 +66,10 @@ def beta_role(guild: discord.Guild | None, settings: Settings) -> discord.Role |
 def post_text() -> str:
     """The waiting room post above the join button."""
     return (
-        "♪ Want to help test Wisp?\n"
+        "♪ Want to help test WiSP?\n"
         "\n"
         "・Press the button to join beta testing.\n"
-        "・Life gets busy, we get it. If you don't play with Wisp for "
+        "・Life gets busy, we get it. If you don't play with WiSP for "
         f"{_DAYS} days, the Beta Testers role goes away on its own, "
         "no hard feelings.\n"
         "・When you're ready to test again, come back and press it."
@@ -201,7 +201,7 @@ async def beta(
         f"・Waiting room: {waiting_room.mention}, with the join button",
         f"・Beta role: {role.mention}",
         f"・Feedback channel: {feedback.mention}",
-        f"・Testers who don't play with Wisp for {_DAYS} days lose the role",
+        f"・Testers who don't play with WiSP for {_DAYS} days lose the role",
         _NEEDS.format(role=role.mention),
     ]
     await reply(ctx, "\n".join(lines))
@@ -213,7 +213,7 @@ async def beta_off(ctx: StaffContext) -> None:
     await ctx.bot.settings.update(guild_of(ctx).id, beta_role_id=None)
     await reply(
         ctx,
-        "♪ Beta testing is closed. Wisp won't check testers, and the join "
+        "♪ Beta testing is closed. WiSP won't check testers, and the join "
         "button says it isn't open.",
     )
 

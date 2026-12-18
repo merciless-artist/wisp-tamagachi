@@ -31,7 +31,7 @@ class Board:
     purpose: str
 
 
-_STATUS: Final = Board("Status", "Wisp's status")
+_STATUS: Final = Board("Status", "WiSP's status")
 _LEADERBOARD: Final = Board("Leaderboard", "the leaderboard")
 _VAULT: Final = Board("ViiBR Vault", "window shopping")
 _HALL: Final = Board("Hall of Fame", "the Hall of Fame")

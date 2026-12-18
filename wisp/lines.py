@@ -188,9 +188,9 @@ FIELDS: dict[Moment, frozenset[str]] = {
 }
 """Fields each moment's lines may use; pick() requires exactly these.
 
-`name` is the member's display name, `version` is Wisp's version number,
+`name` is the member's display name, `version` is WiSP's version number,
 `stage` is the lowercase stage word (child, teen, adult, rockstar), `word`
-is the word Wisp opens a Rhyme Duel with, `gift` is a gift's title such as
+is the word WiSP opens a Rhyme Duel with, `gift` is a gift's title such as
 "Blue Alien Doll", `collection` is a collection's name such as "Books" and
 `snack` is a snack's name such as "Jelly Wave".
 """
@@ -602,7 +602,7 @@ _RECOVERED = (
     "I checked every spot. there are no spots. NO SPOTS. I'm better",
     "all better! thank you for looking after me while I was sick",
     "the thermometer says I'm normal. well, normal for a flame. I'm better",
-    "I beat Monster Pox. put it on a poster. Wisp versus the spots, Wisp wins",
+    "I beat Monster Pox. put it on a poster. WiSP versus the spots, WiSP wins",
     "my headphones aren't polka dot anymore. it's a good day",
     "I'm better! sorry for scratching on everybody's tracks",
 )
@@ -828,25 +828,25 @@ _MEDICINE = (
 # ---
 
 _DIED = (
-    "Wisp v{version} didn't make it. the last thing he heard was nothing.",
+    "WiSP v{version} didn't make it. the last thing he heard was nothing.",
     "v{version} faded out. nobody brought a song in time.",
-    "the studio light's off. Wisp v{version} starved.",
+    "the studio light's off. WiSP v{version} starved.",
     "rest easy, v{version}. you deserved more songs.",
-    "Wisp v{version} is gone. his headphones are still on the desk.",
+    "WiSP v{version} is gone. his headphones are still on the desk.",
 )
 
 _NEW_EGG = (
-    "a new egg showed up. Wisp v{version}. it hums when music plays near it",
+    "a new egg showed up. WiSP v{version}. it hums when music plays near it",
     "egg v{version} is here. warm, humming, and waiting on songs",
     "there's an egg on the desk labeled v{version} in very tiny handwriting",
-    "Wisp v{version} is in there somewhere. feed the egg, hatch the guy",
+    "WiSP v{version} is in there somewhere. feed the egg, hatch the guy",
     "new egg. v{version}. it wiggles a little whenever someone hums",
 )
 
 _EGG_COLD = (
     "egg v{version} went cold. it never got to hatch.",
     "v{version} never hatched. that number's retired now.",
-    "the egg stopped humming. Wisp v{version} isn't coming.",
+    "the egg stopped humming. WiSP v{version} isn't coming.",
     "cold egg. v{version} didn't get enough songs to wake up.",
 )
 
@@ -859,27 +859,27 @@ _HATCH_STARTED = (
 )
 
 _HATCHED = (
-    "♪ hi. hi hi hi. I'm Wisp v{version}. is that music? I love it",
+    "♪ hi. hi hi hi. I'm WiSP v{version}. is that music? I love it",
     "*pop* ...oh. hello. I'm v{version}. is it always this loud out here? good",
-    "I'm HERE. Wisp v{version}, reporting for snacks",
-    "brand new Wisp, v{version}. already hungry. already likes you",
+    "I'm HERE. WiSP v{version}, reporting for snacks",
+    "brand new WiSP, v{version}. already hungry. already likes you",
     "v{version}, fresh out the shell. somebody hand me some headphones",
 )
 
 _STAGE_UP_HAPPY = (
-    "I feel taller. am I taller? {stage} Wisp is definitely taller",
-    "look at me. {stage} Wisp. my headphones fit different",
+    "I feel taller. am I taller? {stage} WiSP is definitely taller",
+    "look at me. {stage} WiSP. my headphones fit different",
     "the {stage} years start today. somebody write this down",
-    "I grew! {stage} Wisp! you all did that with songs, which is so weird and so nice",
+    "I grew! {stage} WiSP! you all did that with songs, which is so weird and so nice",
     "welcome to my {stage} phase. thank you for raising me right ♪",
     "{stage} era starts now. I'm gonna need bigger headphones",
 )
 
 _STAGE_UP_HANGRY = (
-    "great. {stage} Wisp. bigger. hungrier. thrilled",
+    "great. {stage} WiSP. bigger. hungrier. thrilled",
     "made it to the {stage} years on an empty stomach. this is how villains are made",
     "{stage} era, day one. officially starving. somebody feed the birthday boy",
-    "{stage} Wisp, and all I feel is hunger. what the hell kind of milestone is this",
+    "{stage} WiSP, and all I feel is hunger. what the hell kind of milestone is this",
 )
 
 # ---
@@ -897,19 +897,19 @@ _GREW_OLD = (
 )
 
 _FAREWELL = (
-    "Wisp v{version} lived a full life. now he's a little lump of coal, smiling",
+    "WiSP v{version} lived a full life. now he's a little lump of coal, smiling",
     "that's a wrap on v{version}. full life, full belly. he's coal now, happy as hell",
     "v{version} hung up his headphones. full life, all bangers. he's warm coal now",
-    "Wisp v{version} passed the torch. lived long, loved you all, shriveled into coal",
+    "WiSP v{version} passed the torch. lived long, loved you all, shriveled into coal",
     "lights low. v{version} curls into coal after a full life, and a damn good one",
-    "raise your headphones for Wisp v{version}. a full life. he went to coal mid-hum",
+    "raise your headphones for WiSP v{version}. a full life. he went to coal mid-hum",
 )
 
 _COAL_EGG = (
-    "the coal cracked open. an egg inside, already half warm. hi, Wisp v{version}",
+    "the coal cracked open. an egg inside, already half warm. hi, WiSP v{version}",
     "that lump of coal is glowing again. it's egg v{version} now, halfway there",
     "something's humming in the coal. CRACK. egg v{version}, warm from the last ember",
-    "out of the coal comes egg v{version}. the last Wisp left him a head start",
+    "out of the coal comes egg v{version}. the last WiSP left him a head start",
     "the old flame kept a spark. it's egg v{version} now, half warm and wiggling",
     "coal, crack, glow. egg v{version} is already halfway to hatching. bring songs",
 )
@@ -954,7 +954,7 @@ _BANNED = (
     "{name} is off the guest list. staff's call, not mine",
     "staff pulled {name}'s backstage pass. I'm staying out of it",
     "the studio door's locked for {name}. rules are rules",
-    "{name} lost Wisp privileges. I don't write the rules. I just hum along",
+    "{name} lost WiSP privileges. I don't write the rules. I just hum along",
     "staff says {name} can't hang with me. I don't argue with staff",
 )
 
@@ -1256,7 +1256,7 @@ CRAVING_HINTS: Final[dict[str, tuple[str, str, str]]] = {
         "the priciest one in the Vault, named after where we all hang out",
     ),
 }
-"""Wisp's Craving hints for each snack he can crave, clearer each time."""
+"""WiSP's Craving hints for each snack he can crave, clearer each time."""
 
 # ---
 # Talking
