@@ -392,6 +392,9 @@ where the command was used.
   set them, the starting values in `wisp/rules.py` apply. The rules post is
   also brought up to date on each server's first tick after a restart, so a
   new release's rules show without a command.
+- `!wisp polls #channel` sets the polls channel: a member's first vote in
+  each poll there pays 2 WC (`POLL_VOTE_POINTS`), counted on the Leaderboard,
+  for members who can feed him. Nothing is posted. `!wisp polls off` stops it.
 - `!wisp faq` (or `/wispadmin faq`) rebuilds the Wisp FAQ in place: it deletes
   Wisp's own FAQ pictures (one per question, or one per section from before)
   and rules post, posts them fresh and updates the table of contents. Run it

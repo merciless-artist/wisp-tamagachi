@@ -48,6 +48,7 @@ from db.magazines import MagazineRepo
 from db.moody import MoodyRepo
 from db.notes import NoteRepo
 from db.players import PlayerRepo
+from db.polls import PollRepo
 from db.races import RaceRepo
 from db.schema import create_tables
 from db.settings import SettingsRepo
@@ -98,6 +99,7 @@ EXTENSIONS: tuple[str, ...] = (
     "cogs.drawings",
     "cogs.discipline",
     "cogs.limits",
+    "cogs.polls",
     "cogs.launch",
     "cogs.staff",
 )
@@ -243,6 +245,7 @@ class WispBot(commands.Bot):
         self.beta = BetaRepo(self.db)
         self.races = RaceRepo(self.db)
         self.slots = SlotRepo(self.db)
+        self.polls = PollRepo(self.db)
         self.songs = SongMaker(SunoRepo(self.db))
         self.ai = chain_from_config()
         self.vision = vision_from_config()

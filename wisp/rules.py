@@ -53,6 +53,8 @@ FED_REACTION: Final = "wisp_happy"
 # for each counted Rhyme Duel.
 CHAT_POINTS = 1
 PLAY_POINTS = 1
+# Wisp coins for a member's first vote in each poll in the polls channel.
+POLL_VOTE_POINTS = 2
 # Each member's first CHAT_CREDITS_PER_DAY mentions of the UTC day fill Wellbeing
 # by WELLBEING_PER_CHAT, and their first POKE_CREDITS_PER_DAY pokes by
 # WELLBEING_PER_POKE.
