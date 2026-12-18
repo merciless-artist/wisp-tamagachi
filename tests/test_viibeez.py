@@ -417,10 +417,11 @@ async def test_an_offer_whose_card_moved_is_off(
     mine, theirs, trade_id = await offer(bot, guild)
     trade = await bot.viibeez.trade(GUILD_ID, trade_id)
     assert trade is not None
-    await bot.viibeez.offer(
+    again = await bot.viibeez.offer(
         GUILD_ID, USER_ID, OTHER_ID, mine.id, theirs.id, trade.made_at
     )
-    assert await bot.viibeez.swap(GUILD_ID, trade)
+    first = make_interaction(bot, guild, OTHER_ID)
+    await viibeez.answer_trade(first, again, accept=True)
     pressed = make_interaction(bot, guild, OTHER_ID)
     await viibeez.answer_trade(pressed, trade_id, accept=True)
     text = pressed.edit_original_response.await_args.kwargs["content"]
@@ -445,6 +446,21 @@ async def test_an_offer_needs_cards_each_member_holds(
         await viibeez.offer_trade(interaction, other, give, want)
         assert private_texts(interaction) == [refusal]
     house.assert_not_awaited()
+
+
+async def test_a_finished_trade_never_swaps_again(
+    bot: app.WispBot, guild: MagicMock
+) -> None:
+    _, _, trade_id = await offer(bot, guild)
+    trade = await bot.viibeez.trade(GUILD_ID, trade_id)
+    assert trade is not None
+    now = discord.utils.utcnow()
+    assert await bot.viibeez.complete(GUILD_ID, trade, now) is True
+    assert await held(bot) == ["Lang #1"]
+    assert await bot.viibeez.complete(GUILD_ID, trade, now) is False
+    assert await held(bot) == ["Lang #1"]
+    done = await bot.viibeez.trade(GUILD_ID, trade_id)
+    assert done is not None and done.outcome is Outcome.DONE
 
 
 def test_the_trade_button_comes_back_after_a_restart() -> None:

@@ -155,10 +155,12 @@ class ViiBeeRepo:
         )
         return changed == 1
 
-    async def swap(self, guild_id: int, trade: Trade) -> bool:
-        """Swap the two copies' owners when each is still where the offer said.
+    async def complete(self, guild_id: int, trade: Trade, at: datetime) -> bool:
+        """Swap the two copies' owners and mark the open offer done, in one step.
 
-        False, with nothing changed, when either copy has moved since.
+        False, with nothing changed, when either copy has moved since the offer
+        or the offer has already ended. The swap and the outcome are one
+        statement, so a trade is never swapped but left open, or the reverse.
         """
         give = await self.get(guild_id, trade.give_id)
         want = await self.get(guild_id, trade.want_id)
@@ -166,17 +168,15 @@ class ViiBeeRepo:
             return False
         if give.owner_id != trade.from_id or want.owner_id != trade.to_id:
             return False
-        table = self._db.t("viibeez")
-        await self._db.execute(
-            f"UPDATE {table} SET owner_id = CASE id WHEN %s THEN %s ELSE %s END "
-            "WHERE guild_id = %s AND id IN (%s, %s)",
-            (
-                give.id,
-                trade.to_id,
-                trade.from_id,
-                guild_id,
-                give.id,
-                want.id,
-            ),
+        changed = await self._db.execute(
+            f"UPDATE {self._db.t('viibeez')} AS card "
+            f"JOIN {self._db.t('viibeez_trades')} AS trade "
+            "ON trade.guild_id = card.guild_id "
+            "AND card.id IN (trade.give_id, trade.want_id) "
+            "SET card.owner_id = CASE card.id "
+            "WHEN trade.give_id THEN trade.to_id ELSE trade.from_id END, "
+            "trade.outcome = %s, trade.settled_at = %s "
+            "WHERE trade.guild_id = %s AND trade.id = %s AND trade.outcome IS NULL",
+            (Outcome.DONE.value, to_db_time(at), guild_id, trade.id),
         )
-        return True
+        return changed > 0

@@ -516,10 +516,9 @@ async def _settle(bot: "WispBot", guild_id: int, trade: Trade, accept: bool) -> 
     if not accept:
         await bot.viibeez.settle(guild_id, trade.id, Outcome.DECLINED, now)
         return f"♪ No trade: <@{trade.from_id}> and <@{trade.to_id}> kept {names}."
-    if not await bot.viibeez.swap(guild_id, trade):
+    if not await bot.viibeez.complete(guild_id, trade, now):
         await bot.viibeez.settle(guild_id, trade.id, Outcome.GONE, now)
         return f"♪ This trade is off: {names} changed hands since it was offered."
-    await bot.viibeez.settle(guild_id, trade.id, Outcome.DONE, now)
     return f"♪ Traded! <@{trade.from_id}> and <@{trade.to_id}> swapped {names}."
 
 
