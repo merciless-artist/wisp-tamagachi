@@ -18,6 +18,7 @@ from cogs.one_header import one_header
 from cogs.rhyme_duel import PlayButton
 from cogs.snacks import FeedButton, ShopButton, SnackPackButton
 from cogs.speech import VAULT_LABEL
+from cogs.viibeez import ViiBeeZButton
 from cogs.wisp_lunchbox import LunchboxButton
 
 if TYPE_CHECKING:
@@ -43,6 +44,7 @@ def interaction_lines() -> list[tuple[str, discord.ui.Item[Any]]]:
             SnackPackButton("Snack Pack"),
         ),
         ("Play games with WiSP!", PlayButton()),
+        ("Collect and trade ViiBeeZ cards!", ViiBeeZButton()),
         (
             "Check out WiSP's Lunchbox with his favorite songs, toys and more!",
             LunchboxButton(),

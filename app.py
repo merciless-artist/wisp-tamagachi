@@ -55,6 +55,7 @@ from db.settings import SettingsRepo
 from db.slots import SlotRepo
 from db.story import LifeStoryRepo
 from db.suno import SunoRepo
+from db.viibeez import ViiBeeRepo
 from wisp.limits import (
     BUTTON_NUDGE,
     AIGate,
@@ -84,6 +85,7 @@ EXTENSIONS: tuple[str, ...] = (
     "cogs.wisp_lunchbox",
     "cogs.craving",
     "cogs.slots",
+    "cogs.viibeez",
     # Music Fest Race is turned off for now (Myra, Dec 14). Uncomment to bring
     # it back: the race loop, its staff commands and its buttons all come back.
     # "cogs.race",
@@ -245,6 +247,7 @@ class WispBot(commands.Bot):
         self.beta = BetaRepo(self.db)
         self.races = RaceRepo(self.db)
         self.slots = SlotRepo(self.db)
+        self.viibeez = ViiBeeRepo(self.db)
         self.polls = PollRepo(self.db)
         self.songs = SongMaker(SunoRepo(self.db))
         self.ai = chain_from_config()

@@ -1137,3 +1137,15 @@ SLOT_WILD_WEIGHTS: dict[SlotSymbol, int] = {
     SlotSymbol.NOU: 10,
     SlotSymbol.CD: 10,
 }
+
+# ---
+# ViiBeeZ cards
+# ---
+
+# A pack of ViiBeeZ cards costs CARD_PACK_COST wisp coins and holds
+# CARDS_PER_PACK cards, each rare with CARD_RARE_CHANCE. A keen player earns
+# about 800 WC a life, so about two dozen packs. Cards are kept for good,
+# across lives; wisp coins are not.
+CARD_PACK_COST = 30
+CARDS_PER_PACK = 3
+CARD_RARE_CHANCE = 0.1

@@ -266,6 +266,35 @@ _DEFINITIONS: dict[str, str] = {
         bought_at DATETIME NOT NULL,
         PRIMARY KEY (guild_id, user_id, magazine, life_id)
     """,
+    "viibeez": """
+        id BIGINT NOT NULL AUTO_INCREMENT,
+        guild_id BIGINT NOT NULL,
+        card VARCHAR(40) NOT NULL,
+        print_no INT NOT NULL,
+        owner_id BIGINT NOT NULL,
+        got_at DATETIME NOT NULL,
+        PRIMARY KEY (id),
+        UNIQUE KEY uq_print (guild_id, card, print_no),
+        INDEX idx_guild_owner (guild_id, owner_id)
+    """,
+    "viibeez_starters": """
+        guild_id BIGINT NOT NULL,
+        user_id BIGINT NOT NULL,
+        given_at DATETIME NOT NULL,
+        PRIMARY KEY (guild_id, user_id)
+    """,
+    "viibeez_trades": """
+        id BIGINT NOT NULL AUTO_INCREMENT,
+        guild_id BIGINT NOT NULL,
+        from_id BIGINT NOT NULL,
+        to_id BIGINT NOT NULL,
+        give_id BIGINT NOT NULL,
+        want_id BIGINT NOT NULL,
+        made_at DATETIME NOT NULL,
+        settled_at DATETIME NULL,
+        outcome VARCHAR(10) NULL,
+        PRIMARY KEY (id)
+    """,
     "drawings": """
         id BIGINT NOT NULL AUTO_INCREMENT,
         guild_id BIGINT NOT NULL,

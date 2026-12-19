@@ -1348,6 +1348,9 @@ def test_the_members_slash_commands_are_still_registered() -> None:
         "wisp play craving",
         "wisp play slots",
         "wisp feed",
+        "wisp cards",
+        "wisp card",
+        "wisp trade",
     }
 
 

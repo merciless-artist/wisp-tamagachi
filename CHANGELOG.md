@@ -30,6 +30,21 @@
   Discord name), emoji and file names, and the FAQ pictures, which need
   redrawing.
 
+## 2026-12-18 (ViiBeeZ cards)
+
+- **Asked:** Myra: build the ViiBeeZ trading cards for Beta: collecting and
+  trading card for card, packs bought with WC, random pulls with doubles, a
+  free first card, cards kept across lives, every member card equal (only
+  lore characters and a few special people are rare). Battling is parked.
+- **Cards:** 105 cards from Myra's master folder, 12 rare (every card that
+  says Special Edition). New ViiBeeZ button in `/wisp menu` and
+  `/wisp cards` open the binder; first open gives a free common card.
+- **Packs:** 30 WC for 3 cards, 10% rare each. Rare pulls are announced in
+  the House; the Blue Hermit is HIS EXCELLENCY.
+- **Trading:** `/wisp trade` posts an offer in the House pinging the other
+  member, with Accept and Decline. `/wisp card` shows one card off.
+- **Numbers:** each copy has its own print number, so a card can't be faked.
+
 ## 2026-12-18 (Coins for voting in polls)
 
 - **Asked:** Myra (decided Dec 2): 2 coins for voting in a poll in the polls
