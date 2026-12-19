@@ -21,6 +21,7 @@ from cogs.assets import stage_art
 from cogs.players import feeder_blocker
 from cogs.rooms import RoomError, open_room
 from cogs.staff import StaffContext, guild_of, reply
+from cogs.studio import StudioError, studio_thread
 from db.activity import InteractionKind
 from wisp.life import Life, Mood, Phase, is_over, mood
 from wisp.lines import Moment
@@ -138,6 +139,8 @@ async def draw_for(
 ) -> DrawResult:
     """Make the member a drawing and post it in Wisp's House and their room.
 
+    It is hung in the Studio's Gallery post as well.
+
     SKIPPED, quietly and before any AI call, when no image worker address is
     set. SKIPPED too when he is not alive or is frozen, the member may not feed
     him, is banned, is not in the server or got one lately, or the server's
@@ -178,6 +181,7 @@ async def draw_for(
             guild_id, member.id, life.id, reason.value, post.id, now
         )
         await _show_in_room(bot, guild_id, member, name, f"♪ {line}", picture)
+        await _hang_in_gallery(bot, guild_id, name, f"♪ {line}", picture)
         return DrawResult.MADE
 
 
@@ -211,6 +215,30 @@ async def _show_in_room(
         )
     except (RoomError, discord.HTTPException) as error:
         await bot.report_error(guild, f"showing a drawing in {name}'s room", error)
+
+
+async def _hang_in_gallery(
+    bot: "WispBot", guild_id: int, name: str, text: str, picture: bytes
+) -> None:
+    """Hang the drawing in the Studio's Gallery post too, pinging nobody.
+
+    `text` names who it is for. Nothing is hung in a server with no Studio.
+    A failure is reported in Wisp's House, never raised: the drawing is
+    already made and posted there.
+    """
+    if (await bot.settings.get(guild_id)).studio_forum_id is None:
+        return
+    try:
+        gallery = await studio_thread(bot, guild_id, "gallery_thread_id")
+        await gallery.send(
+            text,
+            file=discord.File(BytesIO(picture), filename=DRAWING_FILE_NAME),
+            allowed_mentions=discord.AllowedMentions.none(),
+        )
+    except (StudioError, discord.HTTPException) as error:
+        await bot.report_error(
+            bot.get_guild(guild_id), f"hanging {name}'s drawing in the Gallery", error
+        )
 
 
 # ---

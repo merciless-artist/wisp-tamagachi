@@ -288,6 +288,9 @@ the post's one header."""
 HALL_LINE: Final = "♪ Every life's legends, all time. The board is the last post here."
 """The Hall of Fame post's first message, plain text like the Leaderboard's."""
 
+GALLERY_LINE: Final = "♪ Every drawing WiSP makes hangs here, with who it's for."
+"""The Gallery post's first message, plain text like the Leaderboard's."""
+
 STUDIO_THREADS: tuple[StudioThread, ...] = (
     StudioThread(
         "status_thread_id",
@@ -326,6 +329,12 @@ STUDIO_THREADS: tuple[StudioThread, ...] = (
         "Jam Space",
         "WiSP's music space: his favorite songs and the lyrics he is writing.",
         image=f"{BANNERS}/jamspace.png",
+    ),
+    StudioThread(
+        "gallery_thread_id",
+        "🎨 | GALLERY (ᴡiꜱᴘ'ꜱ ᴅʀᴀᴡɪɴɢꜱ)",
+        "Gallery",
+        GALLERY_LINE,
     ),
     StudioThread(
         "rules_thread_id",

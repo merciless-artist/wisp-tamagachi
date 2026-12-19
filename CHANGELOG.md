@@ -1,5 +1,25 @@
 # Changelog
 
+## 2026-12-18 (Gallery)
+
+- **Asked:** Myra (IDEAS): every drawing WiSP makes goes in a new Studio
+  post, saying who it's for.
+- **Gallery:** the Studio has an eighth post, Gallery. Each drawing is hung
+  there with the same line as in the House, pinging nobody. The House post
+  and the member's room keep theirs. The post is made the first time he
+  draws, or when staff run setup.
+- **Open:** it has no banner yet, so its first message is a plain line.
+
+## 2026-12-18 (He knows his shows)
+
+- **Asked:** Myra (IDEAS, Dec 12): he talks about what happens in his shows'
+  episodes; before, he only knew their names.
+- **Shows:** each episode has what happens in it, taken from Myra's TV quiz
+  (`TvShow.plots` in `wisp/rules.py`). He knows an episode only once TV Shows
+  bought it for him this life, and he is told never to make up more.
+- **Open:** a TV quiz is not built, so nothing is spoiled today. When it is,
+  Myra decides whether he may give answers away.
+
 ## 2026-12-18 (WiSP, spelled right)
 
 - **Asked:** Myra: his name is WiSP. Titles already said so; the sentences

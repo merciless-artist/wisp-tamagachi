@@ -48,6 +48,8 @@ from wisp.gifts import (
     like_chance,
     named,
     tv_line,
+    tv_memory,
+    watched_episodes,
     with_article,
 )
 from wisp.life import Life, Mood, Phase, new_egg
@@ -454,9 +456,31 @@ def test_only_the_tv_grows_and_each_stage_has_one_show_episode() -> None:
     assert GIFT_BY_KEY["tech_tv"].look(Stage.OLD_FOGEY) == "tech_tv_old_fogey"
     for show in rules.TV_SHOWS:
         assert len(show.episodes) == len(show.stages)
+        assert len(show.plots) == len(show.episodes)
 
 
 LLAMA, ZEPHYRINE = rules.TV_SHOWS
+
+
+def test_he_has_watched_the_episodes_his_tv_shows_bought() -> None:
+    watched = watched_episodes((Stage.BABY, Stage.TEEN, Stage.ADULT))
+    assert [(episode.show, episode.number) for episode in watched] == [
+        (LLAMA, 1),
+        (LLAMA, 2),
+        (ZEPHYRINE, 1),
+    ]
+    assert watched[1].link == LLAMA.episodes[1]
+    assert watched[1].plot == LLAMA.plots[1]
+    assert watched_episodes(()) == []
+
+
+def test_he_knows_only_what_happens_in_the_episodes_he_watched() -> None:
+    assert tv_memory([]) == ""
+    memory = tv_memory(watched_episodes((Stage.BABY,)))
+    assert memory.startswith("Episodes of your shows you have watched")
+    assert f"- Llama Brain, episode 1: {LLAMA.plots[0]}" in memory
+    assert LLAMA.plots[1] not in memory
+    assert "Zephyrine" not in memory
 
 
 @pytest.mark.parametrize(

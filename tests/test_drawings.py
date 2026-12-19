@@ -53,6 +53,7 @@ OTHER_ID = 2
 THIRD_ID = 3
 MESSAGE_ID = 555
 ROOM_ID = 900
+STUDIO_ID = 30
 NOW = datetime(2026, 11, 6, 12, 0, tzinfo=UTC)
 MIDNIGHT = datetime(2026, 11, 6, tzinfo=UTC)
 JPEG = b"\xff\xd8\xff-doodle"
@@ -288,6 +289,59 @@ async def test_the_drawing_is_also_posted_in_the_members_room(
         "users": [USER_ID],
     }
     assert (await bot.players.get(GUILD_ID, USER_ID)).room_thread_id == room.id
+
+
+@pytest.fixture
+async def gallery(bot: app.WispBot, monkeypatch: pytest.MonkeyPatch) -> MagicMock:
+    """The Gallery post of a server whose Studio is set up."""
+    await bot.settings.update(GUILD_ID, studio_forum_id=STUDIO_ID)
+    thread = MagicMock(spec=discord.Thread)
+    thread.send = AsyncMock()
+    opened = AsyncMock(return_value=thread)
+    monkeypatch.setattr("cogs.drawings.studio_thread", opened)
+    thread.opened = opened
+    return thread
+
+
+async def test_the_drawing_is_hung_in_the_gallery_and_pings_nobody(
+    bot: app.WispBot, server: FakeServer, gallery: MagicMock
+) -> None:
+    assert await draw(bot, server) is DrawResult.MADE
+
+    gallery.opened.assert_awaited_once_with(bot, GUILD_ID, "gallery_thread_id")
+    call = gallery.send.await_args
+    assert call is not None
+    assert call.args == (server.posts()[0],)
+    assert f"<@{USER_ID}>" in call.args[0]
+    assert call.kwargs["file"].fp.read() == JPEG
+    assert call.kwargs["allowed_mentions"].to_dict() == NO_PING
+
+
+async def test_a_server_with_no_studio_hangs_nothing(
+    bot: app.WispBot, server: FakeServer, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    opened = AsyncMock()
+    monkeypatch.setattr("cogs.drawings.studio_thread", opened)
+
+    assert await draw(bot, server) is DrawResult.MADE
+
+    opened.assert_not_awaited()
+    assert len(server.posts()) == 1
+
+
+async def test_a_failed_gallery_post_is_reported_and_the_drawing_still_counts(
+    bot: app.WispBot, server: FakeServer, gallery: MagicMock
+) -> None:
+    gallery.send.side_effect = discord.Forbidden(MagicMock(status=403), "Missing")
+
+    assert await draw(bot, server) is DrawResult.MADE
+
+    drawing, report = server.posts()
+    assert drawing.startswith("♪ ")
+    assert report.startswith(
+        "Error in hanging Member1's drawing in the Gallery: Forbidden"
+    )
+    assert await bot.drawings.count_for(GUILD_ID, USER_ID) == 1
 
 
 async def test_a_failed_room_post_is_reported_and_the_drawing_still_counts(
