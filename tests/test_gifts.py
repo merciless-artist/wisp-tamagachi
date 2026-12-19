@@ -341,6 +341,12 @@ def edited(interaction: MagicMock) -> str:
     return text
 
 
+@pytest.fixture
+def no_bounce(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Leave out Baby's happy gif, for tests that count the House's posts."""
+    monkeypatch.setattr(gifts, "gift_kept_gif", lambda _stage: None)
+
+
 def house_post(
     server: FakeServer, pinged: dict[str, Any] = PING_GIVER
 ) -> tuple[str, dict[str, Any]]:
@@ -789,6 +795,32 @@ async def test_a_kept_gift_brings_its_art_when_it_exists(
     assert attached.filename == "book_orange.png"
 
 
+async def test_baby_bounces_in_a_post_of_his_own_after_a_gift_he_kept(
+    bot: app.WispBot, server: FakeServer
+) -> None:
+    await lay(bot, stage=Stage.BABY)
+    say(bot)
+
+    await give(bot, rules.WANTED_GIFT)
+
+    about, bounce = server.house.send.await_args_list
+    assert about.args[0].startswith(f"♪ <@{USER_ID}> gave WiSP TV Shows")
+    assert bounce.args == ("",)
+    assert bounce.kwargs["file"].filename == "babybounce2.gif"
+    assert bounce.kwargs["allowed_mentions"].to_dict() == {"parse": []}
+
+
+async def test_a_stage_with_no_happy_gift_gif_posts_once(
+    bot: app.WispBot, server: FakeServer
+) -> None:
+    await lay(bot, stage=Stage.ADULT)
+    say(bot)
+
+    await give(bot, "book_orange")
+
+    server.house.send.assert_awaited_once()
+
+
 async def test_a_passed_gift_stays_in_stock_and_still_costs(
     bot: app.WispBot, server: FakeServer, cog: Gifts
 ) -> None:
@@ -892,6 +924,7 @@ async def test_a_refused_gift_adds_no_care(bot: app.WispBot) -> None:
     assert await bot.beta.last_active(GUILD_ID) == {}
 
 
+@pytest.mark.usefixtures("no_bounce")
 async def test_his_gifts_can_be_given_many_times_a_day(
     bot: app.WispBot, server: FakeServer, cog: Gifts
 ) -> None:
@@ -925,6 +958,7 @@ async def test_a_gift_from_another_stage_is_refused_and_costs_nothing(
     server.house.send.assert_not_awaited()
 
 
+@pytest.mark.usefixtures("no_bounce")
 async def test_a_gift_he_kept_meanwhile_is_refused(
     bot: app.WispBot, server: FakeServer
 ) -> None:
@@ -1505,6 +1539,7 @@ async def test_a_kept_tv_shows_his_stages_tv_and_its_shows_first_episode(
     assert kept.stage is stage
 
 
+@pytest.mark.usefixtures("no_bounce")
 async def test_a_kept_tv_tags_the_helper_role_on_its_first_episode(
     bot: app.WispBot, server: FakeServer
 ) -> None:
@@ -1618,6 +1653,7 @@ async def test_the_episode_post_is_pinned_in_place_of_an_older_one(
     someone_elses.unpin.assert_not_awaited()
 
 
+@pytest.mark.usefixtures("no_bounce")
 async def test_a_failed_pin_is_reported_and_the_episode_stays_posted(
     bot: app.WispBot, server: FakeServer
 ) -> None:
@@ -1636,6 +1672,7 @@ async def test_a_failed_pin_is_reported_and_the_episode_stays_posted(
     )
 
 
+@pytest.mark.usefixtures("no_bounce")
 async def test_a_test_life_episode_tags_nobody_and_is_not_pinned(
     bot: app.WispBot, server: FakeServer
 ) -> None:

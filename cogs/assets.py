@@ -7,7 +7,7 @@ from enum import StrEnum, auto
 from pathlib import Path
 from typing import Final
 
-from wisp.rules import CLEANED_GIFS, Gift, Stage
+from wisp.rules import CLEANED_GIFS, GIFT_KEPT_GIFS, Gift, Stage
 
 ASSETS_DIR: Final = Path(__file__).resolve().parent.parent / "ASSETS"
 BANNERS: Final = "wisp-studio-rooms"
@@ -77,6 +77,15 @@ def gift_art(gift: Gift, stage: Stage) -> Path | None:
 def cleaned_gif(stage: Stage) -> Path | None:
     """His happy gif after a cleanup at `stage` (`CLEANED_GIFS`), else None."""
     name = CLEANED_GIFS.get(stage)
+    if name is None:
+        return None
+    path = ASSETS_DIR / MOOD_GIFS / name
+    return path if path.is_file() else None
+
+
+def gift_kept_gif(stage: Stage) -> Path | None:
+    """His happy gif after a gift he kept at `stage` (`GIFT_KEPT_GIFS`), else None."""
+    name = GIFT_KEPT_GIFS.get(stage)
     if name is None:
         return None
     path = ASSETS_DIR / MOOD_GIFS / name

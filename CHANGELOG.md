@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-19 (Baby's bounce)
+
+- **Asked:** Myra: `babybounce2.gif` after Baby keeps a gift, as a second
+  post so the gift's picture still shows.
+- **Gifts:** a gift he keeps while awake is followed by his stage's happy gif
+  in a post of its own (`GIFT_KEPT_GIFS` in `wisp/rules.py`, Baby only).
+- **Shows:** Zorgon is the cat in the salad bowl costume, Weirdo is
+  Zephyrine T. Weirdo (the T stands for The), and he knows she, Llama Brain,
+  Lemon and Toot come from the same world.
+
 ## 2026-12-18 (Gallery)
 
 - **Asked:** Myra (IDEAS): every drawing WiSP makes goes in a new Studio
