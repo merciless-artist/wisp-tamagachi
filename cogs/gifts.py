@@ -13,7 +13,7 @@ import discord
 from discord.ext import commands
 
 from cogs.announce import post_in_house
-from cogs.assets import gift_art
+from cogs.assets import gift_art, gift_kept_gif
 from cogs.players import (
     Refusal,
     check_member,
@@ -355,7 +355,8 @@ async def announce_gift(
     line, so the post never says he hugged a gift that went back. Kept TV
     Shows show his stage's TV and play the episode they bought, with his
     fan's reaction: the post tags the helper role, with the Caretaker pings
-    switch under it, and is pinned.
+    switch under it, and is pinned. A gift he keeps while awake is followed by
+    his stage's happy gif (`GIFT_KEPT_GIFS`) in a post of its own.
     """
     feeling = mood(given.life)
     title = given.gift.title
@@ -399,6 +400,9 @@ async def announce_gift(
     )
     if posted is not None and episode is not None:
         await _pin_episode(bot, guild_id, given.life, posted, episode)
+    happy = gift_kept_gif(stage) if kept and not asleep else None
+    if posted is not None and happy is not None:
+        await post_in_house(bot, guild_id, "", image=happy)
 
 
 def _episode_line(episode: Episode, role_id: int | None) -> str:

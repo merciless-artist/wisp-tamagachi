@@ -215,6 +215,9 @@ CLEANED_GIFS: Final[dict[Stage, str]] = {
     Stage.ROCKSTAR: "rockstarpeace.gif",
     Stage.OLD_FOGEY: "oldfogeythumbsup.gif",
 }
+# His happy gif in ASSETS/wispmoods/gifs posted right under the post about a
+# gift he kept while awake (Myra, 2026-12-18). A stage with none posts nothing.
+GIFT_KEPT_GIFS: Final[dict[Stage, str]] = {Stage.BABY: "babybounce2.gif"}
 # The pictures in ASSETS/moments for a cold and its medicine.
 SNIFFLES_PICTURE: Final = "wispsick.gif"
 MEDICINE_PICTURE: Final = "medicine.png"
@@ -740,9 +743,10 @@ TV_SHOWS: tuple[TvShow, ...] = (
             "https://www.youtube.com/watch?v=7cv91dwBUo4",
         ),
         (
-            "Weirdo likes collecting and building shit, then breaking shit, "
-            "then figuring out how shit works. Weirdo's cat is named Zorgon, "
-            "and he wears a mean space ship costume made out of a salad bowl.",
+            "Zephyrine T. Weirdo, Weirdo for short, likes collecting and "
+            "building shit, then breaking shit, then figuring out how shit "
+            "works. Her cat is named Zorgon, and he wears a mean space ship "
+            "costume made out of a salad bowl.",
             "Weirdo used industrial (ballet) robots as her own personal "
             "construction crew, and they built her smokin hot android bod. "
             'The line everyone quotes is "Never underestimate the power of '
