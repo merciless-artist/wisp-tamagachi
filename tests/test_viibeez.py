@@ -27,8 +27,22 @@ from db.database import Database
 from db.players import PlayerRepo
 from db.settings import SettingsRepo
 from db.viibeez import Copy, Outcome, ViiBeeRepo
-from wisp.rules import CARD_PACK_COST, CARD_RARE_CHANCE, CARDS_PER_PACK
-from wisp.viibeez import COMMONS, RARES, VIIBEE_BY_KEY, VIIBEEZ, ViiBee, pull, starter
+from wisp.rules import (
+    CARD_PACK_COST,
+    CARD_RARE_CHANCE,
+    CARD_ULTRA_CHANCE,
+    CARDS_PER_PACK,
+)
+from wisp.viibeez import (
+    COMMONS,
+    RARES,
+    ULTRAS,
+    VIIBEE_BY_KEY,
+    VIIBEEZ,
+    ViiBee,
+    pull,
+    starter,
+)
 
 GUILD_ID = 100
 USER_ID = 1
@@ -45,7 +59,7 @@ SPOCK = VIIBEE_BY_KEY["spock"]
 
 
 def test_every_card_has_its_picture_and_its_own_key_and_name() -> None:
-    assert len(VIIBEEZ) == 108
+    assert len(VIIBEEZ) == 117
     assert len({card.key for card in VIIBEEZ}) == len(VIIBEEZ)
     assert len({card.name for card in VIIBEEZ}) == len(VIIBEEZ)
     for card in VIIBEEZ:
@@ -71,18 +85,25 @@ def test_the_rares_are_the_special_editions() -> None:
     }
 
 
+def test_the_ultra_rares_are_the_mashups() -> None:
+    assert {card.key for card in ULTRAS} == {"foggy_cat", "tyrayxo"}
+    assert not any(card.rare for card in ULTRAS)
+
+
 def test_a_pack_is_mostly_commons_with_doubles() -> None:
     rng = random.Random(3)
     cards = [card for _ in range(4000) for card in pull(rng)]
     rare = sum(card.rare for card in cards) / len(cards)
     assert abs(rare - CARD_RARE_CHANCE) < 0.02
+    ultra = sum(card.ultra for card in cards) / len(cards)
+    assert abs(ultra - CARD_ULTRA_CHANCE) < 0.005
     assert len(pull(rng)) == CARDS_PER_PACK
     assert max(Counter(cards).values()) > 1
 
 
 def test_the_starter_is_always_common() -> None:
     rng = random.Random(5)
-    assert all(not starter(rng).rare for _ in range(500))
+    assert all(not starter(rng).rare and not starter(rng).ultra for _ in range(500))
 
 
 def test_card_choices_match_what_is_typed_rares_first() -> None:
@@ -108,6 +129,13 @@ def test_rare_text_crowns_his_excellency() -> None:
         f"♪ <@{USER_ID}> pulled a rare ViiBeeZ card: Toot #3!"
     )
     assert "HIS EXCELLENCY" in rare_text(USER_ID, Copy(1, "blue_hermit", 1, USER_ID))
+
+
+def test_rare_text_shouts_for_an_ultra_rare() -> None:
+    assert rare_text(USER_ID, Copy(1, "tyrayxo", 1, USER_ID)) == (
+        f"♪ <@{USER_ID}> pulled an ULTRA RARE ViiBeeZ card: Tyrayxo #1! "
+        "There's nothing else like it!"
+    )
 
 
 # ---
@@ -264,10 +292,18 @@ def test_the_binder_lists_rares_then_cards_with_doubles(bot: app.WispBot) -> Non
         Copy(4, "a_cat", 2, USER_ID),
     ]
     text = binder_text(bot, USER_ID, copies, 45)
-    assert "3 of 108 cards ・ 4 in all" in text
+    assert "3 of 117 cards ・ 4 in all" in text
     assert text.index("Toot #1") < text.index("A Cat #2") < text.index("Lang x2")
     assert " ・Lang x2 ・ #3, #17" in text
     assert text.count("**VIIBEEZ**") == 1
+    assert "ULTRA RARE" not in text
+
+
+def test_the_binder_lists_ultra_rares_first(bot: app.WispBot) -> None:
+    copies = [Copy(1, "toot", 1, USER_ID), Copy(2, "foggy_cat", 1, USER_ID)]
+    text = binder_text(bot, USER_ID, copies, 0)
+    assert text.index("**ULTRA RARE**") < text.index("Foggy Cat #1")
+    assert text.index("Foggy Cat #1") < text.index("Toot #1")
 
 
 # ---
@@ -472,5 +508,5 @@ def test_the_trade_button_comes_back_after_a_restart() -> None:
     assert match is not None and match["trade"] == "42"
 
 
-def test_commons_and_rares_cover_every_card() -> None:
-    assert len(COMMONS) + len(RARES) == len(VIIBEEZ)
+def test_commons_rares_and_ultras_cover_every_card() -> None:
+    assert len(COMMONS) + len(RARES) + len(ULTRAS) == len(VIIBEEZ)

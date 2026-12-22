@@ -78,6 +78,24 @@ def _is_rare(copy: Copy) -> bool:
     return VIIBEE_BY_KEY[copy.card].rare
 
 
+def _is_ultra(copy: Copy) -> bool:
+    return VIIBEE_BY_KEY[copy.card].ultra
+
+
+def _is_special(copy: Copy) -> bool:
+    """Rare or ultra rare: announced in the House and listed first."""
+    return _is_rare(copy) or _is_ultra(copy)
+
+
+def _tag(copy: Copy) -> str:
+    """A pulled copy's name, marked when it is rare or ultra rare."""
+    if _is_ultra(copy):
+        return f"{copy_name(copy)} (ULTRA RARE!)"
+    if _is_rare(copy):
+        return f"{copy_name(copy)} (rare!)"
+    return copy_name(copy)
+
+
 # ---
 # The binder
 # ---
@@ -105,12 +123,14 @@ def _card_lines(copies: Sequence[Copy]) -> list[str]:
 def binder_text(
     bot: "WispBot", user_id: int, copies: Sequence[Copy], balance: int
 ) -> str:
-    """The member's binder: how many cards, their wisp coins, then the rares and
-    the rest, each with its numbers. Cards that do not fit are left off the end.
+    """The member's binder: how many cards, their wisp coins, then the ultra
+    rares, the rares and the rest, each with its numbers. Cards that do not fit
+    are left off the end.
     """
     frame = frame_of(bot.emoji)
+    ultras = [copy for copy in copies if _is_ultra(copy)]
     rares = [copy for copy in copies if _is_rare(copy)]
-    commons = [copy for copy in copies if not _is_rare(copy)]
+    commons = [copy for copy in copies if not _is_special(copy)]
     held = len({copy.card for copy in copies})
     coins = with_emoji(bot.emoji(COIN_EMOJI), str(balance))
     price = with_emoji(bot.emoji(MINI_COIN_EMOJI), f"{CARD_PACK_COST} WC")
@@ -122,10 +142,12 @@ def binder_text(
         frame.note(f"A pack is {CARDS_PER_PACK} cards for {price}."),
         frame.note("Show one off with /wisp card. Swap one with /wisp trade."),
     ]
+    ultra_lines = [frame.item(line) for line in _card_lines(ultras)]
     rare_lines = [frame.item(line) for line in _card_lines(rares)]
     common_lines = [frame.item(line) for line in _card_lines(commons)]
     nothing = [frame.item("none yet")]
     body = [
+        *([frame.heading("Ultra rare", 2), *ultra_lines] if ultra_lines else []),
         frame.heading("Rare", 0),
         *(rare_lines or nothing),
         frame.heading("Cards", 1),
@@ -233,7 +255,14 @@ async def _buy_pack(
 
 
 def rare_text(member_id: int, copy: Copy) -> str:
-    """WiSP's House post for a rare pull. The Blue Hermit is His Excellency."""
+    """WiSP's House post for a rare or ultra rare pull. The Blue Hermit is His
+    Excellency.
+    """
+    if _is_ultra(copy):
+        return (
+            f"♪ <@{member_id}> pulled an ULTRA RARE ViiBeeZ card: "
+            f"{copy_name(copy)}! There's nothing else like it!"
+        )
     if copy.card == _HIS_EXCELLENCY:
         return (
             f"♪ <@{member_id}> found HIS EXCELLENCY! "
@@ -245,7 +274,8 @@ def rare_text(member_id: int, copy: Copy) -> str:
 async def open_pack(interaction: discord.Interaction) -> None:
     """Buy a pack from the binder, show it in place, then send the cards.
 
-    Each rare pulled is announced in the House with its picture, pinging nobody.
+    Each rare or ultra rare pulled is announced in the House with its picture,
+    pinging nobody.
     """
     bot = bot_of(interaction)
     guild_id = require_guild(interaction)
@@ -260,17 +290,14 @@ async def open_pack(interaction: discord.Interaction) -> None:
     await interaction.edit_original_response(
         view=await _binder(bot, guild_id, user.id), allowed_mentions=_NO_PING
     )
-    names = ", ".join(
-        f"{copy_name(copy)} (rare!)" if _is_rare(copy) else copy_name(copy)
-        for copy in pulled
-    )
+    names = ", ".join(_tag(copy) for copy in pulled)
     await _send_cards(
         interaction,
         f"♪ You opened a pack: {names}",
         [VIIBEE_BY_KEY[copy.card] for copy in pulled],
     )
     for copy in pulled:
-        if _is_rare(copy):
+        if _is_special(copy):
             await post_in_house(
                 bot,
                 guild_id,
@@ -302,12 +329,13 @@ class PackButton(discord.ui.Button[Any]):
 def card_choices(copies: Sequence[Copy], typed: str) -> list[app_commands.Choice[str]]:
     """Up to 25 of `copies` whose name holds `typed`, as "Toot #3" choices.
 
-    Rares come first, then A to Z, then by number.
+    Ultra rares come first, then rares, then A to Z, then by number.
     """
     wanted = typed.strip().lower()
     matching = [copy for copy in copies if wanted in copy_name(copy).lower()]
     matching.sort(
         key=lambda copy: (
+            not _is_ultra(copy),
             not _is_rare(copy),
             VIIBEE_BY_KEY[copy.card].name.lower(),
             copy.print_no,
