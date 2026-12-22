@@ -68,6 +68,7 @@ VIIBEEZ: Final = (
     ViiBee("exidious", "Exidious"),
     ViiBee("fake_pop", "Fake Pop"),
     ViiBee("foggy_x", "Foggy X"),
+    ViiBee("fiona_milele", "Fiona Milele", rare=True),
     ViiBee("foggy_cat", "Foggy Cat", ultra=True),
     ViiBee("frank", "Frank", rare=True),
     ViiBee("fuzzy_blue_crusader", "Fuzzy Blue Crusader"),
