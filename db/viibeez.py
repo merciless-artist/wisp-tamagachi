@@ -98,6 +98,43 @@ class ViiBeeRepo:
         )
         return [_copy(row) for row in rows]
 
+    async def every(self, guild_id: int) -> list[Copy]:
+        """Every copy on the server, whoever owns it, by card and print number."""
+        rows = await self._db.fetchall(
+            f"SELECT id, card, print_no, owner_id FROM {self._db.t('viibeez')} "
+            "WHERE guild_id = %s ORDER BY card, print_no",
+            (guild_id,),
+        )
+        return [_copy(row) for row in rows]
+
+    async def last_got(self, guild_id: int, user_id: int) -> datetime | None:
+        """When the member was last printed a copy, or None if never."""
+        row = await self._db.fetchone(
+            f"SELECT MAX(got_at) AS last FROM {self._db.t('viibeez')} "
+            "WHERE guild_id = %s AND owner_id = %s",
+            (guild_id, user_id),
+        )
+        last = None if row is None else row["last"]
+        return None if last is None else from_db_time(last)
+
+    async def last_offer_from(self, guild_id: int, from_id: int) -> datetime | None:
+        """When `from_id` last made a trade offer, or None if never."""
+        row = await self._db.fetchone(
+            f"SELECT MAX(made_at) AS last FROM {self._db.t('viibeez_trades')} "
+            "WHERE guild_id = %s AND from_id = %s",
+            (guild_id, from_id),
+        )
+        last = None if row is None else row["last"]
+        return None if last is None else from_db_time(last)
+
+    async def call_off_from(self, guild_id: int, from_id: int, at: datetime) -> None:
+        """End every open offer `from_id` made as GONE."""
+        await self._db.execute(
+            f"UPDATE {self._db.t('viibeez_trades')} SET outcome = %s, settled_at = %s "
+            "WHERE guild_id = %s AND from_id = %s AND outcome IS NULL",
+            (Outcome.GONE.value, to_db_time(at), guild_id, from_id),
+        )
+
     async def get(self, guild_id: int, copy_id: int) -> Copy | None:
         """One copy on the server by its id, or None."""
         row = await self._db.fetchone(

@@ -139,13 +139,17 @@ FAQ_PICTURES = (
     "09_games_5.png",
     "09_games_6.png",
     "09_games_7.png",
-    "10_ending_1.png",
-    "10_ending_2.png",
-    "10_ending_3.png",
-    "11_fair_1.png",
-    "11_fair_2.png",
+    "10_cards_1.png",
+    "10_cards_2.png",
+    "10_cards_3.png",
+    "10_cards_4.png",
+    "11_ending_1.png",
+    "11_ending_2.png",
+    "11_ending_3.png",
+    "12_fair_1.png",
+    "12_fair_2.png",
 )
-FAQ_SECTION_SIZES = (1, 4, 4, 5, 3, 3, 4, 6, 7, 7, 3, 2)
+FAQ_SECTION_SIZES = (1, 4, 4, 5, 3, 3, 4, 6, 7, 7, 4, 3, 2)
 OLD_FAQ_PICTURES = (
     "00_how_wisp_works.png",
     "01_the_basics.png",
@@ -170,6 +174,7 @@ FAQ_TITLES = (
     "Chores, Colds and Medicine",
     "Talking to Him",
     "Games",
+    "ViiBeeZ Cards",
     "The End of a Life",
     "Fair Play",
 )
@@ -1365,7 +1370,7 @@ def sends_without_pinging(kwargs: dict[str, Any]) -> bool:
 
 
 def assert_faq_built(posts: list[MagicMock]) -> list[MagicMock]:
-    """Check the posts are the 49 FAQ pictures, one each, then the rules post."""
+    """Check the posts are the 53 FAQ pictures, one each, then the rules post."""
     *sections, rules_post = posts
     assert [section.attachments for section in sections] == [
         [name] for name in FAQ_PICTURES
@@ -1612,7 +1617,7 @@ async def test_every_picture_is_one_file_in_a_message_of_its_own(
 
     *pictures_posted, rules_post = server.live_posts(server.thread_named(FAQ))
 
-    assert len(pictures_posted) == len(FAQ_PICTURES) == 49
+    assert len(pictures_posted) == len(FAQ_PICTURES) == 53
     for post in pictures_posted:
         assert "file" in post.sent_kwargs
         assert "files" not in post.sent_kwargs
@@ -1673,9 +1678,9 @@ async def test_one_per_section_posts_from_before_are_deleted_on_the_rebuild(
     )
 
 
-@pytest.mark.parametrize("count", [0, 11, 45, 48])
+@pytest.mark.parametrize("count", [0, 11, 49, 52])
 def test_the_table_of_contents_needs_one_id_per_picture(count: int) -> None:
-    with pytest.raises(ValueError, match="49 picture messages"):
+    with pytest.raises(ValueError, match="53 picture messages"):
         faq.table_of_contents(GUILD_ID, 1, tuple(range(count)))
 
 

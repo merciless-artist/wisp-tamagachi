@@ -36,8 +36,9 @@ SECTIONS: tuple[tuple[str, str], ...] = (
     ("07_chores", "chores"),
     ("08_talking", "talking"),
     ("09_games", "games"),
-    ("10_ending", "ending"),
-    ("11_fair", "fair"),
+    ("10_cards", "cards"),
+    ("11_ending", "ending"),
+    ("12_fair", "fair"),
 )
 
 

@@ -1155,3 +1155,10 @@ CARDS_PER_PACK = 4
 CARD_RARE_CHANCE = 0.1
 # Each card is an ultra rare mashup card with CARD_ULTRA_CHANCE.
 CARD_ULTRA_CHANCE = 0.01
+# WiSP collects too: he opens a free pack every CARD_WISP_PACK_EVERY and offers
+# one member a fair trade (same rarity, for a card he lacks) every
+# CARD_WISP_OFFER_EVERY, in the House. CARD_WISP_CHECK_EVERY is how often he
+# looks (Myra, Dec 22).
+CARD_WISP_PACK_EVERY = timedelta(days=7)
+CARD_WISP_OFFER_EVERY = timedelta(days=1)
+CARD_WISP_CHECK_EVERY = timedelta(hours=1)

@@ -22,6 +22,9 @@ from cogs.viibeez import (
     card_choices,
     copy_name,
     rare_text,
+    wisp_offer_text,
+    wisp_plays,
+    wisp_swaps,
 )
 from db.database import Database
 from db.players import PlayerRepo
@@ -31,6 +34,8 @@ from wisp.rules import (
     CARD_PACK_COST,
     CARD_RARE_CHANCE,
     CARD_ULTRA_CHANCE,
+    CARD_WISP_OFFER_EVERY,
+    CARD_WISP_PACK_EVERY,
     CARDS_PER_PACK,
 )
 from wisp.viibeez import (
@@ -524,3 +529,82 @@ def test_the_trade_button_comes_back_after_a_restart() -> None:
 
 def test_commons_rares_and_ultras_cover_every_card() -> None:
     assert len(COMMONS) + len(RARES) + len(ULTRAS) == len(VIIBEEZ)
+
+
+# ---
+# WiSP collects too
+# ---
+
+WISP_ID = 999
+
+
+def test_wisp_swaps_are_fair() -> None:
+    copies = [
+        Copy(1, "lang", 1, WISP_ID),
+        Copy(2, "toot", 1, WISP_ID),
+        Copy(3, "spock", 1, USER_ID),
+        Copy(4, "lemon", 1, USER_ID),
+        Copy(5, "lang", 2, OTHER_ID),
+    ]
+    swaps = {(give.card, want.card) for give, want in wisp_swaps(copies, WISP_ID)}
+    # Common for common, rare for rare, never a card he has or they have.
+    assert swaps == {("lang", "spock"), ("toot", "lemon")}
+
+
+async def test_wisp_opens_a_pack_a_week_and_offers_a_trade_a_day(
+    bot: app.WispBot, pulls: list[list[ViiBee]], house: AsyncMock
+) -> None:
+    now = discord.utils.utcnow()
+    await bot.viibeez.give(GUILD_ID, USER_ID, "spock", now)
+    pulls.append([VIIBEE_BY_KEY["lang"]])
+    await wisp_plays(bot, GUILD_ID, WISP_ID, now, random.Random(1))
+    assert [copy_name(c) for c in await bot.viibeez.of(GUILD_ID, WISP_ID)] == [
+        "Lang #1"
+    ]
+    house.assert_awaited_once()
+    call = house.await_args
+    assert call is not None
+    text = call.args[2]
+    assert text == wisp_offer_text(
+        USER_ID, Copy(0, "lang", 1, WISP_ID), Copy(0, "spock", 1, USER_ID)
+    )
+    assert call.kwargs["ping"] == USER_ID
+
+    # Not due again an hour later: no pack, no offer.
+    later = now + CARD_WISP_OFFER_EVERY / 24
+    await wisp_plays(bot, GUILD_ID, WISP_ID, later, random.Random(1))
+    assert house.await_count == 1
+    assert len(await bot.viibeez.of(GUILD_ID, WISP_ID)) == 1
+
+    # A week on: a new pack, and the old open offer is called off.
+    pulls.append([VIIBEE_BY_KEY["nix"]])
+    week = now + CARD_WISP_PACK_EVERY
+    await wisp_plays(bot, GUILD_ID, WISP_ID, week, random.Random(1))
+    assert len(await bot.viibeez.of(GUILD_ID, WISP_ID)) == 2
+    assert house.await_count == 2
+    first = await bot.viibeez.trade(GUILD_ID, 1)
+    assert first is not None and first.outcome is Outcome.GONE
+
+
+async def test_accepting_wisps_offer_swaps_the_cards(
+    bot: app.WispBot, guild: MagicMock, pulls: list[list[ViiBee]]
+) -> None:
+    now = discord.utils.utcnow()
+    await bot.viibeez.give(GUILD_ID, USER_ID, "spock", now)
+    pulls.append([VIIBEE_BY_KEY["lang"]])
+    await wisp_plays(bot, GUILD_ID, WISP_ID, now, random.Random(1))
+    pressed = make_interaction(bot, guild, USER_ID)
+    await viibeez.answer_trade(pressed, 1, accept=True)
+    assert await held(bot) == ["Lang #1"]
+    assert [copy_name(c) for c in await bot.viibeez.of(GUILD_ID, WISP_ID)] == [
+        "Spock #1"
+    ]
+
+
+async def test_a_frozen_wisp_does_not_collect(
+    bot: app.WispBot, pulls: list[list[ViiBee]], house: AsyncMock
+) -> None:
+    await bot.settings.update(GUILD_ID, frozen=True)
+    await wisp_plays(bot, GUILD_ID, WISP_ID, discord.utils.utcnow(), random.Random())
+    assert await bot.viibeez.of(GUILD_ID, WISP_ID) == []
+    house.assert_not_awaited()
