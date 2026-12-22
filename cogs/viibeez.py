@@ -72,7 +72,6 @@ _NOT_FOR_YOU: Final = "♪ That trade isn't yours to accept."
 _NOT_IN_IT: Final = "♪ That trade isn't yours."
 _OVER: Final = "♪ That trade is already over."
 _NO_HOUSE: Final = "♪ I couldn't post your offer in WiSP's House. Try again later."
-_HIS_EXCELLENCY: Final = "blue_hermit"
 _RNG: Final = random.Random()
 
 
@@ -267,18 +266,11 @@ async def _buy_pack(
 
 
 def rare_text(member_id: int, copy: Copy) -> str:
-    """WiSP's House post for a rare or ultra rare pull. The Blue Hermit is His
-    Excellency.
-    """
+    """WiSP's House post for a rare or ultra rare pull."""
     if _is_ultra(copy):
         return (
             f"♪ <@{member_id}> pulled an ULTRA RARE ViiBeeZ card: "
             f"{copy_name(copy)}! There's nothing else like it!"
-        )
-    if copy.card == _HIS_EXCELLENCY:
-        return (
-            f"♪ <@{member_id}> found HIS EXCELLENCY! "
-            f"{copy_name(copy)}, rarest of the rare!"
         )
     return f"♪ <@{member_id}> pulled a rare ViiBeeZ card: {copy_name(copy)}!"
 
