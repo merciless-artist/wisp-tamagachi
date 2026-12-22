@@ -60,8 +60,8 @@ restarted (`cogs/menus.py`).
 
 ViiBeeZ (`cogs/viibeez.py`, the cards in `wisp/viibeez.py`, the pictures in
 `ASSETS/viibeez/<key>.jpg`) are trading cards of WiSP's favorite creators and
-the server's lore: 120 cards, 14 of them rare (the Special Editions) and 3
-ultra rare (mashups of two members, `CARD_ULTRA_CHANCE`, 1%). Cards
+the server's lore: 120 cards, 21 of them rare and 5 ultra rare (mostly
+mashups of two members, `CARD_ULTRA_CHANCE`, 1%). Cards
 belong to the member for good, across every life; wisp coins do not.
 
 - **Binder:** the ViiBeeZ button or `/wisp cards` shows your binder only to
