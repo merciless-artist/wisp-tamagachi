@@ -68,7 +68,7 @@ belong to the member for good, across every life; wisp coins do not.
   and the rest with each copy's number ("Lang x2 ・ #3, #17"). The first time,
   WiSP hands you a free common card.
 - **Packs:** Open a pack in the binder costs `CARD_PACK_COST` (30) WC for
-  `CARDS_PER_PACK` (3) random cards, each rare with `CARD_RARE_CHANCE` (10%).
+  `CARDS_PER_PACK` (4) random cards, each rare with `CARD_RARE_CHANCE` (10%).
   Doubles happen on purpose: they are what you trade. Buying needs what
   buying in the Vault needs. A rare pull is announced in the House with its
   picture; the Blue Hermit is announced as HIS EXCELLENCY.

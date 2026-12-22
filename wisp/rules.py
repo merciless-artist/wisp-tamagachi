@@ -1151,5 +1151,5 @@ SLOT_WILD_WEIGHTS: dict[SlotSymbol, int] = {
 # about 800 WC a life, so about two dozen packs. Cards are kept for good,
 # across lives; wisp coins are not.
 CARD_PACK_COST = 30
-CARDS_PER_PACK = 3
+CARDS_PER_PACK = 4
 CARD_RARE_CHANCE = 0.1
