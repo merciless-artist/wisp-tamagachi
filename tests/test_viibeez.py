@@ -75,10 +75,17 @@ def test_the_rares_are_the_special_editions() -> None:
         "evil_stink_monster",
         "fiona_milele",
         "frank",
+        "hee",
         "herbie",
         "hillbilly_dj",
+        "kiki",
         "lemon",
+        "lilfoggyx",
+        "lili",
+        "mr_somes",
+        "ode",
         "regtable",
+        "shannon_converse",
         "sydney",
         "toot",
         "weirdo",
@@ -86,7 +93,13 @@ def test_the_rares_are_the_special_editions() -> None:
 
 
 def test_the_ultra_rares_are_the_mashups() -> None:
-    assert {card.key for card in ULTRAS} == {"foggy_cat", "super_stara_lang", "tyrayxo"}
+    assert {card.key for card in ULTRAS} == {
+        "foggy_cat",
+        "mezandria",
+        "super_stara_lang",
+        "tyrayxo",
+        "zorgon",
+    }
     assert not any(card.rare for card in ULTRAS)
 
 
