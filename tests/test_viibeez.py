@@ -57,6 +57,7 @@ def test_the_rares_are_the_special_editions() -> None:
         "animalmonk",
         "blue_hermit",
         "cheese_vixen",
+        "cobras_pup",
         "evil_stink_monster",
         "frank",
         "herbie",
