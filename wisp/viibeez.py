@@ -110,6 +110,7 @@ VIIBEEZ: Final = (
     ViiBee("ode", "Ode", rare=True),
     ViiBee("og_cobra", "OG Cobra"),
     ViiBee("old_fogey_wisp", "Old Fogey WiSP"),
+    ViiBee("pegasus", "Pegasus", ultra=True),
     ViiBee("pickle", "Pickle"),
     ViiBee("princethegoat", "PrinceTheGoat"),
     ViiBee("puffins", "Puffins"),
