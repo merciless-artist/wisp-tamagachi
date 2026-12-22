@@ -51,7 +51,7 @@ VIIBEEZ: Final = (
     ViiBee("child_wisp", "Child WiSP"),
     ViiBee("cobra", "Cobra"),
     ViiBee("cobras_pup", "Angela", rare=True),
-    ViiBee("debaphem", "Debaphem"),
+    ViiBee("debaphem", "Debaphemet"),
     ViiBee("dim_candles", "Dim Candles"),
     ViiBee("eme", "Eme"),
     ViiBee("evil_stink_monster", "Evil Stink Monster", rare=True),
