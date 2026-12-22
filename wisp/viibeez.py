@@ -92,7 +92,7 @@ VIIBEEZ: Final = (
     ViiBee("likes_d_ninjas", "Likes D Ninjas"),
     ViiBee("lili", "Lili", rare=True),
     ViiBee("lilfoggyx", "LilFoggyX", rare=True),
-    ViiBee("llama_brain", "Llama Brain"),
+    ViiBee("llama_brain", "Llama Brain", rare=True),
     ViiBee("mace", "Mace"),
     ViiBee("mara", "Mara"),
     ViiBee("margy", "Margy"),

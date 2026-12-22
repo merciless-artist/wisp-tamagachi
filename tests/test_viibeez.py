@@ -81,6 +81,7 @@ def test_the_rares_are_the_special_editions() -> None:
         "kiki",
         "lemon",
         "lilfoggyx",
+        "llama_brain",
         "lili",
         "mr_somes",
         "ode",
