@@ -1,5 +1,9 @@
 """ViiBeeZ: collecting and trading the cards of WiSP's favorite creators.
 
+WiSP collects too: a free pack every CARD_WISP_PACK_EVERY, and every
+CARD_WISP_OFFER_EVERY he offers one member a same-rarity swap for a card he
+lacks, in the House, with the same Accept and Decline buttons.
+
 The ViiBeeZ button in `/wisp menu` (or `/wisp cards`) opens the member's
 binder, only to them. The first time, WiSP hands them a free common card. A
 pack costs CARD_PACK_COST wisp coins and holds CARDS_PER_PACK random cards;
@@ -19,7 +23,9 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Final
 
 import discord
+import pymysql
 from discord import app_commands
+from discord.ext import commands, tasks
 
 from cogs.announce import post_in_house
 from cogs.assets import ASSETS_DIR
@@ -35,7 +41,13 @@ from cogs.players import (
     say_privately,
 )
 from db.viibeez import Copy, Outcome, Trade
-from wisp.rules import CARD_PACK_COST, CARDS_PER_PACK
+from wisp.rules import (
+    CARD_PACK_COST,
+    CARD_WISP_CHECK_EVERY,
+    CARD_WISP_OFFER_EVERY,
+    CARD_WISP_PACK_EVERY,
+    CARDS_PER_PACK,
+)
 from wisp.text import LAYOUT_TEXT_LIMIT, fit, frame_of, with_emoji
 from wisp.viibeez import VIIBEE_BY_KEY, VIIBEEZ, ViiBee, pull, starter
 from wisp.voice import COIN_EMOJI, MINI_COIN_EMOJI
@@ -634,9 +646,125 @@ class ViiBeeZButton(
         await press(interaction, "the ViiBeeZ button", open_binder)
 
 
-async def setup(bot: "WispBot") -> None:
-    """Register the ViiBeeZ and trade buttons so they work after a restart.
+# ---
+# WiSP collects too
+# ---
 
-    The commands join the shared group on import.
+
+def _tier(copy: Copy) -> int:
+    """0 common, 1 rare, 2 ultra rare: WiSP only swaps within a tier."""
+    return 2 if _is_ultra(copy) else 1 if _is_rare(copy) else 0
+
+
+def wisp_swaps(copies: Sequence[Copy], wisp_id: int) -> list[tuple[Copy, Copy]]:
+    """Every fair swap WiSP could offer, as (his copy, the member's copy).
+
+    He asks only for a card he lacks, and gives one of the same rarity that the
+    member lacks, so nobody is short-changed and nobody gets a double.
+    """
+    held: dict[int, set[str]] = {}
+    for copy in copies:
+        held.setdefault(copy.owner_id, set()).add(copy.card)
+    mine = [copy for copy in copies if copy.owner_id == wisp_id]
+    wanted = held.get(wisp_id, set())
+    return [
+        (give, want)
+        for want in copies
+        if want.owner_id != wisp_id and want.card not in wanted
+        for give in mine
+        if _tier(give) == _tier(want) and give.card not in held[want.owner_id]
+    ]
+
+
+def wisp_offer_text(member_id: int, give: Copy, want: Copy) -> str:
+    """WiSP's own offer in the House, pinging the member he asks."""
+    return (
+        f"♪ <@{member_id}>, I'll trade you my **{copy_name(give)}** "
+        f"for your **{copy_name(want)}**! Deal?"
+    )
+
+
+async def wisp_plays(
+    bot: "WispBot", guild_id: int, wisp_id: int, now: datetime, rng: random.Random
+) -> None:
+    """Open WiSP's weekly pack and make his daily offer when either is due.
+
+    Nothing happens while he is frozen. A new offer calls off his last one if
+    it is still open, and one the House could not show is marked failed.
+    """
+    if (await bot.settings.get(guild_id)).frozen:
+        return
+    async with bot.guild_lock(guild_id):
+        last = await bot.viibeez.last_got(guild_id, wisp_id)
+        if last is None or now - last >= CARD_WISP_PACK_EVERY:
+            for card in pull(rng):
+                await bot.viibeez.give(guild_id, wisp_id, card.key, now)
+        made = await bot.viibeez.last_offer_from(guild_id, wisp_id)
+        if made is not None and now - made < CARD_WISP_OFFER_EVERY:
+            return
+        swaps = wisp_swaps(await bot.viibeez.every(guild_id), wisp_id)
+        rng.shuffle(swaps)
+        for give, want in swaps:
+            if not (await bot.players.get(guild_id, want.owner_id)).is_banned(now):
+                break
+        else:
+            return
+        await bot.viibeez.call_off_from(guild_id, wisp_id, now)
+        trade_id = await bot.viibeez.offer(
+            guild_id, wisp_id, want.owner_id, give.id, want.id, now
+        )
+    posted = await post_in_house(
+        bot,
+        guild_id,
+        wisp_offer_text(want.owner_id, give, want),
+        view=offer_view(trade_id),
+        ping=want.owner_id,
+    )
+    if posted is None:
+        await bot.viibeez.settle(guild_id, trade_id, Outcome.FAILED, now)
+
+
+class WispCollects(commands.Cog):
+    """Checks every CARD_WISP_CHECK_EVERY whether WiSP's pack or offer is due."""
+
+    def __init__(self, bot: "WispBot") -> None:
+        self.bot = bot
+        self.rng = random.Random()
+
+    async def cog_load(self) -> None:
+        """Start looking."""
+        self.collect_loop.start()
+
+    async def cog_unload(self) -> None:
+        """Stop looking."""
+        self.collect_loop.cancel()
+
+    @tasks.loop(seconds=CARD_WISP_CHECK_EVERY.total_seconds())
+    async def collect_loop(self) -> None:
+        await self.run(discord.utils.utcnow())
+
+    @collect_loop.before_loop
+    async def _before_collect_loop(self) -> None:
+        await self.bot.wait_until_ready()
+
+    async def run(self, now: datetime) -> None:
+        """Let WiSP play on every server; one failing server never stops the rest."""
+        if self.bot.user is None:
+            return
+        for guild_id in await self.bot.settings.guilds():
+            if guild_id in self.bot.test_runs:
+                continue
+            try:
+                await wisp_plays(self.bot, guild_id, self.bot.user.id, now, self.rng)
+            except (pymysql.err.Error, discord.HTTPException) as error:
+                await self.bot.report_error(
+                    self.bot.get_guild(guild_id), "WiSP's ViiBeeZ", error
+                )
+
+
+async def setup(bot: "WispBot") -> None:
+    """Register the ViiBeeZ and trade buttons so they work after a restart, and
+    let WiSP collect. The commands join the shared group on import.
     """
     bot.add_dynamic_items(ViiBeeZButton, TradeButton)
+    await bot.add_cog(WispCollects(bot))

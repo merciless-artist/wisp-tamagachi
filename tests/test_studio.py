@@ -139,13 +139,17 @@ FAQ_PICTURES = (
     "09_games_5.png",
     "09_games_6.png",
     "09_games_7.png",
-    "10_ending_1.png",
-    "10_ending_2.png",
-    "10_ending_3.png",
-    "11_fair_1.png",
-    "11_fair_2.png",
+    "10_cards_1.png",
+    "10_cards_2.png",
+    "10_cards_3.png",
+    "10_cards_4.png",
+    "11_ending_1.png",
+    "11_ending_2.png",
+    "11_ending_3.png",
+    "12_fair_1.png",
+    "12_fair_2.png",
 )
-FAQ_SECTION_SIZES = (1, 4, 4, 5, 3, 3, 4, 6, 7, 7, 3, 2)
+FAQ_SECTION_SIZES = (1, 4, 4, 5, 3, 3, 4, 6, 7, 7, 4, 3, 2)
 OLD_FAQ_PICTURES = (
     "00_how_wisp_works.png",
     "01_the_basics.png",
@@ -170,6 +174,7 @@ FAQ_TITLES = (
     "Chores, Colds and Medicine",
     "Talking to Him",
     "Games",
+    "ViiBeeZ Cards",
     "The End of a Life",
     "Fair Play",
 )

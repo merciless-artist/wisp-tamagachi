@@ -46,8 +46,9 @@ FAQ_SECTIONS: tuple[FaqSection, ...] = (
     FaqSection(_banners("07_chores", 6), "Chores, Colds and Medicine"),
     FaqSection(_banners("08_talking", 7), "Talking to Him"),
     FaqSection(_banners("09_games", 7), "Games"),
-    FaqSection(_banners("10_ending", 3), "The End of a Life"),
-    FaqSection(_banners("11_fair", 2), "Fair Play"),
+    FaqSection(_banners("10_cards", 4), "ViiBeeZ Cards"),
+    FaqSection(_banners("11_ending", 3), "The End of a Life"),
+    FaqSection(_banners("12_fair", 2), "Fair Play"),
 )
 
 FAQ_PICTURE_COUNT: Final = sum(len(section.pictures) for section in FAQ_SECTIONS)
