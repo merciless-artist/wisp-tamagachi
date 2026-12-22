@@ -524,6 +524,9 @@ _BADGE_KEY_TABLES: tuple[str, ...] = ("badge_roles", "badges")
 # member's last real action with Wisp before then is read from what was
 # already stored: interactions other than chats and pokes, fed tracks, gifts,
 # Cravings and medicine.
+# nami_trades_called_off, nami_cards_removed: the Nami ViiBeeZ card left the set
+# on 2026-12-22 (Myra), so open offers naming a Nami copy end as gone, then
+# every Nami copy is taken out of its owner's binder.
 _DATA_FIXES: dict[str, str] = {
     "rockstar_streak_on_wellbeing": (
         "UPDATE {lives} SET high_happiness_since = NULL WHERE ended_at IS NULL"
@@ -543,6 +546,13 @@ _DATA_FIXES: dict[str, str] = {
         ") AS latest "
         "ON DUPLICATE KEY UPDATE last_at = GREATEST(last_at, latest.seen)"
     ),
+    "nami_trades_called_off": (
+        "UPDATE {viibeez_trades} SET outcome = 'gone', "
+        "settled_at = UTC_TIMESTAMP() WHERE outcome IS NULL AND ("
+        "give_id IN (SELECT id FROM {viibeez} WHERE card = 'nami') "
+        "OR want_id IN (SELECT id FROM {viibeez} WHERE card = 'nami'))"
+    ),
+    "nami_cards_removed": "DELETE FROM {viibeez} WHERE card = 'nami'",
 }
 
 TABLES: tuple[str, ...] = tuple(_DEFINITIONS)
