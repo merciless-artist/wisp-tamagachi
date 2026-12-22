@@ -129,7 +129,7 @@ VIIBEEZ: Final = (
     ViiBee("shannon_converse", "Shannon Converse"),
     ViiBee("spock", "Spock"),
     ViiBee("stara", "Stara"),
-    ViiBee("super_stara_lang", "Super Stara & Super Lang", rare=True),
+    ViiBee("super_stara_lang", "Super Stara & Super Lang", ultra=True),
     ViiBee("surj", "Surj"),
     ViiBee("sydney", "Sydney", rare=True),
     ViiBee("tal_maru", "Tal Maru"),
