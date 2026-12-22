@@ -64,7 +64,7 @@ SPOCK = VIIBEE_BY_KEY["spock"]
 
 
 def test_every_card_has_its_picture_and_its_own_key_and_name() -> None:
-    assert len(VIIBEEZ) == 119
+    assert len(VIIBEEZ) == 120
     assert len({card.key for card in VIIBEEZ}) == len(VIIBEEZ)
     assert len({card.name for card in VIIBEEZ}) == len(VIIBEEZ)
     for card in VIIBEEZ:
@@ -73,8 +73,6 @@ def test_every_card_has_its_picture_and_its_own_key_and_name() -> None:
 
 def test_the_rares_are_the_special_editions() -> None:
     assert {card.key for card in RARES} == {
-        "animalmonk",
-        "blue_hermit",
         "cheese_vixen",
         "cobras_pup",
         "evil_stink_monster",
@@ -82,19 +80,16 @@ def test_the_rares_are_the_special_editions() -> None:
         "frank",
         "hee",
         "herbie",
-        "hillbilly_dj",
-        "kiki",
         "lemon",
         "lilfoggyx",
         "llama_brain",
         "lili",
-        "mr_somes",
         "ode",
-        "regtable",
         "shannon_converse",
         "sydney",
         "toot",
         "weirdo",
+        "zorgon",
     }
 
 
@@ -103,8 +98,8 @@ def test_the_ultra_rares_are_the_mashups() -> None:
         "foggy_cat",
         "mezandria",
         "super_stara_lang",
+        "pegasus",
         "tyrayxo",
-        "zorgon",
     }
     assert not any(card.rare for card in ULTRAS)
 
@@ -143,11 +138,10 @@ def test_card_choices_match_what_is_typed_rares_first() -> None:
     assert len(card_choices(many, "lang")) == 25
 
 
-def test_rare_text_crowns_his_excellency() -> None:
+def test_rare_text_names_the_card() -> None:
     assert rare_text(USER_ID, Copy(1, "toot", 3, USER_ID)) == (
         f"♪ <@{USER_ID}> pulled a rare ViiBeeZ card: Toot #3!"
     )
-    assert "HIS EXCELLENCY" in rare_text(USER_ID, Copy(1, "blue_hermit", 1, USER_ID))
 
 
 def test_rare_text_shouts_for_an_ultra_rare() -> None:
@@ -311,7 +305,7 @@ def test_the_binder_lists_rares_then_cards_with_doubles(bot: app.WispBot) -> Non
         Copy(4, "a_cat", 2, USER_ID),
     ]
     text = binder_text(bot, USER_ID, copies, 45)
-    assert "3 of 119 cards ・ 4 in all" in text
+    assert "3 of 120 cards ・ 4 in all" in text
     assert text.index("Toot #1") < text.index("A Cat #2") < text.index("Lang x2")
     assert " ・Lang x2 ・ #3, #17" in text
     assert text.count("**VIIBEEZ**") == 1

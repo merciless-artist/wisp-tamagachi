@@ -60,7 +60,7 @@ restarted (`cogs/menus.py`).
 
 ViiBeeZ (`cogs/viibeez.py`, the cards in `wisp/viibeez.py`, the pictures in
 `ASSETS/viibeez/<key>.jpg`) are trading cards of WiSP's favorite creators and
-the server's lore: 119 cards, 22 of them rare and 5 ultra rare (mostly
+the server's lore: 120 cards, 17 of them rare and 5 ultra rare (mostly
 mashups of two members, `CARD_ULTRA_CHANCE`, 1%). Cards
 belong to the member for good, across every life; wisp coins do not.
 
@@ -72,7 +72,7 @@ belong to the member for good, across every life; wisp coins do not.
   `CARDS_PER_PACK` (4) random cards, each rare with `CARD_RARE_CHANCE` (10%).
   Doubles happen on purpose: they are what you trade. Buying needs what
   buying in the Vault needs. A rare pull is announced in the House with its
-  picture; the Blue Hermit is announced as HIS EXCELLENCY.
+  picture.
 - **Numbers:** every copy is printed with the next number for its card on the
   server ("Toot #3"), so only WiSP's records say who owns which copy.
 - **Showing off:** `/wisp card` posts one of your cards where you are, with
