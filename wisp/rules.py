@@ -1153,3 +1153,5 @@ SLOT_WILD_WEIGHTS: dict[SlotSymbol, int] = {
 CARD_PACK_COST = 30
 CARDS_PER_PACK = 4
 CARD_RARE_CHANCE = 0.1
+# Each card is an ultra rare mashup card with CARD_ULTRA_CHANCE.
+CARD_ULTRA_CHANCE = 0.01

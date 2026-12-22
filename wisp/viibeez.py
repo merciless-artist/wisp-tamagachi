@@ -2,29 +2,36 @@
 
 Nothing here touches Discord or the database. Each card's picture is
 ASSETS/viibeez/<key>.jpg. A pack is CARDS_PER_PACK cards, each one rare with
-CARD_RARE_CHANCE, so doubles happen and are what members trade. Rare cards are
-the lore characters and the few special people Myra picked; every other member
-card is the same as every other (Myra, Dec 15).
+CARD_RARE_CHANCE (or ultra rare with CARD_ULTRA_CHANCE), so doubles happen and
+are what members trade. Rare cards are the lore characters and the few special
+people Myra picked; ultra rares are mashups of two members, so no one person
+outranks another; every other member card is the same as every other (Myra,
+Dec 15 and Dec 22).
 """
 
 import random
 from dataclasses import dataclass
 from typing import Final
 
-from wisp.rules import CARD_RARE_CHANCE, CARDS_PER_PACK
+from wisp.rules import CARD_RARE_CHANCE, CARD_ULTRA_CHANCE, CARDS_PER_PACK
 
 
 @dataclass(frozen=True)
 class ViiBee:
-    """One card: its key (and picture's name), its name and whether it is rare."""
+    """One card: its key (and picture's name), its name and its rarity.
+
+    An ultra rare is not also `rare`: the two tiers are pulled separately.
+    """
 
     key: str
     name: str
     rare: bool = False
+    ultra: bool = False
 
 
 VIIBEEZ: Final = (
     ViiBee("seven_star", "7Star"),
+    ViiBee("immojunkie", "1MMOJUNKIE"),
     ViiBee("a_cat", "A Cat"),
     ViiBee("ai_shamrock", "AI Shamrock"),
     ViiBee("airadio", "AIRadio"),
@@ -37,6 +44,7 @@ VIIBEEZ: Final = (
     ViiBee("aosh", "Aosh"),
     ViiBee("ayxo", "Ayxo"),
     ViiBee("azurwarden", "Azurwarden"),
+    ViiBee("axes", "Axes"),
     ViiBee("b_freeze", "B_Freeze"),
     ViiBee("baby_wisp", "Baby WiSP"),
     ViiBee("bell_god", "Bell God"),
@@ -47,6 +55,7 @@ VIIBEEZ: Final = (
     ViiBee("caesar_hagpic_ii", "Caesar Hagpic II"),
     ViiBee("cashmoney", "Cashmoney"),
     ViiBee("chaos_fairy", "Chaos Fairy"),
+    ViiBee("cinematic_queen", "Cinematic Queen"),
     ViiBee("cheese_vixen", "Cheese Vixen", rare=True),
     ViiBee("child_wisp", "Child WiSP"),
     ViiBee("cobra", "Cobra"),
@@ -55,15 +64,18 @@ VIIBEEZ: Final = (
     ViiBee("dim_candles", "Dim Candles"),
     ViiBee("eme", "Eme"),
     ViiBee("evil_stink_monster", "Evil Stink Monster", rare=True),
+    ViiBee("eclonix", "Eclonix"),
     ViiBee("exidious", "Exidious"),
     ViiBee("fake_pop", "Fake Pop"),
     ViiBee("foggy_x", "Foggy X"),
+    ViiBee("foggy_cat", "Foggy Cat", ultra=True),
     ViiBee("frank", "Frank", rare=True),
     ViiBee("fuzzy_blue_crusader", "Fuzzy Blue Crusader"),
     ViiBee("gabriel", "Gabriel"),
     ViiBee("ghostmkc", "GhostMKC"),
     ViiBee("green_bell_god", "Green Bell God"),
     ViiBee("hakukishin", "Hakukishin"),
+    ViiBee("hee", "Hee"),
     ViiBee("hepcat", "Hepcat"),
     ViiBee("herbie", "Herbie the Hollerbot", rare=True),
     ViiBee("hillbilly_dj", "Hillbilly DJ", rare=True),
@@ -86,7 +98,7 @@ VIIBEEZ: Final = (
     ViiBee("meltonian_physics", "Meltonian Physics"),
     ViiBee("mezandria", "Mezandria"),
     ViiBee("midnight_raven", "Midnight Raven"),
-    ViiBee("min", "Min"),
+    ViiBee("min", "Nuvia"),
     ViiBee("mini_draco", "Mini Draco"),
     ViiBee("mr_somes", "Mr. Somes"),
     ViiBee("nami", "Nami"),
@@ -105,6 +117,7 @@ VIIBEEZ: Final = (
     ViiBee("regtable", "Regtable the Vegetable", rare=True),
     ViiBee("rhinger", "Rhinger"),
     ViiBee("rianne", "Rianne"),
+    ViiBee("riot_angels", "Riot Angels"),
     ViiBee("rockstar_wisp", "Rockstar WiSP"),
     ViiBee("rose_hex", "Rose Hex"),
     ViiBee("salsizzle", "Salsizzle"),
@@ -121,10 +134,12 @@ VIIBEEZ: Final = (
     ViiBee("tomie", "Tomie"),
     ViiBee("toot", "Toot", rare=True),
     ViiBee("twisted_lokikai", "Twisted Lokikai"),
+    ViiBee("tyrayxo", "Tyrayxo", ultra=True),
     ViiBee("tyro", "Tyro"),
     ViiBee("vextharr", "Vextharr"),
     ViiBee("vibe_bee", "Vibe Bee"),
     ViiBee("voodoogod", "VoodooGod"),
+    ViiBee("void_kitsune", "Void Kitsune"),
     ViiBee("weirdo", "Weirdo", rare=True),
     ViiBee("wisp", "WiSP"),
     ViiBee("xanetis", "Xanetis"),
@@ -134,16 +149,27 @@ VIIBEEZ: Final = (
     ViiBee("zorgon", "Zorgon"),
 )
 VIIBEE_BY_KEY: Final = {card.key: card for card in VIIBEEZ}
+ULTRAS: Final = tuple(card for card in VIIBEEZ if card.ultra)
 RARES: Final = tuple(card for card in VIIBEEZ if card.rare)
-COMMONS: Final = tuple(card for card in VIIBEEZ if not card.rare)
+COMMONS: Final = tuple(card for card in VIIBEEZ if not card.rare and not card.ultra)
 
 
 def pull(rng: random.Random, count: int = CARDS_PER_PACK) -> list[ViiBee]:
-    """`count` cards for a pack, each rare with CARD_RARE_CHANCE; doubles happen."""
-    return [
-        rng.choice(RARES if rng.random() < CARD_RARE_CHANCE else COMMONS)
-        for _ in range(count)
-    ]
+    """`count` cards for a pack; doubles happen.
+
+    Each card is ultra rare with CARD_ULTRA_CHANCE, else rare with
+    CARD_RARE_CHANCE, else common.
+    """
+    return [_one(rng) for _ in range(count)]
+
+
+def _one(rng: random.Random) -> ViiBee:
+    roll = rng.random()
+    if roll < CARD_ULTRA_CHANCE:
+        return rng.choice(ULTRAS)
+    if roll < CARD_ULTRA_CHANCE + CARD_RARE_CHANCE:
+        return rng.choice(RARES)
+    return rng.choice(COMMONS)
 
 
 def starter(rng: random.Random) -> ViiBee:
