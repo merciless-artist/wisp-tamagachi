@@ -59,7 +59,7 @@ SPOCK = VIIBEE_BY_KEY["spock"]
 
 
 def test_every_card_has_its_picture_and_its_own_key_and_name() -> None:
-    assert len(VIIBEEZ) == 117
+    assert len(VIIBEEZ) == 118
     assert len({card.key for card in VIIBEEZ}) == len(VIIBEEZ)
     assert len({card.name for card in VIIBEEZ}) == len(VIIBEEZ)
     for card in VIIBEEZ:
@@ -73,6 +73,7 @@ def test_the_rares_are_the_special_editions() -> None:
         "cheese_vixen",
         "cobras_pup",
         "evil_stink_monster",
+        "fiona_milele",
         "frank",
         "herbie",
         "hillbilly_dj",
@@ -292,7 +293,7 @@ def test_the_binder_lists_rares_then_cards_with_doubles(bot: app.WispBot) -> Non
         Copy(4, "a_cat", 2, USER_ID),
     ]
     text = binder_text(bot, USER_ID, copies, 45)
-    assert "3 of 117 cards ・ 4 in all" in text
+    assert "3 of 118 cards ・ 4 in all" in text
     assert text.index("Toot #1") < text.index("A Cat #2") < text.index("Lang x2")
     assert " ・Lang x2 ・ #3, #17" in text
     assert text.count("**VIIBEEZ**") == 1
