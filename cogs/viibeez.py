@@ -15,6 +15,7 @@ rare pull is announced in the House. Cards belong to the member for good,
 across every life.
 """
 
+import asyncio
 import random
 import re
 from collections.abc import Sequence
@@ -62,6 +63,7 @@ _TRADE_TEMPLATE: Final = re.compile(
     r"wisp:trade:(?P<answer>accept|decline):(?P<trade>\d+)"
 )
 _BINDER_CONTEXT: Final = "the ViiBeeZ binder"
+_COLLECT_CONTEXT: Final = "WiSP's ViiBeeZ"
 _TITLE: Final = "ViiBeeZ"
 _BANNED: Final = "♪ WiSP is keeping his ViiBeeZ to himself around you right now."
 _NO_CARD: Final = "♪ That isn't one of your cards. Pick one from the list."
@@ -739,6 +741,12 @@ class WispCollects(commands.Cog):
     async def _before_collect_loop(self) -> None:
         await self.bot.wait_until_ready()
 
+    @collect_loop.error
+    async def _on_collect_loop_error(self, error: BaseException) -> None:
+        await self.bot.report_error_everywhere(_COLLECT_CONTEXT, error)
+        await asyncio.sleep(CARD_WISP_CHECK_EVERY.total_seconds())
+        self.collect_loop.restart()
+
     async def run(self, now: datetime) -> None:
         """Let WiSP play on every server; one failing server never stops the rest."""
         if self.bot.user is None:
@@ -750,7 +758,7 @@ class WispCollects(commands.Cog):
                 await wisp_plays(self.bot, guild_id, self.bot.user.id, now, self.rng)
             except (pymysql.err.Error, discord.HTTPException) as error:
                 await self.bot.report_error(
-                    self.bot.get_guild(guild_id), "WiSP's ViiBeeZ", error
+                    self.bot.get_guild(guild_id), _COLLECT_CONTEXT, error
                 )
 
 

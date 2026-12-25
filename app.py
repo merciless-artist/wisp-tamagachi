@@ -38,7 +38,7 @@ from db.activity import ActivityRepo
 from db.badges import BadgeRepo
 from db.beta import BetaRepo
 from db.cravings import CravingRepo
-from db.database import Database
+from db.database import Database, unreachable
 from db.drawings import DrawingRepo
 from db.gifts import GiftRepo
 from db.keepsakes import KeepsakeRepo
@@ -66,6 +66,7 @@ from wisp.limits import (
 )
 from wisp.lines import LinePicker
 from wisp.memories import MemoryStoreError
+from wisp.rules import STARTUP_RETRY
 from wisp.text import MESSAGE_LIMIT, USER_ERROR, clip
 
 if TYPE_CHECKING:
@@ -283,7 +284,7 @@ class WispBot(commands.Bot):
         fails to load is logged now and posted in Wisp's House once ready.
         """
         self._gate_presses()
-        await self.db.connect()
+        await self._connect_database()
         await create_tables(self.db)
         log.info("Database ready")
         await self._open_memory()
@@ -301,6 +302,22 @@ class WispBot(commands.Bot):
         self.tree.add_command(wispadmin)
         synced = await self.tree.sync()
         log.info("Synced %d commands", len(synced))
+
+    async def _connect_database(self) -> None:
+        """Connect to the database, waiting for as long as it cannot be reached.
+
+        Starting during an outage would otherwise end the process. Any other
+        failure, such as a refused login, is raised.
+        """
+        while True:
+            try:
+                await self.db.connect()
+                return
+            except pymysql.err.OperationalError as error:
+                if not unreachable(error):
+                    raise
+                log.warning("Waiting for the database: %s", error)
+                await asyncio.sleep(STARTUP_RETRY.total_seconds())
 
     def _gate_presses(self) -> None:
         """Hold back a member pressing Wisp's buttons too fast, before any runs.

@@ -1,5 +1,6 @@
 """Async MySQL access through an aiomysql connection pool."""
 
+import asyncio
 import logging
 from collections.abc import Awaitable, Callable, Sequence
 from datetime import UTC, datetime
@@ -20,6 +21,11 @@ _T = TypeVar("_T")
 # The network path to the server drops idle connections after a few minutes,
 # so a connection idle this long is replaced before it is used.
 POOL_RECYCLE_SECONDS: Final = 240
+# A connection that has not opened after this long counts as a failed one.
+CONNECT_TIMEOUT_SECONDS: Final = 5
+# Waits between tries to reach a server that is briefly down. They are short
+# because a member's button press may be waiting on the query.
+CONNECT_RETRY_DELAYS: Final = (0.5, 1.5)
 _LOST_CONNECTION: Final = frozenset({CR.CR_SERVER_GONE_ERROR, CR.CR_SERVER_LOST})
 _CONNECTION_ERRORS: Final = (pymysql.err.OperationalError, pymysql.err.InterfaceError)
 
@@ -27,6 +33,16 @@ _CONNECTION_ERRORS: Final = (pymysql.err.OperationalError, pymysql.err.Interface
 def _lost_connection(error: pymysql.err.MySQLError) -> bool:
     """Whether `error` says the connection to the server was lost."""
     return bool(error.args) and error.args[0] in _LOST_CONNECTION
+
+
+def unreachable(error: pymysql.err.MySQLError) -> bool:
+    """Whether `error`, raised while connecting, says the server is down.
+
+    A refused login is not: trying again would not help.
+    """
+    return _lost_connection(error) or (
+        bool(error.args) and error.args[0] == CR.CR_CONN_HOST_ERROR
+    )
 
 
 @overload
@@ -84,6 +100,7 @@ class Database:
             minsize=1,
             maxsize=5,
             pool_recycle=POOL_RECYCLE_SECONDS,
+            connect_timeout=CONNECT_TIMEOUT_SECONDS,
         )
 
     async def close(self) -> None:
@@ -158,12 +175,30 @@ class Database:
         A lost connection is closed, so the pool discards it instead of handing
         it out again.
         """
-        async with self._pool.acquire() as conn:
+        pool = self._pool
+        conn = await self._acquire(pool)
+        try:
+            async with conn.cursor() as cur:
+                await cur.execute(query, params)
+                return await result(cur)
+        except _CONNECTION_ERRORS as error:
+            if _lost_connection(error):
+                conn.close()
+            raise
+        finally:
+            await pool.release(conn)
+
+    async def _acquire(self, pool: Any) -> Any:
+        """Take a connection, trying again while the server cannot be reached.
+
+        Safe for writes too: no statement has been sent yet.
+        """
+        for delay in CONNECT_RETRY_DELAYS:
             try:
-                async with conn.cursor() as cur:
-                    await cur.execute(query, params)
-                    return await result(cur)
+                return await pool.acquire()
             except _CONNECTION_ERRORS as error:
-                if _lost_connection(error):
-                    conn.close()
-                raise
+                if not unreachable(error):
+                    raise
+                log.warning("Retrying a failed database connection: %s", error)
+                await asyncio.sleep(delay)
+        return await pool.acquire()
