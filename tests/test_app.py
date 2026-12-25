@@ -3,6 +3,7 @@ import subprocess
 import sys
 from collections.abc import Iterator
 from dataclasses import fields
+from datetime import timedelta
 from pathlib import Path
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock
@@ -748,6 +749,32 @@ async def test_setup_hook_runs_in_order_and_survives_a_bad_extension(
     assert bot.tree.get_command("wisp") is groups.wisp
     assert bot.tree.get_command("wispadmin") is groups.wispadmin
     assert bot.emojis_by_name == {"a": emoji}
+
+
+async def test_startup_waits_for_a_database_that_is_down(
+    bot: app.WispBot, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    down = pymysql.err.OperationalError(2003, "down")
+    connect = AsyncMock(side_effect=[down, down, None])
+    monkeypatch.setattr(bot.db, "connect", connect)
+    monkeypatch.setattr(app, "STARTUP_RETRY", timedelta(0))
+
+    await bot._connect_database()
+
+    assert connect.await_count == 3
+
+
+async def test_startup_stops_at_a_refused_database_login(
+    bot: app.WispBot, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    refused = pymysql.err.OperationalError(1045, "Access denied")
+    connect = AsyncMock(side_effect=refused)
+    monkeypatch.setattr(bot.db, "connect", connect)
+
+    with pytest.raises(pymysql.err.OperationalError):
+        await bot._connect_database()
+
+    connect.assert_awaited_once()
 
 
 async def test_a_failed_extension_reaches_every_house_once_after_ready(

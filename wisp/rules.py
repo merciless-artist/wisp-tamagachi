@@ -448,6 +448,8 @@ RHYME_LEADERBOARD_SIZE = 5
 
 MAX_CREDITED_GAP = timedelta(minutes=15)
 TICK_EVERY = timedelta(minutes=5)
+# How long he waits between tries when the database is down as he starts.
+STARTUP_RETRY = timedelta(seconds=15)
 QUIET_AFTER = timedelta(hours=9)
 # A staff test life holds this long after each step that waits for no button,
 # so its posts can be read.

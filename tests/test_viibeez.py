@@ -3,13 +3,16 @@
 Discord objects are fakes; the repositories are the real ones.
 """
 
+import asyncio
 import random
 from collections import Counter
 from collections.abc import Iterator
+from datetime import timedelta
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock
 
 import discord
+import pymysql
 import pytest
 
 import app
@@ -602,3 +605,26 @@ async def test_a_frozen_wisp_does_not_collect(
     await wisp_plays(bot, GUILD_ID, WISP_ID, discord.utils.utcnow(), random.Random())
     assert await bot.viibeez.of(GUILD_ID, WISP_ID) == []
     house.assert_not_awaited()
+
+
+async def test_collecting_goes_on_after_the_database_was_down(
+    bot: app.WispBot, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(viibeez, "CARD_WISP_CHECK_EVERY", timedelta(0))
+    monkeypatch.setattr(bot, "wait_until_ready", AsyncMock())
+    reported = AsyncMock()
+    monkeypatch.setattr(bot, "report_error_everywhere", reported)
+    down = pymysql.err.OperationalError(2003, "down")
+    cog = viibeez.WispCollects(bot)
+    run = AsyncMock(side_effect=[down, None])
+    monkeypatch.setattr(cog, "run", run)
+
+    await cog.cog_load()
+    await asyncio.sleep(0.1)
+    running = cog.collect_loop.is_running()
+    await cog.cog_unload()
+    await asyncio.sleep(0)
+
+    reported.assert_awaited_once_with("WiSP's ViiBeeZ", down)
+    assert run.await_count == 2
+    assert running

@@ -10,7 +10,9 @@ import aiomysql
 import pymysql
 import pytest
 
-from db.database import POOL_RECYCLE_SECONDS, Database
+import config
+from db import database
+from db.database import POOL_RECYCLE_SECONDS, Database, unreachable
 
 GUILD = 100
 LOST = pymysql.err.OperationalError(
@@ -136,3 +138,93 @@ async def test_other_errors_are_not_retried(
     assert raised.value is error
     (only,) = connections
     assert not only.closed
+
+
+# ---
+# A server that cannot be reached
+# ---
+
+DOWN = pymysql.err.OperationalError(2003, "Can't connect to MySQL server on 'db'")
+REFUSED = pymysql.err.OperationalError(1045, "Access denied for user")
+
+
+def fail_acquires(
+    monkeypatch: pytest.MonkeyPatch,
+    db: Database,
+    error: pymysql.err.MySQLError,
+    times: int,
+) -> list[None]:
+    """Make the pool's next `times` acquires raise `error`; later ones are real.
+
+    Returns one entry per attempt.
+    """
+    real = db._pool.acquire
+    attempts: list[None] = []
+
+    async def acquire() -> Any:
+        attempts.append(None)
+        if len(attempts) <= times:
+            raise error
+        return await real()
+
+    monkeypatch.setattr(db._pool, "acquire", acquire)
+    monkeypatch.setattr(database, "CONNECT_RETRY_DELAYS", (0, 0))
+    return attempts
+
+
+async def test_a_read_survives_a_server_that_is_briefly_down(
+    db: Database, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    attempts = fail_acquires(monkeypatch, db, DOWN, times=2)
+
+    assert await db.fetchone("SELECT 1 AS one") == {"one": 1}
+    assert len(attempts) == 3
+
+
+async def test_a_write_survives_a_server_that_is_briefly_down_and_runs_once(
+    db: Database, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fail_acquires(monkeypatch, db, DOWN, times=2)
+
+    await db.execute(
+        f"INSERT INTO {db.t('expression_uses')} (guild_id, name, uses) "
+        "VALUES (%s, %s, %s)",
+        (GUILD, "wisp_happy", 1),
+    )
+
+    assert await stored(db) == 1
+
+
+async def test_a_server_that_stays_down_raises(
+    db: Database, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    attempts = fail_acquires(monkeypatch, db, DOWN, times=99)
+
+    with pytest.raises(pymysql.err.OperationalError) as raised:
+        await db.fetchone("SELECT 1 AS one")
+
+    assert raised.value is DOWN
+    assert len(attempts) == 3
+
+
+async def test_a_refused_login_is_not_tried_again(
+    db: Database, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    attempts = fail_acquires(monkeypatch, db, REFUSED, times=1)
+
+    with pytest.raises(pymysql.err.OperationalError):
+        await db.fetchone("SELECT 1 AS one")
+
+    assert len(attempts) == 1
+
+
+async def test_a_dead_port_counts_as_unreachable(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setitem(config.MYSQL, "host", "127.0.0.1")
+    monkeypatch.setitem(config.MYSQL, "port", 1)
+
+    with pytest.raises(pymysql.err.OperationalError) as raised:
+        await Database("wisptest_").connect()
+
+    assert unreachable(raised.value)
