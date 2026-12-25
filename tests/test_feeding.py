@@ -38,7 +38,6 @@ from wisp import rules
 from wisp.life import Event, EventKind, Life, Phase, new_egg
 from wisp.links import ShareLink, Track, TrackKind
 from wisp.rules import Stage
-from wisp.text import daily_reset
 
 GUILD_ID = 100
 FORUM_ID = 10
@@ -259,22 +258,10 @@ async def assert_untouched(bot: app.WispBot, server: FakeServer) -> None:
     server.house.send.assert_not_awaited()
 
 
-def assert_refused(server: FakeServer, *reason: str, user_id: int = FIRST_USER) -> None:
-    """One House post named the member without pinging and gave the reason."""
-    assert_refused_after_feed(server, *reason, user_id=user_id)
+def assert_no_post(server: FakeServer) -> None:
+    """Neither the House nor Mealtime got a post."""
+    server.house.send.assert_not_awaited()
     server.mealtime.send.assert_not_awaited()
-
-
-def assert_refused_after_feed(
-    server: FakeServer, *reason: str, user_id: int = FIRST_USER
-) -> None:
-    """An earlier track may have been forwarded; this one got one House reason."""
-    server.house.send.assert_awaited_once()
-    (text,) = server.house.send.await_args.args
-    assert text.startswith(f"♪ <@{user_id}> ")
-    for part in reason:
-        assert part in text
-    assert sends_without_pinging(server.house.send.await_args.kwargs)
 
 
 # ---
@@ -368,7 +355,7 @@ async def test_a_track_that_does_not_feed_gives_no_helper_role(
     await cog.on_message(message(VIIBR_URL, author=author))
 
     await assert_nothing_fed(bot)
-    assert_refused(server)
+    assert_no_post(server)
     author.add_roles.assert_not_awaited()
 
 
@@ -628,7 +615,7 @@ async def test_the_food_command_joins_the_bot_with_the_feeding_cog(
     assert isinstance(bot.get_cog("Feeding"), Feeding)
 
 
-async def test_no_feeder_role_gets_a_reason(
+async def test_no_feeder_role_is_passed_over_silently(
     cog: Feeding,
     bot: app.WispBot,
     server: FakeServer,
@@ -638,10 +625,10 @@ async def test_no_feeder_role_gets_a_reason(
     await cog.on_message(message(VIIBR_URL, author=make_member(role_id=OTHER_ROLE)))
 
     await assert_nothing_fed(bot)
-    assert_refused(server, "role that can feed")
+    assert_no_post(server)
 
 
-async def test_no_roles_configured_gets_the_feeder_role_reason(
+async def test_no_roles_configured_is_passed_over_silently(
     cog: Feeding, bot: app.WispBot, server: FakeServer, message: MessageFactory
 ) -> None:
     await configure(bot, roles=())
@@ -651,10 +638,10 @@ async def test_no_roles_configured_gets_the_feeder_role_reason(
     await cog.on_message(message(VIIBR_URL))
 
     await assert_nothing_fed(bot)
-    assert_refused(server, "role that can feed")
+    assert_no_post(server)
 
 
-async def test_not_activated_gets_a_reason(
+async def test_not_activated_is_passed_over_silently(
     cog: Feeding, bot: app.WispBot, server: FakeServer, message: MessageFactory
 ) -> None:
     await configure(bot)
@@ -663,11 +650,11 @@ async def test_not_activated_gets_a_reason(
     await cog.on_message(message(VIIBR_URL))
 
     await assert_nothing_fed(bot)
-    assert_refused(server, "/wisp board")
+    assert_no_post(server)
 
 
 @pytest.mark.parametrize("offense", ["forever", "future"])
-async def test_banned_gets_a_reason(
+async def test_banned_is_passed_over_silently(
     cog: Feeding,
     bot: app.WispBot,
     server: FakeServer,
@@ -687,7 +674,7 @@ async def test_banned_gets_a_reason(
     await cog.on_message(message(VIIBR_URL))
 
     await assert_nothing_fed(bot)
-    assert_refused(server, "banned")
+    assert_no_post(server)
 
 
 async def test_ban_landing_after_the_first_check_stops_the_feed(
@@ -715,7 +702,7 @@ async def test_ban_landing_after_the_first_check_stops_the_feed(
 
     monkeypatch.setattr(bot.players, "get", read_player)
     await assert_nothing_fed(bot)
-    assert_refused(server, "banned")
+    assert_no_post(server)
 
 
 async def test_expired_ban_feeds_again(
@@ -733,7 +720,7 @@ async def test_expired_ban_feeds_again(
     assert (await current_life(bot)).health == 70.0
 
 
-async def test_duplicate_track_gets_a_reason(
+async def test_duplicate_track_is_passed_over_silently(
     cog: Feeding,
     bot: app.WispBot,
     server: FakeServer,
@@ -747,7 +734,7 @@ async def test_duplicate_track_gets_a_reason(
     player = await bot.players.get(GUILD_ID, FIRST_USER)
     assert (player.lifetime_points, player.bond) == (5, 10)
     server.mealtime.send.assert_awaited_once()
-    assert_refused_after_feed(server, "already fed")
+    server.house.send.assert_not_awaited()
 
 
 # ---
@@ -805,10 +792,10 @@ async def test_a_share_link_feeds_wisp_once_as_its_song(
     (forwarded,) = server.mealtime.send.await_args.args
     assert SHARE_URL in forwarded
     assert VIIBR_URL not in forwarded
-    assert_refused_after_feed(server, "already fed")
+    server.house.send.assert_not_awaited()
 
 
-async def test_a_share_link_for_no_song_gets_a_reason(
+async def test_a_share_link_for_no_song_is_passed_over_silently(
     cog: Feeding,
     bot: app.WispBot,
     server: FakeServer,
@@ -820,7 +807,7 @@ async def test_a_share_link_for_no_song_gets_a_reason(
 
     assert viibr_site == ["/s/zzzzzzzz"]
     await assert_nothing_fed(bot)
-    assert_refused(server, "share link", "no song")
+    assert_no_post(server)
 
 
 async def test_a_share_link_is_not_checked_for_a_member_who_cannot_feed(
@@ -836,7 +823,7 @@ async def test_a_share_link_is_not_checked_for_a_member_who_cannot_feed(
 
     assert viibr_site == []
     await assert_nothing_fed(bot)
-    assert_refused(server, "role that can feed")
+    assert_no_post(server)
 
 
 async def test_a_share_link_is_resolved_outside_the_guild_lock(
@@ -892,7 +879,7 @@ async def test_an_unreachable_viibr_site_is_reported_in_the_house_and_not_fed(
     assert (player.lifetime_points, player.bond) == (0, 0)
 
 
-async def test_daily_cap_clamps_then_gives_the_limit_reason(
+async def test_daily_cap_clamps_then_passes_over_silently(
     cog: Feeding,
     bot: app.WispBot,
     server: FakeServer,
@@ -914,9 +901,7 @@ async def test_daily_cap_clamps_then_gives_the_limit_reason(
     assert player.lifetime_points == 3
     assert await bot.activity_log.track_points_today(GUILD_ID, FIRST_USER, now) == 15
     server.mealtime.send.assert_awaited_once()
-    assert_refused_after_feed(
-        server, "daily", "15 of 15", f"resets at {daily_reset(now)})."
-    )
+    server.house.send.assert_not_awaited()
 
 
 async def test_the_meal_cap_doubles_while_sick(
@@ -953,7 +938,7 @@ async def test_the_meal_cap_doubles_while_sick(
     cap = rules.DAILY_MEAL_CAP + rules.SICK_EXTRA_MEAL_CAP
     assert await bot.activity_log.track_points_today(GUILD_ID, FIRST_USER, now) == cap
     assert server.mealtime.send.await_count == 3
-    assert_refused_after_feed(server, "daily", "30 of 30")
+    server.house.send.assert_not_awaited()
 
 
 async def test_one_feed_per_message(
@@ -1143,7 +1128,7 @@ async def test_egg_feed_that_completes_starts_hatching_event(
     server.mealtime.send.assert_awaited_once()
 
 
-async def test_no_life_gets_a_reason_and_the_key_is_not_recorded(
+async def test_no_life_is_silent_and_the_key_is_not_recorded(
     cog: Feeding,
     bot: app.WispBot,
     server: FakeServer,
@@ -1154,7 +1139,7 @@ async def test_no_life_gets_a_reason_and_the_key_is_not_recorded(
 
     await cog.on_message(message(VIIBR_URL))
 
-    assert_refused(server, "no living WiSP")
+    assert_no_post(server)
     life = await start_life(bot)
     assert life.id is not None
     track = Track(TrackKind.VIIBR, VIIBR_URL.rsplit("/", 1)[1], VIIBR_URL)
@@ -1208,7 +1193,7 @@ async def test_chat_without_a_track_reads_no_settings(
     get.assert_not_awaited()
 
 
-async def test_finished_life_gets_the_no_wisp_reason(
+async def test_finished_life_is_passed_over_silently(
     cog: Feeding, bot: app.WispBot, server: FakeServer, message: MessageFactory
 ) -> None:
     await configure(bot)
@@ -1217,7 +1202,7 @@ async def test_finished_life_gets_the_no_wisp_reason(
 
     await cog.on_message(message(VIIBR_URL))
 
-    assert_refused(server, "no living WiSP")
+    assert_no_post(server)
     now = discord.utils.utcnow()
     assert await bot.activity_log.track_points_today(GUILD_ID, FIRST_USER, now) == 0
 
@@ -1614,7 +1599,7 @@ async def test_a_refused_track_gets_no_reaction(
     await cog.on_message(repeat)
 
     repeat.add_reaction.assert_not_awaited()
-    assert_refused_after_feed(server, "already fed")
+    server.house.send.assert_not_awaited()
 
 
 async def test_a_failed_reaction_is_reported_in_the_house_and_keeps_the_feed(
@@ -1637,20 +1622,6 @@ async def test_a_failed_reaction_is_reported_in_the_house_and_keeps_the_feed(
     server.house.send.assert_awaited_once()
     (text,) = server.house.send.await_args.args
     assert text.startswith("Error in reacting to a fed track: Forbidden")
-
-
-async def test_each_reason_names_the_member_without_pinging(
-    cog: Feeding,
-    bot: app.WispBot,
-    server: FakeServer,
-    message: MessageFactory,
-    ready: Life,
-) -> None:
-    other = make_member(SECOND_USER, role_id=OTHER_ROLE)
-
-    await cog.on_message(message(VIIBR_URL, author=other))
-
-    assert_refused(server, "role that can feed", user_id=SECOND_USER)
 
 
 async def test_a_staff_command_in_the_track_drop_is_left_alone(
@@ -1687,7 +1658,7 @@ async def test_a_plain_message_in_the_track_drop_gets_nothing(
     post.add_reaction.assert_not_awaited()
 
 
-async def test_a_track_staff_made_worth_nothing_gets_a_reason(
+async def test_a_track_staff_made_worth_nothing_is_passed_over_silently(
     cog: Feeding,
     bot: app.WispBot,
     server: FakeServer,
@@ -1699,20 +1670,7 @@ async def test_a_track_staff_made_worth_nothing_gets_a_reason(
     await cog.on_message(message(VIIBR_URL))
 
     await assert_nothing_fed(bot)
-    assert_refused(server, "0 meal points")
-
-
-async def test_a_banned_member_without_the_board_opened_is_told_they_are_banned(
-    cog: Feeding, bot: app.WispBot, server: FakeServer, message: MessageFactory
-) -> None:
-    await configure(bot)
-    await start_life(bot)
-    await bot.players.set_offense(GUILD_ID, FIRST_USER, 1, None, True)
-
-    await cog.on_message(message(VIIBR_URL))
-
-    await assert_nothing_fed(bot)
-    assert_refused(server, "banned")
+    assert_no_post(server)
 
 
 async def test_a_frozen_wisp_is_still_fed(
