@@ -288,13 +288,12 @@ and `mp4s/`) are not committed.
   and your balance), or already done. A duel or poke that did not count says
   why. While he is frozen, snacks, gifts, medicine, pokes, duels and chores
   are refused; tracks, badge buys and magazine buys still work.
-- **Tracks.** A track that feeds him gets his `wisp_happy` reaction. A post
-  with a track link that does not feed him gets one note in his House naming
-  you without a ping and the reason: no feeding role, board not opened, banned,
-  no living Wisp, daily limit (how much you have eaten), link already fed, a
-  share link for no song, or staff set that kind of track to 0 meal points. A
-  post with no track link gets no note. Wisp still never posts in the track
-  drop.
+- **Tracks.** A track that feeds him gets his `wisp_happy` reaction. One
+  that does not feed him gets no reaction and no post anywhere, so a busy
+  track drop never floods his House: no feeding role, board not opened, banned,
+  no living Wisp, daily limit, link already fed, a share link for no song, or
+  staff set that kind of track to 0 meal points. Wisp still never posts in the
+  track drop.
 
 ## Setup
 
@@ -844,11 +843,10 @@ drop: a viibrmusic.com song (`https://viibrmusic.com/songs/<id>` or the site's
 share link `https://viibrmusic.com/s/<code>`) or a Suno song. For a share
 link Wisp asks viibrmusic.com which song it names (one request, 5 second
 timeout) before feeding, so a share link and the song's own link are the same
-track. A share link for no song is explained in Wisp's House. If the site
+track. A share link for no song feeds nothing. If the site
 cannot be reached the post is not fed and the error goes to Wisp's House. A fed
 track gets his `wisp_happy` reaction and is forwarded to Mealtime; a track that
-did not feed him gets a note in his House with the reason (see Meter drop
-posts, receipts and reasons). A track feeds each Wisp once: reposting it does
+did not feed him gets nothing (see Meter drop posts, receipts and reasons). A track feeds each Wisp once: reposting it does
 nothing, but a new Wisp can eat the tracks an earlier one ate.
 
 ## Keepsakes

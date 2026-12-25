@@ -2,7 +2,7 @@
 
 Staff set how many meal points each kind of track is worth with !wisp food. A
 track that feeds him gets his reaction on the post and gives its member the
-helper role; one that does not gets a note in his House saying why.
+helper role; one that does not is passed over without a word.
 """
 
 import random
@@ -15,16 +15,10 @@ import aiohttp
 import discord
 from discord.ext import commands
 
-from cogs.announce import post_events, post_in_house, say_in_mealtime, show_in_thread
+from cogs.announce import post_events, say_in_mealtime, show_in_thread
 from cogs.channels import in_channel
 from cogs.help_pings import give_on_feed
-from cogs.players import (
-    BLOCKER_REASONS,
-    Blocker,
-    blocker_reason,
-    feeder_blocker,
-    maybe_meet,
-)
+from cogs.players import feeder_blocker, maybe_meet
 from cogs.staff import StaffContext, guild_of, is_command, reply, usage_line
 from cogs.studio import TRACK_LABELS, rules_post
 from db.activity import InteractionKind
@@ -40,7 +34,7 @@ from wisp.rules import (
     MEAL_POINTS_MAX,
     SLOT_SPINS_PER_DAY,
 )
-from wisp.text import count, daily_reset, with_emoji
+from wisp.text import count, with_emoji
 from wisp.voice import MINI_COIN_EMOJI
 
 if TYPE_CHECKING:
@@ -52,14 +46,10 @@ _MOOD_EMOJIS: Final = {
     Mood.HANGRY: "wisp_hangry",
     Mood.LONELY: "wisp_sad",
 }
-_NO_WISP: Final = "there's no living WiSP to feed right now."
-_REPEAT: Final = "that track already fed this WiSP."
-_NO_SONG: Final = "that viibrmusic.com share link names no song."
-_WORTHLESS: Final = "staff have set that kind of track to 0 meal points."
 
 
 class NotFed(Exception):
-    """The reason a track post did not feed Wisp, worded for the member."""
+    """A track did not feed Wisp."""
 
 
 @dataclass(frozen=True)
@@ -102,12 +92,12 @@ class Feeding(commands.Cog):
         """Feed Wisp from a new message in the track drop, if it qualifies.
 
         Only the first valid track link in a message counts and each track
-        counts once ever. A fed track gets Wisp's reaction; a track post that
-        does not feed him gets one note in his House naming the member and the
-        reason. Wisp never posts in the track drop, and chat and staff commands
-        there are ignored. A viibrmusic.com share link counts as the song it
-        names, which the site is asked for once the member qualifies, outside
-        the guild lock.
+        counts once ever. A fed track gets Wisp's reaction; one that does not
+        feed him gets nothing anywhere, since a busy track drop would bury his
+        House in notes. Wisp never posts in the track drop, and chat and staff
+        commands there are ignored. A viibrmusic.com share link counts as the
+        song it names, which the site is asked for once the member qualifies,
+        outside the guild lock.
         """
         guild = message.guild
         author = message.author
@@ -122,23 +112,17 @@ class Feeding(commands.Cog):
         if not in_channel(message.channel, settings.tracks_channel_id):
             return
         now = discord.utils.utcnow()
-        blocker = await feeder_blocker(self.bot, guild.id, author, now)
-        if blocker is not None:
-            reason = await blocker_reason(self.bot, guild.id, blocker)
-            await self._refuse(guild, author, reason)
+        if await feeder_blocker(self.bot, guild.id, author, now) is not None:
             return
         track = (
-            await self._resolve(guild, author, found)
-            if isinstance(found, ShareLink)
-            else found
+            await self._resolve(guild, found) if isinstance(found, ShareLink) else found
         )
         if track is None:
             return
         points = meal_points(settings)[track.kind]
         try:
             meal = await self._feed(guild.id, author.id, track, points, message.id, now)
-        except NotFed as refusal:
-            await self._refuse(guild, author, str(refusal))
+        except NotFed:
             return
         await self._react(guild, message)
         await give_on_feed(self.bot, guild, author)
@@ -148,38 +132,19 @@ class Feeding(commands.Cog):
             self.bot, guild.id, author.id, display_name=author.display_name
         )
 
-    async def _resolve(
-        self, guild: discord.Guild, member: discord.Member, link: ShareLink
-    ) -> Track | None:
+    async def _resolve(self, guild: discord.Guild, link: ShareLink) -> Track | None:
         """The song a share link names, or None when it names none.
 
         When viibrmusic.com cannot be reached the link is not fed, and the error
-        goes to Wisp's House, since he never posts in the track drop. A link for
-        no song is explained there too.
+        goes to Wisp's House, since he never posts in the track drop.
         """
         try:
-            track = await self.bot.share_links.resolve(link)
+            return await self.bot.share_links.resolve(link)
         except (aiohttp.ClientError, TimeoutError) as error:
             await self.bot.report_error(
                 guild, "checking a viibrmusic.com share link", error
             )
             return None
-        if track is None:
-            await self._refuse(guild, member, _NO_SONG)
-        return track
-
-    async def _refuse(
-        self, guild: discord.Guild, member: discord.Member, reason: str
-    ) -> None:
-        """Tell Wisp's House why a member's track post did not feed him.
-
-        The member is mentioned without a ping.
-        """
-        await post_in_house(
-            self.bot,
-            guild.id,
-            f"♪ {member.mention} your track didn't feed WiSP: {reason}",
-        )
 
     async def _react(self, guild: discord.Guild, message: discord.Message) -> None:
         """React to a fed track post with Wisp's emoji, when it is uploaded.
@@ -209,26 +174,20 @@ class Feeding(commands.Cog):
         credited, through `credit_feed`.
 
         Raises:
-            NotFed: Nothing was fed; the error says why.
+            NotFed: The member is banned, no Wisp is living, the track is worth
+                nothing, the daily limit is reached or he already ate it.
         """
         bot = self.bot
         async with bot.guild_lock(guild_id):
             if (await bot.players.get(guild_id, user_id)).is_banned(now):
-                raise NotFed(BLOCKER_REASONS[Blocker.BANNED])
+                raise NotFed
             life = await bot.lives.current(guild_id)
             if life is None or is_over(life):
-                raise NotFed(_NO_WISP)
+                raise NotFed
             eaten = await bot.activity_log.track_points_today(guild_id, user_id, now)
-            cap = daily_meal_cap(life)
-            grant = meal_grant(eaten, points, cap)
+            grant = meal_grant(eaten, points, daily_meal_cap(life))
             if grant == 0:
-                if points == 0:
-                    raise NotFed(_WORTHLESS)
-                raise NotFed(
-                    "you've reached the daily track limit "
-                    f"({eaten} of {cap} meal points today, "
-                    f"resets at {daily_reset(now)})."
-                )
+                raise NotFed
             events = await credit_feed(
                 bot, guild_id, life, user_id, track, grant, message_id, now, self.rng
             )
@@ -295,11 +254,11 @@ async def credit_feed(
         NotFed: The life is not stored, or it already ate that track.
     """
     if life.id is None:
-        raise NotFed(_NO_WISP)
+        raise NotFed
     if not await bot.activity_log.record_feed(
         guild_id, life.id, user_id, track, grant, message_id, now
     ):
-        raise NotFed(_REPEAT)
+        raise NotFed
     bond = track_bond(track)
     await bot.activity_log.record_interaction(
         guild_id, life.id, user_id, InteractionKind.FEED, bond, grant, now
