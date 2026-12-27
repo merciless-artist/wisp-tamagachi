@@ -82,6 +82,11 @@ belong to the member for good, across every life; wisp coins do not.
   posted in the House and pings them; only they can Accept, and either of you
   can Decline. If either card changed hands before it is accepted, the trade
   is called off. Cards are never sold for WC.
+- **Appeals:** someone kept out of the game can write an appeal on the card
+  site (`cogs/appeals.py`). WiSP picks new ones up every `APPEALS_EVERY` and
+  messages them to the person the site names. It is the only direct message he
+  sends. He makes his own key for the site (the `site_key` table), and the
+  site answers it only once it is approved there.
 
 ## Begin again
 

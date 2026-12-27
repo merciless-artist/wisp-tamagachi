@@ -415,6 +415,11 @@ _DEFINITIONS: dict[str, str] = {
         PRIMARY KEY (id),
         INDEX idx_guild_user_at (guild_id, user_id, spun_at)
     """,
+    "site_key": """
+        id TINYINT NOT NULL,
+        secret CHAR(64) NOT NULL,
+        PRIMARY KEY (id)
+    """,
 }
 
 # Columns added after their table first went live, by table and column name.
