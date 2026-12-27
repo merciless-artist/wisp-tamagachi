@@ -145,7 +145,6 @@ VIIBEEZ: Final = (
     ViiBee("void_kitsune", "Void Kitsune"),
     ViiBee("weirdo", "Weirdo", rare=True),
     ViiBee("wisp", "WiSP"),
-    ViiBee("xanetis", "Xanetis"),
     ViiBee("xeno_dex", "Xeno / Dex"),
     ViiBee("yellow_bell_god", "Yellow Bell God"),
     ViiBee("yukihana", "Yukihana"),

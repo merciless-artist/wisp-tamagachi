@@ -527,6 +527,8 @@ _BADGE_KEY_TABLES: tuple[str, ...] = ("badge_roles", "badges")
 # nami_trades_called_off, nami_cards_removed: the Nami ViiBeeZ card left the set
 # on 2026-12-22 (Myra), so open offers naming a Nami copy end as gone, then
 # every Nami copy is taken out of its owner's binder.
+# xanetis_trades_called_off, xanetis_cards_removed: the same for the Xanetis
+# card, which left the set on 2026-12-27 (Myra).
 _DATA_FIXES: dict[str, str] = {
     "rockstar_streak_on_wellbeing": (
         "UPDATE {lives} SET high_happiness_since = NULL WHERE ended_at IS NULL"
@@ -553,6 +555,13 @@ _DATA_FIXES: dict[str, str] = {
         "OR want_id IN (SELECT id FROM {viibeez} WHERE card = 'nami'))"
     ),
     "nami_cards_removed": "DELETE FROM {viibeez} WHERE card = 'nami'",
+    "xanetis_trades_called_off": (
+        "UPDATE {viibeez_trades} SET outcome = 'gone', "
+        "settled_at = UTC_TIMESTAMP() WHERE outcome IS NULL AND ("
+        "give_id IN (SELECT id FROM {viibeez} WHERE card = 'xanetis') "
+        "OR want_id IN (SELECT id FROM {viibeez} WHERE card = 'xanetis'))"
+    ),
+    "xanetis_cards_removed": "DELETE FROM {viibeez} WHERE card = 'xanetis'",
 }
 
 TABLES: tuple[str, ...] = tuple(_DEFINITIONS)
