@@ -1141,6 +1141,7 @@ async def test_vault_failure_is_reported_without_losing_the_card(
 ) -> None:
     await configure(bot)
     await lay(bot)
+    cog._banners_refreshed.add(GUILD_ID)
     server.vault.fetch_message.side_effect = discord.Forbidden(
         MagicMock(status=403), "Missing Access"
     )
@@ -2214,3 +2215,34 @@ async def test_a_craving_sweep_the_database_fails_is_reported_once(
     await cog.run_tick(NOW)
 
     reported.assert_awaited_once_with("ending idle Cravings", failure)
+
+
+async def test_banners_are_refreshed_once_a_run_even_before_the_first_egg(
+    cog: LifeLoop, bot: app.WispBot, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    refresh = AsyncMock()
+    monkeypatch.setattr(life_loop, "refresh_banners", refresh)
+    await configure(bot, launch_at=None)
+
+    await cog.run_tick(NOW)
+    await cog.run_tick(NOW + FULL_GAP)
+
+    refresh.assert_awaited_once_with(bot, GUILD_ID)
+    assert await bot.lives.current(GUILD_ID) is None
+
+
+async def test_a_failed_banner_refresh_is_reported_and_the_tick_goes_on(
+    cog: LifeLoop,
+    bot: app.WispBot,
+    server: FakeServer,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    failure = discord.Forbidden(MagicMock(status=403), "Missing Access")
+    monkeypatch.setattr(life_loop, "refresh_banners", AsyncMock(side_effect=failure))
+    await configure(bot)
+
+    await cog.run_tick(NOW)
+
+    (report,) = house_reports(server)
+    assert report.startswith("Error in updating the Studio's banners: Forbidden")
+    server.card_edit.assert_awaited()
