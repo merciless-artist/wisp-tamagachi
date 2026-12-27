@@ -954,7 +954,8 @@ post's banner is the status card's, since it follows his stage. A banner is
 uploaded under its path in ASSETS with `_` for `/` plus the first 8 hex
 digits of its SHA-256 (`wisp-studio-rooms_mealtime_1a2b3c4d.png`): the folder
 keeps it apart from older art of the same file name (`mealtime.png`), and the
-digits change when Myra redraws a banner, so setup swaps the new one in. Setup renames a
+digits change when Myra redraws a banner, so the new one is swapped in on the
+life loop's first tick after a restart, or by setup. Setup renames a
 thread whose name differs, makes the banner a first post's only picture
 (replacing what else is there), and fills a Wisp FAQ whose stored pictures are not the
 current set (46), such as an older How Wisp Works thread or the earlier

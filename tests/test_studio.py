@@ -83,6 +83,7 @@ OLD_NAMES = (
 BANNERS = {
     MEALTIME: "wisp-studio-rooms/mealtime.png",
     JAM: "wisp-studio-rooms/jamspace.png",
+    GALLERY: "wisp-studio-rooms/gallery.png",
     FAQ: "wisp-studio-rooms/faq.png",
 }
 STAND_IN_DIGEST = hashlib.sha256(b"png").hexdigest()[:8]
@@ -753,6 +754,41 @@ async def test_a_starter_without_a_picture_gets_its_banner(
         assert server.messages[thread.id].attachments == [uploaded]
     assert not thumbnail_added(server.messages[server.thread_named(STATUS).id])
     assert house_posts(server) == []
+
+
+async def test_posts_already_in_the_forum_get_new_banners_without_setup(
+    bot: app.WispBot, server: FakeServer, art_dir: Path
+) -> None:
+    await run_setup(bot, server)
+    created = list(server.created_names)
+    add_thumbnails(art_dir)
+
+    await studio.refresh_banners(bot, GUILD_ID)
+
+    for name, uploaded in UPLOADED.items():
+        starter = server.messages[server.thread_named(name).id]
+        assert starter.attachments == [uploaded]
+    assert server.created_names == created
+
+
+async def test_refreshing_banners_never_recreates_a_deleted_post(
+    bot: app.WispBot, server: FakeServer, art_dir: Path
+) -> None:
+    await run_setup(bot, server)
+    add_thumbnails(art_dir)
+    del server.threads[server.thread_named(GALLERY).id]
+    created = list(server.created_names)
+
+    await studio.refresh_banners(bot, GUILD_ID)
+
+    assert server.created_names == created
+    jam_starter = server.messages[server.thread_named(JAM).id]
+    assert jam_starter.attachments == [UPLOADED[JAM]]
+
+
+def test_every_banner_is_in_the_repo() -> None:
+    for relative in BANNERS.values():
+        assert (REAL_ASSETS_DIR / relative).is_file()
 
 
 @pytest.mark.parametrize(

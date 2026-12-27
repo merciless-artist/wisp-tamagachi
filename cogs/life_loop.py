@@ -43,7 +43,7 @@ from cogs.shop import ensure_shelves
 from cogs.speech import poke_view
 from cogs.staff import StaffContext, guild_of, is_staff, reply
 from cogs.status_card import show_status, status_buttons
-from cogs.studio import post_url, refresh_house_panel
+from cogs.studio import post_url, refresh_banners, refresh_house_panel
 from cogs.vault import refresh_vault
 from cogs.wisp_lunchbox import pick_favorite_song
 from wisp.card import waiting
@@ -89,6 +89,7 @@ class LifeLoop(commands.Cog):
         self._quiet_announced: set[int] = set()
         self._watching_since: dict[int, datetime] = {}
         self._rules_refreshed: dict[int, date] = {}
+        self._banners_refreshed: set[int] = set()
 
     async def cog_load(self) -> None:
         """Start ticking."""
@@ -171,6 +172,7 @@ class LifeLoop(commands.Cog):
             await post_chores(bot, guild_id, ticked, chores)
         await sweep_badges(bot, guild_id, now)
         await self._refresh_rules_daily(guild_id, settings.rules_message_id, now)
+        await self._refresh_banners_once(guild_id)
         current = await bot.lives.current(guild_id)
         if current is None:
             return
@@ -207,6 +209,23 @@ class LifeLoop(commands.Cog):
         except pymysql.err.Error as error:
             await self.bot.report_error(
                 self.bot.get_guild(guild_id), "updating the WiSP FAQ rules post", error
+            )
+
+    async def _refresh_banners_once(self, guild_id: int) -> None:
+        """Bring the Studio posts' banners up to date on the guild's first tick
+        of a run, since only a new build changes them.
+
+        A failure is posted and never stops the tick; it is not retried until
+        the next run or setup.
+        """
+        if guild_id in self._banners_refreshed:
+            return
+        self._banners_refreshed.add(guild_id)
+        try:
+            await refresh_banners(self.bot, guild_id)
+        except discord.HTTPException as error:
+            await self.bot.report_error(
+                self.bot.get_guild(guild_id), "updating the Studio's banners", error
             )
 
     async def _advance(

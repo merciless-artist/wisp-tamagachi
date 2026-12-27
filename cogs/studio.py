@@ -289,7 +289,7 @@ HALL_LINE: Final = "♪ Every life's legends, all time. The board is the last po
 """The Hall of Fame post's first message, plain text like the Leaderboard's."""
 
 GALLERY_LINE: Final = "♪ Every drawing WiSP makes hangs here, with who it's for."
-"""The Gallery post's first message, plain text like the Leaderboard's."""
+"""The Gallery post's first message, under its banner."""
 
 STUDIO_THREADS: tuple[StudioThread, ...] = (
     StudioThread(
@@ -335,6 +335,7 @@ STUDIO_THREADS: tuple[StudioThread, ...] = (
         "🎨 | GALLERY (ᴡiꜱᴘ'ꜱ ᴅʀᴀᴡɪɴɢꜱ)",
         "Gallery",
         GALLERY_LINE,
+        image=f"{BANNERS}/gallery.png",
     ),
     StudioThread(
         "rules_thread_id",
@@ -643,6 +644,28 @@ async def ensure_studio(bot: "WispBot", guild_id: int) -> Settings:
     if recreated:
         await _announce(bot, forum.guild, recreated)
     return settings
+
+
+async def refresh_banners(bot: "WispBot", guild_id: int) -> None:
+    """Give every Studio post that exists the banner its spec has now.
+
+    So a new or redrawn banner reaches the posts already in the forum without
+    another setup. Nothing is created, and a post that is gone is skipped.
+
+    Raises:
+        discord.HTTPException: Discord could not be asked for a post.
+    """
+    guild = bot.get_guild(guild_id)
+    if guild is None:
+        return
+    async with _studio_locks.setdefault(guild_id, asyncio.Lock()):
+        settings = await bot.settings.get(guild_id)
+        for spec in STUDIO_THREADS:
+            thread = await _open_thread(
+                bot, settings.studio_forum_id, getattr(settings, spec.attr)
+            )
+            if thread is not None:
+                await _set_banner(bot, guild, thread, spec)
 
 
 def _thread_list(titles: list[str]) -> str:
