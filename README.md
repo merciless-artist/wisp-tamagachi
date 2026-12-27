@@ -947,10 +947,12 @@ shopping" (ViiBR Vault) for a few seconds; staff and bots may post there.
   question, each in a message of its own, and its last post is the quick rules
   with the current numbers.
 
-Each thread's first post carries only Myra's banner for it
+Each thread's first post carries one picture, Myra's banner for it
 (`ASSETS/wisp-studio-rooms/`), which the forum gallery shows as the thumbnail
 (Discord splits a post with two pictures, so there is one). The Status
-post's banner is the status card's, since it follows his stage. A banner is
+post's banner is the status card's, since it follows his stage. The banner is
+the post's one header, so the Status, Leaderboard and Hall of Fame cards under
+it have no title line. A banner is
 uploaded under its path in ASSETS with `_` for `/` plus the first 8 hex
 digits of its SHA-256 (`wisp-studio-rooms_mealtime_1a2b3c4d.png`): the folder
 keeps it apart from older art of the same file name (`mealtime.png`), and the

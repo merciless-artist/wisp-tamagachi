@@ -248,10 +248,10 @@ class StudioThread:
     the plain name Wisp uses for it in his messages. `content` is the first
     post's text when the thread is created. `image` is the first post's one
     picture, Myra's banner for the post, which the forum shows as the post's
-    thumbnail, relative to the ASSETS folder. The Status, Leaderboard, Hall
-    of Fame and ViiBR Vault posts have none: their banners spelled out the
-    card's own title, a second header, so their first message is plain text
-    and a banner an older post still has is taken off.
+    thumbnail, relative to the ASSETS folder. The banner names the post, so it
+    is the post's one header and a card under it has no title line
+    (`cogs.headers.without_title`). The Status post has none here: its banner
+    follows Wisp's stage, so the status card shows it (`cogs.status_card`).
 
     The `pinned_post` stays at the top of the forum and every other post is
     unpinned, since Discord pins one post per forum; the posts are ensured in
@@ -272,8 +272,7 @@ class StudioThread:
 
 
 VAULT_WINDOW: Final = (
-    "♪ The ViiBR Vault\n"
-    "・Here's what is on the shelves. To shop, press ViiBR Vault in "
+    "♪ Here's what is on the shelves. To shop, press ViiBR Vault in "
     f"{MENU}. Only you see your shopping.\n"
     "・His gifts change with his stage.\n"
     "・Snacks go in your Snack Pack, to feed him later. Gifts, badges and "
@@ -282,11 +281,10 @@ VAULT_WINDOW: Final = (
 """What the ViiBR Vault post's first message says, over the shelf pictures."""
 
 LEADERBOARD_LINE: Final = "♪ Who's winning this life. The board is the last post here."
-"""The Leaderboard post's first message: plain text, so the card's title is
-the post's one header."""
+"""The Leaderboard post's first message, under its banner."""
 
 HALL_LINE: Final = "♪ Every life's legends, all time. The board is the last post here."
-"""The Hall of Fame post's first message, plain text like the Leaderboard's."""
+"""The Hall of Fame post's first message, under its banner."""
 
 GALLERY_LINE: Final = "♪ Every drawing WiSP makes hangs here, with who it's for."
 """The Gallery post's first message, under its banner."""
@@ -313,6 +311,7 @@ STUDIO_THREADS: tuple[StudioThread, ...] = (
         "Leaderboard",
         LEADERBOARD_LINE,
         message_attr="vault_message_id",
+        image=f"{BANNERS}/leaderboard.png",
         pin_card=False,
     ),
     StudioThread(
@@ -321,6 +320,7 @@ STUDIO_THREADS: tuple[StudioThread, ...] = (
         "Hall of Fame",
         HALL_LINE,
         message_attr="hall_message_id",
+        image=f"{BANNERS}/halloffame.png",
         pin_card=False,
     ),
     StudioThread(
@@ -350,6 +350,7 @@ STUDIO_THREADS: tuple[StudioThread, ...] = (
         "🛍️ | ViiBR VAULT (ꜱʜᴏᴘ ꜰᴏʀ ᴛᴏʏꜱ | ꜱɴᴀᴄᴋꜱ | ᴇɴᴛᴇʀᴛᴀɪɴᴍᴇɴᴛ)",
         "ViiBR Vault",
         VAULT_WINDOW,
+        image=f"{BANNERS}/viibrvault.png",
     ),
 )
 
@@ -529,53 +530,37 @@ async def _finish_thread(
 async def _set_banner(
     bot: "WispBot", guild: discord.Guild, thread: discord.Thread, spec: StudioThread
 ) -> None:
-    """Make the banner the thread's first post's only picture, or take an old
-    banner off a post that has none now.
+    """Make the banner the thread's first post's only picture, over its text.
 
-    A post that already has just the banner, by upload name, is left alone;
-    otherwise its attachments, such as Wisp's older art, are replaced. A post
-    with no banner keeps every attachment but a banner, and says its spec's
-    text when it had only the picture. A forum thread's first post has the
-    thread's id. A post that is gone, or a banner file that is missing, is
+    A post that already has just the banner, by upload name, and says its
+    spec's text is left alone; otherwise its attachments, such as Wisp's older
+    art, are replaced and its text is brought up to date. The FAQ's text is
+    its table of contents, so it is never touched. A forum thread's first post
+    has the thread's id. A post that is gone, or a banner that is missing, is
     left alone. The file is closed once the edit is done or failed.
     """
     path = _banner(spec)
-    if spec.image is not None and path is None:
+    if path is None:
         return
     try:
         starter = await thread.fetch_message(thread.id)
-        if path is None:
-            await _drop_banner(starter, spec)
-            return
         have = [attachment.filename for attachment in starter.attachments]
-        if have == [_upload_name(path)]:
+        content = starter.content if spec.attr == _FAQ_ATTR else spec.content
+        if have == [_upload_name(path)] and starter.content == content:
             return
         banner = _banner_file(path)
         try:
-            await starter.edit(attachments=[banner])
+            await starter.edit(
+                content=content, attachments=[banner], allowed_mentions=_NO_PING
+            )
         finally:
             banner.close()
     except discord.NotFound:
         return
     except discord.HTTPException as error:
-        step = "adding the banner to" if spec.image else "taking the banner off"
-        await bot.report_error(guild, f"{step} {spec.title}", error, where=thread)
-
-
-async def _drop_banner(starter: discord.Message, spec: StudioThread) -> None:
-    """Take any Studio banner off `starter`, keeping its other attachments."""
-    keep = [
-        attachment
-        for attachment in starter.attachments
-        if not attachment.filename.startswith(f"{BANNERS}_")
-    ]
-    if len(keep) == len(starter.attachments):
-        return
-    await starter.edit(
-        content=starter.content or spec.content,
-        attachments=keep,
-        allowed_mentions=discord.AllowedMentions.none(),
-    )
+        await bot.report_error(
+            guild, f"adding the banner to {spec.title}", error, where=thread
+        )
 
 
 async def _build_faq(

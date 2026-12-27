@@ -16,6 +16,7 @@ from discord import app_commands
 
 import app
 from cogs import groups, vault
+from cogs.headers import without_title
 from cogs.snacks import ShopButton, SnackPackButton
 from cogs.studio import LEADERBOARD_LINE
 from cogs.vault import (
@@ -664,7 +665,10 @@ async def test_leaderboard_fits_one_message(
 
 
 async def current_text(bot: app.WispBot) -> str:
-    return await render_leaderboard(bot, GUILD_ID, discord.utils.utcnow())
+    """The Leaderboard card as posted: with no title line, under its banner."""
+    return without_title(
+        await render_leaderboard(bot, GUILD_ID, discord.utils.utcnow())
+    )
 
 
 async def test_unchanged_text_posts_nothing(
@@ -702,7 +706,7 @@ async def test_changed_text_posts_one_new_card_and_deletes_the_old_pair(
 
     (card,) = server.vault.send.await_args_list
     board = card_text(card)
-    assert board.startswith(INTRO[0])
+    assert not board.startswith("# ")
     assert " ・v1 ・ going strong" in board
     (text,) = card.kwargs["view"].children
     assert isinstance(text, discord.ui.TextDisplay)

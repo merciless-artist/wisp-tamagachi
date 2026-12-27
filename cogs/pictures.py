@@ -15,9 +15,11 @@ import discord
 
 from cogs.assets import (
     ASSETS_DIR,
+    BANNERS,
     MoodGif,
     moment_image,
     mood_image,
+    stage_name,
 )
 from wisp.life import (
     Life,
@@ -90,6 +92,19 @@ def life_image(life: Life) -> Path | None:
                 return cold
             candidates.append(stages / f"{life.stage.value}.png")
     return next((path for path in candidates if path.is_file()), None)
+
+
+def status_banner(life: Life | None) -> Path | None:
+    """Myra's Status banner for `life`'s stage, the Status post's one picture.
+
+    The banners are `<stage>-status.png` with the stage's name run together
+    (`oldfogey-status.png`). An egg, from coal or not, shows the egg's, and so
+    does a server with no life yet; a life that is over keeps the banner of
+    the stage it ended at. None when the file is missing.
+    """
+    stage = Stage.EGG if life is None else life.stage
+    path = ASSETS_DIR / BANNERS / f"{stage_name(stage)}-status.png"
+    return path if path.is_file() else None
 
 
 def sick_image(stage: Stage) -> Path | None:

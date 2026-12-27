@@ -31,6 +31,7 @@ from cogs.drawings import DailyDrawings
 from cogs.feeding import refresh_rules
 from cogs.groups import require_guild
 from cogs.headers import Buttons
+from cogs.pictures import status_banner
 from cogs.players import (
     EXPECTED_FAILURES,
     bot_of,
@@ -42,8 +43,13 @@ from cogs.players import (
 from cogs.shop import ensure_shelves
 from cogs.speech import poke_view
 from cogs.staff import StaffContext, guild_of, is_staff, reply
-from cogs.status_card import show_status, status_buttons
-from cogs.studio import post_url, refresh_banners, refresh_house_panel
+from cogs.status_card import show_banner, show_status, status_buttons
+from cogs.studio import (
+    StudioError,
+    post_url,
+    refresh_banners,
+    refresh_house_panel,
+)
 from cogs.vault import refresh_vault
 from cogs.wisp_lunchbox import pick_favorite_song
 from wisp.card import waiting
@@ -172,8 +178,8 @@ class LifeLoop(commands.Cog):
             await post_chores(bot, guild_id, ticked, chores)
         await sweep_badges(bot, guild_id, now)
         await self._refresh_rules_daily(guild_id, settings.rules_message_id, now)
-        await self._refresh_banners_once(guild_id)
         current = await bot.lives.current(guild_id)
+        await self._refresh_banners_once(guild_id, current)
         if current is None:
             return
         await self._speak_if_quiet(guild_id, current, frozen, now)
@@ -211,9 +217,13 @@ class LifeLoop(commands.Cog):
                 self.bot.get_guild(guild_id), "updating the WiSP FAQ rules post", error
             )
 
-    async def _refresh_banners_once(self, guild_id: int) -> None:
+    async def _refresh_banners_once(self, guild_id: int, life: Life | None) -> None:
         """Bring the Studio posts' banners up to date on the guild's first tick
         of a run, since only a new build changes them.
+
+        The Status post's follows his stage, so his card shows it
+        (`show_status_card`); with no `life` yet there is no card, so the
+        egg's goes up here.
 
         A failure is posted and never stops the tick; it is not retried until
         the next run or setup.
@@ -223,7 +233,9 @@ class LifeLoop(commands.Cog):
         self._banners_refreshed.add(guild_id)
         try:
             await refresh_banners(self.bot, guild_id)
-        except discord.HTTPException as error:
+            if life is None:
+                await show_banner(self.bot, guild_id, status_banner(None))
+        except (discord.HTTPException, StudioError) as error:
             await self.bot.report_error(
                 self.bot.get_guild(guild_id), "updating the Studio's banners", error
             )
@@ -313,13 +325,13 @@ class LifeLoop(commands.Cog):
 async def show_status_card(
     bot: "WispBot", guild_id: int, life: Life, now: datetime
 ) -> None:
-    """Show `life`'s card in the Status post.
+    """Show `life`'s card in the Status post, under his stage's banner.
 
     While he goes on the card is his live card with its WiSP's House button
     (`status_buttons`). Once his life is over the card says Wisp is waiting
     for staff to begin again and carries only the Begin again button, so
     staff always have one to press even when the House's question was never
-    posted or is gone.
+    posted or is gone. The banner stays his last stage's.
     """
     rows: Buttons
     if is_over(life):
@@ -329,7 +341,7 @@ async def show_status_card(
         content = await status_text(bot, guild_id, life, now)
         house_id = (await bot.settings.get(guild_id)).house_channel_id
         rows = status_buttons(post_url(guild_id, house_id))
-    await show_status(bot, guild_id, content, rows)
+    await show_status(bot, guild_id, content, rows, status_banner(life))
 
 
 # ---
