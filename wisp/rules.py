@@ -1164,3 +1164,7 @@ CARD_ULTRA_CHANCE = 0.01
 CARD_WISP_PACK_EVERY = timedelta(days=7)
 CARD_WISP_OFFER_EVERY = timedelta(days=1)
 CARD_WISP_CHECK_EVERY = timedelta(hours=1)
+# WiSP picks up appeals from the ViiBeeZ card site this often, and gives the site
+# APPEALS_TIMEOUT to answer.
+APPEALS_EVERY = timedelta(minutes=1)
+APPEALS_TIMEOUT = timedelta(seconds=15)
