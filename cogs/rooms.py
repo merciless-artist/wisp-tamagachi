@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING, Final
 import discord
 
 from db.players import Player
-from wisp.rules import ROOM_ARCHIVE_MINUTES, ROOM_NAME_MAX
+from wisp.rules import ROOM_ARCHIVE_MINUTES, THREAD_NAME_MAX
 from wisp.text import clip
 
 if TYPE_CHECKING:
@@ -38,7 +38,7 @@ class RoomError(LookupError):
 
 def room_name(name: str) -> str:
     """The room's thread name for a member Wisp calls `name`, cut to fit Discord."""
-    return clip(f"{name}'s Storage Locker", ROOM_NAME_MAX)
+    return clip(f"{name}'s Storage Locker", THREAD_NAME_MAX)
 
 
 def _welcome(member: discord.abc.User) -> str:

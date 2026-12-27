@@ -1440,6 +1440,63 @@ async def test_say_too_long_for_one_message_is_refused(
     message.delete.assert_not_awaited()
 
 
+def forum_says(server: FakeServer, *, needs_tag: bool = False) -> AsyncMock:
+    """Let the Studio forum take posts, and return its create_thread."""
+    server.studio.available_tags = [MagicMock(spec=discord.ForumTag) for _ in range(2)]
+    server.studio.flags = discord.ChannelFlags(require_tag=needs_tag)
+    create = AsyncMock()
+    server.studio.create_thread = create
+    return create
+
+
+@pytest.mark.parametrize("needs_tag", [False, True])
+async def test_say_in_a_forum_starts_a_post_titled_with_the_first_line(
+    bot: app.WispBot, server: FakeServer, boss: MagicMock, needs_tag: bool
+) -> None:
+    create = forum_says(server, needs_tag=needs_tag)
+    message = server.message(
+        f"!wisp say <#{STUDIO_ID}>\nhi, i'm WiSP\n\nline one\n\nline two", boss
+    )
+    message.attachments = [picture("a.png")]
+
+    await say(bot, message)
+
+    create.assert_awaited_once()
+    assert create.await_args is not None
+    posted = create.await_args.kwargs
+    assert posted["name"] == "hi, i'm WiSP"
+    assert posted["content"] == "line one\n\nline two"
+    assert [file.filename for file in posted["files"]] == ["a.png"]
+    assert posted["applied_tags"] == (
+        server.studio.available_tags[:1] if needs_tag else []
+    )
+    assert posted["allowed_mentions"].to_dict() == {"parse": ["users"]}
+    message.delete.assert_awaited_once_with()
+
+
+@pytest.mark.parametrize(
+    ("words", "why"),
+    [
+        ("", "the first line is the post's title"),
+        ("x" * 101 + "\nhello", "up to 100 characters"),
+        ("only a title", "add words, pictures or both"),
+    ],
+)
+async def test_say_in_a_forum_without_a_title_and_words_is_refused(
+    bot: app.WispBot, server: FakeServer, boss: MagicMock, words: str, why: str
+) -> None:
+    create = forum_says(server)
+    message = server.message(f"!wisp say <#{STUDIO_ID}> {words}", boss)
+    message.attachments = []
+
+    await say(bot, message)
+
+    create.assert_not_awaited()
+    (answer,) = sent(server.here)
+    assert why in answer
+    message.delete.assert_not_awaited()
+
+
 async def test_say_is_staff_only(bot: app.WispBot, server: FakeServer) -> None:
     message = server.message("!wisp say hi", server.member(77))
     message.attachments = []

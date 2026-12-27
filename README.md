@@ -499,6 +499,8 @@ where the command was used.
 - `!wisp say [#channel] <words...>` makes Wisp post the words and any
   pictures attached to the command, in that channel or thread (or where it was
   used), then deletes the command. Member mentions ping; nothing else does.
+  Name a forum and he starts a new post there: the first line is its title,
+  the rest is the post. A forum that requires a tag gets its first one.
 - `!wisp song <link> <words...>` makes Wisp post the words and, underneath,
   the link (http or https) in the Jam Space thread, exactly as typed: no
   prefix, flair or AI line, no pings, and the link's player still shows.

@@ -423,10 +423,10 @@ MOODY_YEAR_MAX = 2100
 # ---
 
 # Each member's private thread off his House. Discord caps a thread name at
-# ROOM_NAME_MAX characters, and only allows 60, 1440, 4320 or 10080 minutes
+# THREAD_NAME_MAX characters, and only allows 60, 1440, 4320 or 10080 minutes
 # here and for STUDIO_THREAD_ARCHIVE_MINUTES.
 ROOM_ARCHIVE_MINUTES: Final = 10080
-ROOM_NAME_MAX: Final = 100
+THREAD_NAME_MAX: Final = 100
 
 # ---
 # Studio
