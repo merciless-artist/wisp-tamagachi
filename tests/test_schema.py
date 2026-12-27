@@ -290,10 +290,12 @@ async def test_a_living_wisps_mood_streak_is_cleared_once_for_wellbeing(
         {"name": "nami_trades_called_off"},
         {"name": "rockstar_streak_on_wellbeing"},
         {"name": "tester_activity_from_history"},
+        {"name": "xanetis_cards_removed"},
+        {"name": "xanetis_trades_called_off"},
     ]
 
 
-async def test_nami_cards_leave_binders_and_their_open_offers_end(
+async def test_removed_cards_leave_binders_and_their_open_offers_end(
     db: Database,
 ) -> None:
     cards = db.t("viibeez")
@@ -303,12 +305,14 @@ async def test_nami_cards_leave_binders_and_their_open_offers_end(
         f"INSERT INTO {cards} (id, guild_id, card, print_no, owner_id, got_at) "
         "VALUES (1, 1, 'nami', 1, 5, UTC_TIMESTAMP()), "
         "(2, 1, 'toot', 1, 6, UTC_TIMESTAMP()), "
-        "(3, 1, 'lang', 1, 5, UTC_TIMESTAMP())"
+        "(3, 1, 'lang', 1, 5, UTC_TIMESTAMP()), "
+        "(4, 1, 'xanetis', 1, 6, UTC_TIMESTAMP())"
     )
     await db.execute(
         f"INSERT INTO {trades} (id, guild_id, from_id, to_id, give_id, want_id, "
         "made_at) VALUES (1, 1, 5, 6, 1, 2, UTC_TIMESTAMP()), "
-        "(2, 1, 5, 6, 3, 2, UTC_TIMESTAMP())"
+        "(2, 1, 5, 6, 3, 2, UTC_TIMESTAMP()), "
+        "(3, 1, 5, 6, 3, 4, UTC_TIMESTAMP())"
     )
 
     await create_tables(db)
@@ -316,7 +320,11 @@ async def test_nami_cards_leave_binders_and_their_open_offers_end(
     left = await db.fetchall(f"SELECT card FROM {cards} ORDER BY id")
     assert left == [{"card": "toot"}, {"card": "lang"}]
     ended = await db.fetchall(f"SELECT id, outcome FROM {trades} ORDER BY id")
-    assert ended == [{"id": 1, "outcome": "gone"}, {"id": 2, "outcome": None}]
+    assert ended == [
+        {"id": 1, "outcome": "gone"},
+        {"id": 2, "outcome": None},
+        {"id": 3, "outcome": "gone"},
+    ]
 
 
 async def test_create_tables_adds_staff_roles_beside_live_tables(
