@@ -24,11 +24,11 @@ from wisp.rules import (
     RHYME_SKILL,
     RHYME_SURE_TURNS,
     ROOM_ARCHIVE_MINUTES,
-    ROOM_NAME_MAX,
     SICK_PICTURES,
     SNACKS,
     STAGE_MIN_TIME,
     STAGE_RULES,
+    THREAD_NAME_MAX,
     Chore,
     Stage,
     badge_name,
@@ -171,4 +171,4 @@ def test_craving_numbers() -> None:
 
 def test_rooms_fit_what_discord_allows() -> None:
     assert ROOM_ARCHIVE_MINUTES in (60, 1440, 4320, 10080)
-    assert ROOM_NAME_MAX == 100
+    assert THREAD_NAME_MAX == 100

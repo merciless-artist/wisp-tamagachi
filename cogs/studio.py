@@ -1160,23 +1160,48 @@ _MEMBER_PINGS: Final = discord.AllowedMentions(
 )
 
 
+async def _start_post(
+    forum: discord.ForumChannel, title: str, words: str, files: list[discord.File]
+) -> None:
+    """Start a post in `forum` as Wisp, with its first tag when it needs one."""
+    tags = forum.available_tags[:1] if forum.flags.require_tag else []
+    await forum.create_thread(
+        name=title,
+        content=words or None,
+        files=files,
+        applied_tags=tags,
+        allowed_mentions=_MEMBER_PINGS,
+    )
+
+
 @commands.command(name="say", usage="[#channel] <words...> (and any pictures)")
 async def say_as_wisp(
     ctx: StaffContext,
-    channel: discord.TextChannel | discord.Thread | None = None,
+    channel: discord.TextChannel | discord.Thread | discord.ForumChannel | None = None,
     *,
     words: str = "",
 ) -> None:
     """Post staff's words, and the pictures attached to the command, as Wisp.
 
-    The post goes in `channel`, or where the command was used without one.
+    The post goes in `channel`, or where the command was used without one. In
+    a forum it starts a new post, titled with the first line of the words.
     Member mentions ping; @everyone, @here and roles never do. A command with
-    neither words nor pictures, or with words too long for one message, gets
-    the usage and keeps the command message. Otherwise the command message is
-    deleted afterwards; a failed delete is only logged. A post Discord
-    refuses raises, so it is reported where the command was used and the
-    command message is kept.
+    neither words nor pictures, with words too long for one message, or for a
+    forum without a title that fits, gets the usage and keeps the command
+    message. Otherwise the command message is deleted afterwards; a failed
+    delete is only logged. A post Discord refuses raises, so it is reported
+    where the command was used and the command message is kept.
     """
+    title = ""
+    if isinstance(channel, discord.ForumChannel):
+        title, _, words = (part.strip() for part in words.partition("\n"))
+        if not title or text_length(title) > rules.THREAD_NAME_MAX:
+            await reply(
+                ctx,
+                f"{usage_line(say_as_wisp)} ・ for a forum, the first line is the "
+                f"post's title, up to {rules.THREAD_NAME_MAX} characters",
+            )
+            return
     if not words and not ctx.message.attachments:
         await reply(ctx, f"{usage_line(say_as_wisp)} ・ add words, pictures or both")
         return
@@ -1189,9 +1214,12 @@ async def say_as_wisp(
         return
     files = [await attachment.to_file() for attachment in ctx.message.attachments]
     try:
-        await (channel or ctx.channel).send(
-            words or None, files=files, allowed_mentions=_MEMBER_PINGS
-        )
+        if isinstance(channel, discord.ForumChannel):
+            await _start_post(channel, title, words, files)
+        else:
+            await (channel or ctx.channel).send(
+                words or None, files=files, allowed_mentions=_MEMBER_PINGS
+            )
     finally:
         for file in files:
             file.close()

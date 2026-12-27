@@ -22,7 +22,7 @@ from db.lives import LifeRepo
 from db.players import PlayerRepo
 from db.settings import SettingsRepo
 from db.story import LifeStoryRepo
-from wisp.rules import ROOM_ARCHIVE_MINUTES, ROOM_NAME_MAX
+from wisp.rules import ROOM_ARCHIVE_MINUTES, THREAD_NAME_MAX
 from wisp.text import clip
 
 GUILD_ID = 100
@@ -489,8 +489,10 @@ async def test_board_without_a_house_still_shows_the_board(
 
 def test_room_name_fits_discord() -> None:
     assert room_name("Kit") == "Kit's Storage Locker"
-    assert room_name("x" * 200) == clip("x" * 200 + "'s Storage Locker", ROOM_NAME_MAX)
-    assert len(room_name("x" * 200)) == ROOM_NAME_MAX
+    assert room_name("x" * 200) == clip(
+        "x" * 200 + "'s Storage Locker", THREAD_NAME_MAX
+    )
+    assert len(room_name("x" * 200)) == THREAD_NAME_MAX
 
 
 # ---
