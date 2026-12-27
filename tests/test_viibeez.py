@@ -88,10 +88,10 @@ def test_the_rares_are_the_special_editions() -> None:
         "llama_brain",
         "lili",
         "ode",
-        "shannon_converse",
         "sydney",
         "toot",
         "weirdo",
+        "wispenator",
         "zorgon",
     }
 
@@ -99,7 +99,6 @@ def test_the_rares_are_the_special_editions() -> None:
 def test_the_ultra_rares_are_the_mashups() -> None:
     assert {card.key for card in ULTRAS} == {
         "foggy_cat",
-        "mezandria",
         "super_stara_lang",
         "pegasus",
         "tyrayxo",

@@ -286,6 +286,8 @@ async def test_a_living_wisps_mood_streak_is_cleared_once_for_wellbeing(
     assert await db.fetchall(
         f"SELECT name FROM {db.t('data_fixes')} ORDER BY name"
     ) == [
+        {"name": "mezandria_cards_removed"},
+        {"name": "mezandria_trades_called_off"},
         {"name": "nami_cards_removed"},
         {"name": "nami_trades_called_off"},
         {"name": "rockstar_streak_on_wellbeing"},
@@ -306,13 +308,15 @@ async def test_removed_cards_leave_binders_and_their_open_offers_end(
         "VALUES (1, 1, 'nami', 1, 5, UTC_TIMESTAMP()), "
         "(2, 1, 'toot', 1, 6, UTC_TIMESTAMP()), "
         "(3, 1, 'lang', 1, 5, UTC_TIMESTAMP()), "
-        "(4, 1, 'xanetis', 1, 6, UTC_TIMESTAMP())"
+        "(4, 1, 'xanetis', 1, 6, UTC_TIMESTAMP()), "
+        "(5, 1, 'mezandria', 1, 6, UTC_TIMESTAMP())"
     )
     await db.execute(
         f"INSERT INTO {trades} (id, guild_id, from_id, to_id, give_id, want_id, "
         "made_at) VALUES (1, 1, 5, 6, 1, 2, UTC_TIMESTAMP()), "
         "(2, 1, 5, 6, 3, 2, UTC_TIMESTAMP()), "
-        "(3, 1, 5, 6, 3, 4, UTC_TIMESTAMP())"
+        "(3, 1, 5, 6, 3, 4, UTC_TIMESTAMP()), "
+        "(4, 1, 5, 6, 3, 5, UTC_TIMESTAMP())"
     )
 
     await create_tables(db)
@@ -324,6 +328,7 @@ async def test_removed_cards_leave_binders_and_their_open_offers_end(
         {"id": 1, "outcome": "gone"},
         {"id": 2, "outcome": None},
         {"id": 3, "outcome": "gone"},
+        {"id": 4, "outcome": "gone"},
     ]
 
 
