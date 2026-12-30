@@ -773,6 +773,24 @@ async def test_posts_already_in_the_forum_get_new_banners_without_setup(
     assert server.created_names == created
 
 
+async def test_refreshing_banners_leaves_posts_that_have_theirs_alone(
+    bot: app.WispBot, server: FakeServer, art_dir: Path
+) -> None:
+    add_thumbnails(art_dir)
+    await run_setup(bot, server)
+    starters = {
+        name: server.messages[server.thread_named(name).id] for name in UPLOADED
+    }
+    for starter in starters.values():
+        starter.edit.reset_mock()
+
+    await studio.refresh_banners(bot, GUILD_ID)
+
+    for name, starter in starters.items():
+        assert starter.attachments == [UPLOADED[name]]
+        starter.edit.assert_not_awaited()
+
+
 async def test_refreshing_banners_never_recreates_a_deleted_post(
     bot: app.WispBot, server: FakeServer, art_dir: Path
 ) -> None:
