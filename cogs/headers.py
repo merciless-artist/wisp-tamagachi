@@ -4,9 +4,10 @@ Every menu is in WiSP's Favorites style (`send_framed`): one Components V2
 message of its text, from its title line to its footer line, then any
 buttons. The title line is its only header: a menu never gets a header
 picture as well. A pinned card in a Studio thread is one such message
-too. Cards from before v3 were two messages, a header picture and the card
-under it; the header's id is still kept in the settings so that old header
-is deleted when the card is next posted.
+too, without its title line: the post's banner names it (`without_title`).
+Cards from before v3 were two messages, a header picture and the card under
+it; the header's id is still kept in the settings so that old header is
+deleted when the card is next posted.
 
 The Leaderboard is not edited: when its text changes, a new card is posted
 at the bottom of the thread and the old one is deleted.
@@ -101,6 +102,16 @@ class HeadedCard:
     pinned: bool = True
 
 
+def without_title(text: str) -> str:
+    """`text` without its title line, for a card under a Studio banner.
+
+    The banner on the thread's first message spells the card's title, so the
+    title line would be a second header.
+    """
+    first, _, rest = text.partition("\n")
+    return rest if first.startswith("# ") else text
+
+
 async def repost_headed_in_thread(
     bot: "WispBot",
     guild_id: int,
@@ -154,6 +165,7 @@ async def repost_headed_card(
     first message, as every card began, is brought over: that message keeps
     only its picture.
     """
+    content = without_title(content)
     settings = await bot.settings.get(guild_id)
     old_title_id: int | None = getattr(settings, card.title_attr)
     old_card_id: int | None = getattr(settings, card.card_attr)
@@ -195,6 +207,7 @@ async def show_headed_card(
     keeps only its picture, the gallery thumbnail, and the card is posted
     under it.
     """
+    content = without_title(content)
     title_id: int | None = getattr(await bot.settings.get(guild_id), card.title_attr)
     in_first_post = card_id == thread.id
     if card_id is not None and not in_first_post and title_id is None:

@@ -82,9 +82,12 @@ OLD_NAMES = (
 )
 BANNERS = {
     MEALTIME: "wisp-studio-rooms/mealtime.png",
+    VAULT: "wisp-studio-rooms/leaderboard.png",
+    HALL: "wisp-studio-rooms/halloffame.png",
     JAM: "wisp-studio-rooms/jamspace.png",
     GALLERY: "wisp-studio-rooms/gallery.png",
     FAQ: "wisp-studio-rooms/faq.png",
+    SHOP: "wisp-studio-rooms/viibrvault.png",
 }
 STAND_IN_DIGEST = hashlib.sha256(b"png").hexdigest()[:8]
 """The stand-in banners are all the bytes b"png", so they share one digest."""
@@ -92,9 +95,8 @@ UPLOADED = {
     name: relative.removesuffix(".png").replace("/", "_") + f"_{STAND_IN_DIGEST}.png"
     for name, relative in BANNERS.items()
 }
-"""Each post's banner as Discord names it. The Status, Leaderboard, Hall of
-Fame and ViiBR Vault posts have none: their banners spelled out the card's
-title, a second header."""
+"""Each post's banner as Discord names it. The Status post's follows
+his stage, so his card shows it."""
 FAQ_PICTURES = (
     "00_how_wisp_works_1.png",
     "01_basics_1.png",
@@ -769,6 +771,24 @@ async def test_posts_already_in_the_forum_get_new_banners_without_setup(
         starter = server.messages[server.thread_named(name).id]
         assert starter.attachments == [uploaded]
     assert server.created_names == created
+
+
+async def test_refreshing_banners_leaves_posts_that_have_theirs_alone(
+    bot: app.WispBot, server: FakeServer, art_dir: Path
+) -> None:
+    add_thumbnails(art_dir)
+    await run_setup(bot, server)
+    starters = {
+        name: server.messages[server.thread_named(name).id] for name in UPLOADED
+    }
+    for starter in starters.values():
+        starter.edit.reset_mock()
+
+    await studio.refresh_banners(bot, GUILD_ID)
+
+    for name, starter in starters.items():
+        assert starter.attachments == [UPLOADED[name]]
+        starter.edit.assert_not_awaited()
 
 
 async def test_refreshing_banners_never_recreates_a_deleted_post(
@@ -2650,34 +2670,19 @@ async def test_every_faq_picture_is_closed_after_its_post(
     assert all(picture.fp.closed for picture in pictures)
 
 
-@pytest.mark.parametrize("name", [VAULT, HALL, SHOP])
-async def test_an_old_title_banner_is_taken_off_and_other_pictures_stay(
-    bot: app.WispBot, name: str
+async def test_a_post_whose_text_changed_is_brought_up_to_date(
+    bot: app.WispBot, server: FakeServer, art_dir: Path
 ) -> None:
-    spec = spec_named(name)
-    banner = MagicMock(spec=discord.Attachment)
-    banner.filename = "wisp-studio-rooms_leaderboard_1a2b3c4d.png"
-    other = MagicMock(spec=discord.Attachment)
-    other.filename = "shelf.png"
-    starter = MagicMock(spec=discord.Message, content="", attachments=[banner, other])
-    starter.edit = AsyncMock()
-    thread = MagicMock(spec=discord.Thread)
-    thread.fetch_message = AsyncMock(return_value=starter)
-
-    await studio._set_banner(bot, MagicMock(spec=discord.Guild), thread, spec)
-
-    edit = starter.edit.await_args.kwargs
-    assert (edit["content"], edit["attachments"]) == (spec.content, [other])
-
-
-async def test_a_post_with_no_banner_left_is_not_edited(bot: app.WispBot) -> None:
-    starter = MagicMock(spec=discord.Message, content="hi", attachments=[])
-    starter.edit = AsyncMock()
-    thread = MagicMock(spec=discord.Thread)
-    thread.fetch_message = AsyncMock(return_value=starter)
-
-    await studio._set_banner(
-        bot, MagicMock(spec=discord.Guild), thread, spec_named(VAULT)
+    add_thumbnails(art_dir)
+    await run_setup(bot, server)
+    shop, faq_post = (
+        server.messages[server.thread_named(name).id] for name in (SHOP, FAQ)
     )
+    shop.content = "an older text"
+    contents = faq_post.content
 
-    starter.edit.assert_not_awaited()
+    await studio.refresh_banners(bot, GUILD_ID)
+
+    assert shop.content == studio.VAULT_WINDOW
+    assert shop.attachments == [UPLOADED[SHOP]]
+    assert faq_post.content == contents
