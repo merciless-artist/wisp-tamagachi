@@ -657,7 +657,7 @@ async def test_setup(
         f"・WiSP's Studio: <#{STUDIO_ID}>\n"
         f"・Track drop: <#{TRACKS_ID}>\n"
         "・General chat: off\n"
-        "・Studio threads: all eight already exist\n"
+        "・Studio threads: all seven already exist\n"
         "・No feeding roles yet, so nobody can feed WiSP. "
         "Add one with !wisp roles add @role.\n"
         "・No helper role yet, so nobody is pinged when WiSP needs a hand. "
@@ -801,8 +801,6 @@ async def test_roles(
     boss: MagicMock,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    refresh = AsyncMock()
-    monkeypatch.setattr(feeding, "refresh_rules", refresh)
     for content in (
         "!wisp roles list",
         f"!wisp roles add <@&{OTHER_ROLE_ID}>",
@@ -824,8 +822,6 @@ async def test_roles(
         "♪ Usage: !wisp roles add @role [@role...] | remove @role [@role...] | list",
     ]
     assert await bot.settings.roles(GUILD_ID) == {OTHER_ROLE_ID}
-    assert refresh.await_count == 3
-    refresh.assert_awaited_with(bot, GUILD_ID)
     assert await bot.settings.staff_roles(GUILD_ID) == set()
 
 
@@ -835,14 +831,11 @@ async def test_food(
     boss: MagicMock,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    refresh = AsyncMock()
-    monkeypatch.setattr(feeding, "refresh_rules", refresh)
 
     await say(bot, server.message("!wisp food 12 0", boss))
 
     settings = await bot.settings.get(GUILD_ID)
     assert (settings.viibr_meal_points, settings.suno_meal_points) == (12, 0)
-    refresh.assert_awaited_once_with(bot, GUILD_ID)
     assert sent(server.here) == [
         "♪ Food values: viibrmusic.com track 12 meal points, "
         "Suno track 0 meal points."
@@ -1098,31 +1091,6 @@ async def test_the_eggs_switch_is_gone(
     assert "lay_eggs" not in {field.name for field in fields(Settings)}
 
 
-async def test_faq(
-    bot: app.WispBot,
-    server: FakeServer,
-    boss: MagicMock,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    thread = MagicMock(spec=discord.Thread)
-    fill_faq = AsyncMock()
-    monkeypatch.setattr(studio, "studio_thread", AsyncMock(return_value=thread))
-    monkeypatch.setattr(studio, "fill_faq", fill_faq)
-
-    await say(bot, server.message("!wisp faq", boss))
-
-    fill_faq.assert_awaited_once_with(bot, GUILD_ID, thread, ANY)
-    assert sent(server.here) == ["♪ The WiSP FAQ is rebuilt."]
-
-
-async def test_faq_without_a_studio_says_how_to_set_it_up(
-    bot: app.WispBot, server: FakeServer, boss: MagicMock
-) -> None:
-    await say(bot, server.message("!wisp faq", boss))
-
-    assert sent(server.here) == ["The Studio forum is not set. Run !wisp setup first."]
-
-
 async def test_punish_takes_the_rest_of_the_line_as_the_reason(
     bot: app.WispBot, server: FakeServer, boss: MagicMock
 ) -> None:
@@ -1192,7 +1160,7 @@ async def test_unban_strip_and_resetname(
 # ---
 
 
-def test_the_staff_slash_group_has_setup_faq_and_the_moody_phrases() -> None:
+def test_the_staff_slash_group_has_setup_and_the_moody_phrases() -> None:
     group = groups.wispadmin
     assert group.default_permissions == discord.Permissions(manage_guild=True)
     assert group.guild_only
@@ -1206,7 +1174,6 @@ def test_the_staff_slash_group_has_setup_faq_and_the_moody_phrases() -> None:
     names = {command.qualified_name for command in group.walk_commands()}
     assert names == {
         "wispadmin setup",
-        "wispadmin faq",
         "wispadmin moody",
         "wispadmin moody add",
         "wispadmin moody list",
@@ -1216,7 +1183,6 @@ def test_the_staff_slash_group_has_setup_faq_and_the_moody_phrases() -> None:
     assert group.get_command("moody") is groups.moody
     assert groups.moody.get_command("add") is moody_staff.add_phrase
     assert group.get_command("setup") is studio.setup_slash
-    assert group.get_command("faq") is studio.faq_slash
 
 
 def slash(bot: app.WispBot, server: FakeServer, user: MagicMock) -> MagicMock:
@@ -1237,10 +1203,9 @@ def slash(bot: app.WispBot, server: FakeServer, user: MagicMock) -> MagicMock:
 
 @pytest.fixture
 def shared(monkeypatch: pytest.MonkeyPatch) -> dict[str, AsyncMock]:
-    """The shared setup and FAQ logic, standing in so each form's call shows."""
+    """The shared setup logic, standing in so each form's call shows."""
     stand_ins = {
         "set_up": AsyncMock(return_value="♪ set up"),
-        "rebuild": AsyncMock(return_value="♪ rebuilt"),
     }
     for name, stand_in in stand_ins.items():
         monkeypatch.setattr(studio, name, stand_in)
@@ -1248,7 +1213,7 @@ def shared(monkeypatch: pytest.MonkeyPatch) -> dict[str, AsyncMock]:
 
 
 @pytest.mark.parametrize("who", ["the app owner", "a Manage Server holder"])
-async def test_slash_setup_and_faq_reach_the_shared_logic_privately(
+async def test_slash_setup_reaches_the_shared_logic_privately(
     bot: app.WispBot, server: FakeServer, shared: dict[str, AsyncMock], who: str
 ) -> None:
     user = (
@@ -1257,14 +1222,11 @@ async def test_slash_setup_and_faq_reach_the_shared_logic_privately(
         else server.member(STAFF_ID, manage_guild=True)
     )
     setup_command: Any = studio.setup_slash
-    faq_command: Any = studio.faq_slash
     setup_used = slash(bot, server, user)
-    faq_used = slash(bot, server, user)
 
     await setup_command.callback(
         setup_used, server.house, server.studio, server.forum_drop
     )
-    await faq_command.callback(faq_used)
 
     shared["set_up"].assert_awaited_once_with(
         bot,
@@ -1275,13 +1237,11 @@ async def test_slash_setup_and_faq_reach_the_shared_logic_privately(
         server.here,
         general=None,
     )
-    shared["rebuild"].assert_awaited_once_with(bot, GUILD_ID)
-    for used, text in ((setup_used, "♪ set up"), (faq_used, "♪ rebuilt")):
-        used.response.defer.assert_awaited_once_with(ephemeral=True)
-        call = used.followup.send.await_args
-        assert call.args == (text,)
-        assert call.kwargs["ephemeral"] is True
-        assert call.kwargs["allowed_mentions"].to_dict() == NO_PING
+    setup_used.response.defer.assert_awaited_once_with(ephemeral=True)
+    call = setup_used.followup.send.await_args
+    assert call.args == ("♪ set up",)
+    assert call.kwargs["ephemeral"] is True
+    assert call.kwargs["allowed_mentions"].to_dict() == NO_PING
     assert server.all_sent() == []
 
 
@@ -1294,7 +1254,6 @@ async def test_the_typed_forms_reach_the_same_shared_logic(
     content = f"!wisp setup <#{HOUSE_ID}> <#{STUDIO_ID}> <#{FORUM_DROP_ID}>"
 
     await say(bot, server.message(content, boss))
-    await say(bot, server.message("!wisp faq", boss))
 
     shared["set_up"].assert_awaited_once_with(
         bot,
@@ -1305,30 +1264,24 @@ async def test_the_typed_forms_reach_the_same_shared_logic(
         server.here,
         general=None,
     )
-    shared["rebuild"].assert_awaited_once_with(bot, GUILD_ID)
-    assert sent(server.here) == ["♪ set up", "♪ rebuilt"]
+    assert sent(server.here) == ["♪ set up"]
 
 
-async def test_slash_setup_and_faq_refuse_anyone_but_staff(
+async def test_slash_setup_refuses_anyone_but_staff(
     bot: app.WispBot, server: FakeServer, shared: dict[str, AsyncMock]
 ) -> None:
     member = server.member(MEMBER_ID, role_ids=[OTHER_ROLE_ID])
     setup_command: Any = studio.setup_slash
-    faq_command: Any = studio.faq_slash
     setup_used = slash(bot, server, member)
-    faq_used = slash(bot, server, member)
 
     await setup_command.callback(setup_used, server.house, server.studio, server.tracks)
-    await faq_command.callback(faq_used)
 
-    for used in (setup_used, faq_used):
-        used.response.send_message.assert_awaited_once_with(
-            "That command is for staff.", ephemeral=True
-        )
-        used.response.defer.assert_not_awaited()
-        used.followup.send.assert_not_awaited()
+    setup_used.response.send_message.assert_awaited_once_with(
+        "That command is for staff.", ephemeral=True
+    )
+    setup_used.response.defer.assert_not_awaited()
+    setup_used.followup.send.assert_not_awaited()
     shared["set_up"].assert_not_awaited()
-    shared["rebuild"].assert_not_awaited()
 
 
 def test_the_members_slash_commands_are_still_registered() -> None:

@@ -2,8 +2,8 @@
 
 Members play through the /wisp slash commands; staff type their commands so
 they never dig through slash menus. Anyone who is not staff is ignored without
-a word. Bare `!wisp` is kept free for the help menu. Setup and the FAQ rebuild
-also have /wispadmin slash forms, which refuse non-staff privately.
+a word. Bare `!wisp` is kept free for the help menu. Setup also has a
+/wispadmin slash form, which refuses non-staff privately.
 """
 
 import logging
@@ -231,7 +231,6 @@ _MENU: Final[tuple[tuple[str, tuple[_Entry, ...]], ...]] = (
                 "When his first real life starts, and its name (like Beta). "
                 "Alone: what's still missing.",
             ),
-            _Entry(("faq",), "Repost the FAQ thread after its pictures change."),
             _Entry(
                 ("limits",),
                 "His chat limits and today's AI use.",
@@ -274,8 +273,7 @@ _MENU: Final[tuple[tuple[str, tuple[_Entry, ...]], ...]] = (
     ),
 )
 _SLASH_LINES: Final = (
-    "・`/wispadmin setup`, `/wispadmin faq`: The same as above, answered only "
-    "to you.",
+    "・`/wispadmin setup`: The same as above, answered only to you.",
     "・`/wispadmin moody add | list | remove`: The song lines WiSP grumbles "
     "when he's moody.",
 )

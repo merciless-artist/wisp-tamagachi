@@ -1576,7 +1576,7 @@ def test_the_sick_prompts_tell_him_to_say_what_he_has(
 
 
 # ---
-# How long he is sick, and the Wisp FAQ
+# How long he is sick, and his care manual
 # ---
 
 
@@ -1602,10 +1602,12 @@ def test_a_sick_prompt_holds_the_hours_left(feeling: Feeling, stage: Stage) -> N
 
 @pytest.mark.parametrize("stage", [Stage.BABY, Stage.TEEN])
 @pytest.mark.parametrize("feeling", [Feeling.MONSTER_POX, Feeling.SNIFFLES])
-def test_a_sick_prompt_points_to_the_wisp_faq(feeling: Feeling, stage: Stage) -> None:
+def test_a_sick_prompt_points_to_his_care_manual(
+    feeling: Feeling, stage: Stage
+) -> None:
     system = sick_system(stage, feeling, 7)
     sickness = system.split("talks to you or pokes you", 1)[1]
-    assert "the WiSP FAQ in WiSP's Studio" in sickness
+    assert "[my care manual](https://viibes.link/wisp-care-manual)" in sickness
     assert "Burrito" not in system
 
 

@@ -24,7 +24,6 @@ from cogs import announce, feeding, pictures
 from cogs.announce import BEGIN_AGAIN, BEGIN_ID, post_events
 from cogs.feeding import Feeding
 from cogs.share_links import ShareLinkResolver
-from cogs.studio import rules_text
 from db.activity import ActivityRepo, InteractionKind
 from db.beta import BetaRepo
 from db.database import Database
@@ -44,8 +43,6 @@ FORUM_ID = 10
 HOUSE_ID = 20
 TRACKS_ID = 30
 MEALTIME_ID = 50
-RULES_ID = 51
-RULES_MESSAGE_ID = 52
 QUALIFYING_ROLE = 7
 OTHER_ROLE = 8
 FIRST_USER = 1
@@ -76,21 +73,13 @@ class FakeServer:
         self.mealtime.parent_id = FORUM_ID
         self.mealtime.archived = False
         self.mealtime.send = AsyncMock()
-        self.rules_edit: Any = AsyncMock()
-        self.rules = MagicMock(spec=discord.Thread)
-        self.rules.id = RULES_ID
-        self.rules.parent_id = FORUM_ID
-        self.rules.archived = False
-        self.rules.get_partial_message.return_value = MagicMock(
-            spec=discord.PartialMessage, edit=self.rules_edit
-        )
         self.guild = MagicMock(spec=discord.Guild)
         self.guild.id = GUILD_ID
         self.channels: dict[int, MagicMock] = {HOUSE_ID: self.house}
         self.guild.get_channel_or_thread.side_effect = self.channels.get
 
     async def fetch_channel(self, channel_id: int) -> MagicMock:
-        threads = {MEALTIME_ID: self.mealtime, RULES_ID: self.rules}
+        threads = {MEALTIME_ID: self.mealtime}
         if channel_id not in threads:
             raise discord.NotFound(MagicMock(status=404), "Unknown Channel")
         return threads[channel_id]
@@ -574,13 +563,10 @@ def make_staff_context(bot: app.WispBot, server: FakeServer) -> MagicMock:
     return ctx
 
 
-async def test_food_command_saves_the_values_and_updates_the_rules_post(
+async def test_food_command_saves_the_values(
     bot: app.WispBot, server: FakeServer
 ) -> None:
     await configure(bot)
-    await bot.settings.update(
-        GUILD_ID, rules_thread_id=RULES_ID, rules_message_id=RULES_MESSAGE_ID
-    )
     ctx = make_staff_context(bot, server)
     command: Any = feeding.set_food
 
@@ -588,15 +574,6 @@ async def test_food_command_saves_the_values_and_updates_the_rules_post(
 
     settings = await bot.settings.get(GUILD_ID)
     assert (settings.viibr_meal_points, settings.suno_meal_points) == (12, 1)
-    server.rules.get_partial_message.assert_called_once_with(RULES_MESSAGE_ID)
-    roles = await bot.settings.roles(GUILD_ID)
-    assert roles
-    expected = rules_text(
-        {TrackKind.VIIBR: 12, TrackKind.SUNO: 1},
-        roles,
-        day=discord.utils.utcnow().date(),
-    )
-    assert server.rules_edit.await_args.kwargs["content"] == expected
     ctx.channel.send.assert_awaited_once()
     assert ctx.channel.send.await_args.args == (
         "♪ Food values: viibrmusic.com track 12 meal points, "

@@ -327,7 +327,7 @@ BOND_TIERS: tuple[tuple[str, int], ...] = (
 # ---
 
 NAME_MAX = 24
-# How many feeding roles a refusal and the rules post name before "or N more".
+# How many feeding roles a refusal names before "or N more".
 FEEDING_ROLES_SHOWN = 2
 # The longest reason staff can give with !wisp punish.
 PUNISH_REASON_MAX = 500

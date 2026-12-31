@@ -18,8 +18,8 @@ class Settings:
     """One guild's settings row. The guild id is the repository key, not a field.
 
     It is frozen, so the copy the repository caches can be shared safely.
-    `faq_message_ids` are the Wisp FAQ's section posts, in order; the column
-    holds them as a JSON list. `house_panel_message_id` is the pinned Poke
+    `rules_thread_id` is the old WiSP FAQ post, kept only until it is deleted
+    (`cogs.studio.delete_old_faq`). `house_panel_message_id` is the pinned Poke
     Wisp panel in Wisp's House. `status_title_message_id` is the Wisp Stats
     title post above the status card; the card is `status_message_id`, and
     the Status post's first message shows only Wisp's picture.
@@ -64,8 +64,6 @@ class Settings:
     vault_message_id: int | None = None
     jam_thread_id: int | None = None
     rules_thread_id: int | None = None
-    rules_message_id: int | None = None
-    faq_message_ids: tuple[int, ...] | None = None
     viibr_meal_points: int | None = None
     suno_meal_points: int | None = None
     frozen: bool = False
@@ -93,7 +91,7 @@ class Settings:
 
 
 _COLUMNS = tuple(field.name for field in fields(Settings))
-_ID_LISTS = frozenset({"faq_message_ids", "shop_message_ids"})
+_ID_LISTS = frozenset({"shop_message_ids"})
 _FEEDING_ROLES = "qualifying_roles"
 _STAFF_ROLES = "staff_roles"
 _ROLE_TABLES = (_FEEDING_ROLES, _STAFF_ROLES)

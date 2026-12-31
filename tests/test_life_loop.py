@@ -63,8 +63,6 @@ MEALTIME_ID = 62
 CARD_ID = 777
 VAULT_POSTED_ID = 9000
 VAULT_MESSAGE_ID = 778
-RULES_ID = 63
-RULES_MESSAGE_ID = 779
 HOUSE_URL = f"https://discord.com/channels/{GUILD_ID}/{HOUSE_ID}"
 REPOSTED_CARD_ID = 888
 TITLE_ID = 889
@@ -558,80 +556,6 @@ async def test_tick_edits_status_message(
     )
     server.status.send.assert_not_awaited()
     server.house.send.assert_not_awaited()
-
-
-async def configure_rules_post(bot: app.WispBot) -> None:
-    await configure(bot)
-    await bot.settings.update(
-        GUILD_ID, rules_thread_id=RULES_ID, rules_message_id=RULES_MESSAGE_ID
-    )
-
-
-async def test_the_first_tick_after_boot_refreshes_the_rules_post_once(
-    cog: LifeLoop, bot: app.WispBot, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    await configure_rules_post(bot)
-    await lay(bot)
-    refresh = AsyncMock()
-    monkeypatch.setattr(life_loop, "refresh_rules", refresh)
-
-    await cog.run_tick(NOW)
-    await cog.run_tick(NOW + rules.TICK_EVERY)
-
-    refresh.assert_awaited_once_with(bot, GUILD_ID)
-
-
-async def test_the_rules_post_is_refreshed_again_on_the_next_utc_day(
-    cog: LifeLoop, bot: app.WispBot, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    await configure_rules_post(bot)
-    await lay(bot)
-    refresh = AsyncMock()
-    monkeypatch.setattr(life_loop, "refresh_rules", refresh)
-    midnight = NOW.replace(hour=0, minute=0, second=0, microsecond=0)
-
-    await cog.run_tick(NOW)
-    await cog.run_tick(midnight + timedelta(days=1) - rules.TICK_EVERY)
-    await cog.run_tick(midnight + timedelta(days=1))
-
-    assert refresh.await_count == 2
-
-
-async def test_a_server_with_no_rules_post_gets_no_refresh(
-    cog: LifeLoop, bot: app.WispBot, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    await configure(bot)
-    await lay(bot)
-    refresh = AsyncMock()
-    monkeypatch.setattr(life_loop, "refresh_rules", refresh)
-
-    await cog.run_tick(NOW)
-
-    refresh.assert_not_awaited()
-
-
-async def test_a_failed_rules_refresh_is_posted_and_the_tick_goes_on(
-    cog: LifeLoop,
-    bot: app.WispBot,
-    server: FakeServer,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    await configure_rules_post(bot)
-    await lay(bot)
-    refresh = AsyncMock(side_effect=pymysql.err.OperationalError(2003, "down"))
-    monkeypatch.setattr(life_loop, "refresh_rules", refresh)
-
-    await cog.run_tick(NOW)
-
-    (report,) = house_reports(server)
-    assert report.startswith(
-        "Error in updating the WiSP FAQ rules post: OperationalError"
-    )
-    server.card_edit.assert_awaited_once()
-
-    await cog.run_tick(NOW + rules.TICK_EVERY)
-
-    refresh.assert_awaited_once()
 
 
 async def test_fed_today_counts_only_the_current_utc_day(
@@ -1177,7 +1101,7 @@ async def test_vault_failure_is_reported_without_losing_the_card(
 ) -> None:
     await configure(bot)
     await lay(bot)
-    cog._banners_refreshed.add(GUILD_ID)
+    cog._studio_tidied.add(GUILD_ID)
     server.vault.fetch_message.side_effect = discord.Forbidden(
         MagicMock(status=403), "Missing Access"
     )
@@ -2265,6 +2189,19 @@ async def test_banners_are_refreshed_once_a_run_even_before_the_first_egg(
 
     refresh.assert_awaited_once_with(bot, GUILD_ID)
     assert await bot.lives.current(GUILD_ID) is None
+
+
+async def test_the_old_faq_post_is_deleted_on_the_first_tick_of_a_run(
+    cog: LifeLoop, bot: app.WispBot, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    delete = AsyncMock()
+    monkeypatch.setattr(life_loop, "delete_old_faq", delete)
+    await configure(bot)
+
+    await cog.run_tick(NOW)
+    await cog.run_tick(NOW + rules.TICK_EVERY)
+
+    delete.assert_awaited_once_with(bot, GUILD_ID)
 
 
 async def test_a_failed_banner_refresh_is_reported_and_the_tick_goes_on(

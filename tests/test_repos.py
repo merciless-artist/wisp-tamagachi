@@ -65,45 +65,45 @@ async def test_settings_default_then_update(db: Database) -> None:
     assert await repo.get(OTHER_GUILD) == Settings()
 
 
-async def test_faq_message_ids_round_trip(db: Database) -> None:
+async def test_shop_message_ids_round_trip(db: Database) -> None:
     repo = SettingsRepo(db)
-    assert (await repo.get(GUILD)).faq_message_ids is None
+    assert (await repo.get(GUILD)).shop_message_ids is None
     big = 1_234_567_890_123_456_789
 
-    await repo.update(GUILD, faq_message_ids=(big, big + 1, 7))
-    assert (await repo.get(GUILD)).faq_message_ids == (big, big + 1, 7)
-    assert (await SettingsRepo(db).get(GUILD)).faq_message_ids == (big, big + 1, 7)
+    await repo.update(GUILD, shop_message_ids=(big, big + 1, 7))
+    assert (await repo.get(GUILD)).shop_message_ids == (big, big + 1, 7)
+    assert (await SettingsRepo(db).get(GUILD)).shop_message_ids == (big, big + 1, 7)
 
-    await repo.update(GUILD, faq_message_ids=None)
-    assert (await SettingsRepo(db).get(GUILD)).faq_message_ids is None
+    await repo.update(GUILD, shop_message_ids=None)
+    assert (await SettingsRepo(db).get(GUILD)).shop_message_ids is None
 
 
-async def test_a_long_faq_id_list_round_trips(db: Database) -> None:
+async def test_a_long_shop_id_list_round_trips(db: Database) -> None:
     repo = SettingsRepo(db)
     ids = tuple(1_234_567_890_123_456_789 + number for number in range(500))
 
-    await repo.update(GUILD, faq_message_ids=ids)
+    await repo.update(GUILD, shop_message_ids=ids)
 
-    assert (await SettingsRepo(db).get(GUILD)).faq_message_ids == ids
+    assert (await SettingsRepo(db).get(GUILD)).shop_message_ids == ids
 
 
 @pytest.mark.parametrize("stored", ["not json", "5", "null", '["a"]', "{}x"])
-async def test_unreadable_faq_message_ids_read_as_none_and_are_logged(
+async def test_unreadable_shop_message_ids_read_as_none_and_are_logged(
     db: Database, caplog: pytest.LogCaptureFixture, stored: str
 ) -> None:
     repo = SettingsRepo(db)
-    await repo.update(GUILD, house_channel_id=5, faq_message_ids=(1, 2))
+    await repo.update(GUILD, house_channel_id=5, shop_message_ids=(1, 2))
     await db.execute(
-        f"UPDATE {db.t('settings')} SET faq_message_ids = %s WHERE guild_id = %s",
+        f"UPDATE {db.t('settings')} SET shop_message_ids = %s WHERE guild_id = %s",
         (stored, GUILD),
     )
 
     with caplog.at_level(logging.ERROR, logger="wisp"):
         settings = await SettingsRepo(db).get(GUILD)
 
-    assert settings.faq_message_ids is None
+    assert settings.shop_message_ids is None
     assert settings.house_channel_id == 5
-    assert "faq_message_ids" in caplog.text
+    assert "shop_message_ids" in caplog.text
 
 
 async def test_update_rejects_unknown_field(db: Database) -> None:

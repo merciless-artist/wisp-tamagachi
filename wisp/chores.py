@@ -237,15 +237,6 @@ def next_nap_start(now: datetime) -> datetime:
     return min(start for start in _nap_starts(_midnight(now)) if start > now)
 
 
-def nap_starts_on(day: date) -> list[datetime]:
-    """His nap starts of `day` on the NAP_TIMEZONE clock, in order, as UTC moments.
-
-    As timestamps they show members the nap times of day in their own time
-    zone, right for the daylight saving of `day`.
-    """
-    return [_on_nap_clock(day, hour) for hour in sorted(NAP_LOCAL_HOURS)]
-
-
 def _on_nap_clock(day: date, hour: int) -> datetime:
     """`hour` o'clock on `day` on the NAP_TIMEZONE clock, as a UTC moment."""
     return datetime.combine(day, time(hour), _NAP_ZONE).astimezone(UTC)

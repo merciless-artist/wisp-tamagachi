@@ -30,7 +30,6 @@ from cogs.announce import (
     lay_first_egg,
     post_events,
     post_in_house,
-    show_in_thread,
     winner_text,
 )
 from cogs.assets import MOOD_GIFS
@@ -58,12 +57,7 @@ GUILD_ID = 100
 FORUM_ID = 10
 HOUSE_ID = 20
 GENERAL_ID = 21
-STATUS_ID = 60
 TRACKS_ID = 22
-BOARD_ID = 61
-STATUS_MESSAGE_ID = 777
-BOARD_MESSAGE_ID = 778
-REPOSTED_ID = 888
 NAMED = 1
 MEMBER = 2
 NAMELESS = 3
@@ -74,34 +68,14 @@ FOURTH = 4
 # ---
 
 
-class FakeThread:
-    """A Studio thread whose stored message can be edited, lost or reposted."""
-
-    def __init__(self, thread_id: int) -> None:
-        self.reposted = MagicMock(spec=discord.Message)
-        self.reposted.id = REPOSTED_ID
-        self.reposted.pin = AsyncMock()
-        self.edit: Any = AsyncMock()
-        partial = MagicMock(spec=discord.PartialMessage)
-        partial.edit = self.edit
-        self.thread = MagicMock(spec=discord.Thread)
-        self.thread.id = thread_id
-        self.thread.parent_id = FORUM_ID
-        self.thread.archived = False
-        self.thread.send = AsyncMock(return_value=self.reposted)
-        self.thread.get_partial_message.return_value = partial
-
-
 class FakeServer:
-    """A guild with Wisp's House and the Status and Vault threads."""
+    """A guild with Wisp's House and its general chat."""
 
     def __init__(self) -> None:
         self.house = MagicMock(spec=discord.TextChannel)
         self.house.send = AsyncMock()
         self.general = MagicMock(spec=discord.TextChannel)
         self.general.send = AsyncMock()
-        self.status = FakeThread(STATUS_ID)
-        self.board = FakeThread(BOARD_ID)
         self.guild = MagicMock(spec=discord.Guild)
         self.guild.id = GUILD_ID
         self.guild.get_channel_or_thread.side_effect = {
@@ -110,12 +84,6 @@ class FakeServer:
         }.get
         self.members: dict[int, MagicMock] = {}
         self.guild.get_member.side_effect = self.members.get
-
-    async def fetch_channel(self, channel_id: int) -> MagicMock:
-        threads = {STATUS_ID: self.status.thread, BOARD_ID: self.board.thread}
-        if channel_id not in threads:
-            raise discord.NotFound(MagicMock(status=404), "Unknown Channel")
-        return threads[channel_id]
 
 
 @pytest.fixture
@@ -138,7 +106,6 @@ def bot(
     wisp_bot.badges = BadgeRepo(db)
     wisp_bot.notes = NoteRepo(db)
     monkeypatch.setattr(wisp_bot, "get_guild", lambda _id: server.guild)
-    monkeypatch.setattr(wisp_bot, "fetch_channel", server.fetch_channel)
     yield wisp_bot
 
 
@@ -156,148 +123,7 @@ async def configured(bot: app.WispBot) -> None:
         GUILD_ID,
         house_channel_id=HOUSE_ID,
         studio_forum_id=FORUM_ID,
-        status_thread_id=STATUS_ID,
-        status_message_id=STATUS_MESSAGE_ID,
-        vault_thread_id=BOARD_ID,
-        vault_message_id=BOARD_MESSAGE_ID,
     )
-
-
-async def show_status(
-    bot: app.WispBot,
-    content: str = "card",
-    view: discord.ui.View | None = None,
-    image: Path | None = None,
-) -> None:
-    await show_in_thread(
-        bot,
-        GUILD_ID,
-        "status_thread_id",
-        "status_message_id",
-        content,
-        "status card",
-        view,
-        image,
-    )
-
-
-async def show_board(bot: app.WispBot, content: str = "board") -> None:
-    await show_in_thread(
-        bot,
-        GUILD_ID,
-        "vault_thread_id",
-        "vault_message_id",
-        content,
-        "ViiBR Vault card",
-    )
-
-
-def not_found() -> discord.NotFound:
-    return discord.NotFound(MagicMock(status=404), "Unknown Message")
-
-
-def forbidden() -> discord.Forbidden:
-    return discord.Forbidden(MagicMock(status=403), "Missing Access")
-
-
-# ---
-# Editing and reposting
-# ---
-
-
-async def test_stored_message_is_edited_without_pinging(
-    bot: app.WispBot, server: FakeServer
-) -> None:
-    await show_status(bot, "hello")
-
-    server.status.thread.get_partial_message.assert_called_once_with(STATUS_MESSAGE_ID)
-    server.status.edit.assert_awaited_once()
-    kwargs = server.status.edit.await_args.kwargs
-    assert kwargs["content"] == "hello"
-    assert kwargs["allowed_mentions"].to_dict() == (
-        discord.AllowedMentions.none().to_dict()
-    )
-    server.status.thread.send.assert_not_awaited()
-    server.house.send.assert_not_awaited()
-
-
-async def test_each_display_uses_its_own_thread_and_message(
-    bot: app.WispBot, server: FakeServer
-) -> None:
-    await show_board(bot, "the board")
-
-    server.board.thread.get_partial_message.assert_called_once_with(BOARD_MESSAGE_ID)
-    assert server.board.edit.await_args.kwargs["content"] == "the board"
-    server.status.edit.assert_not_awaited()
-
-
-async def test_lost_message_is_reposted_pinned_and_stored(
-    bot: app.WispBot, server: FakeServer
-) -> None:
-    server.board.edit.side_effect = not_found()
-
-    await show_board(bot, "the board")
-
-    send = server.board.thread.send
-    send.assert_awaited_once()
-    assert send.await_args.args == ("the board",)
-    assert send.await_args.kwargs["allowed_mentions"].to_dict() == (
-        discord.AllowedMentions.none().to_dict()
-    )
-    server.board.reposted.pin.assert_awaited_once()
-    settings = await bot.settings.get(GUILD_ID)
-    assert settings.vault_message_id == REPOSTED_ID
-    assert settings.status_message_id == STATUS_MESSAGE_ID
-    server.house.send.assert_not_awaited()
-
-
-async def test_no_stored_message_posts_one(
-    bot: app.WispBot, server: FakeServer
-) -> None:
-    await bot.settings.update(GUILD_ID, status_message_id=None)
-
-    await show_status(bot)
-
-    server.status.edit.assert_not_awaited()
-    server.status.thread.send.assert_awaited_once()
-    assert (await bot.settings.get(GUILD_ID)).status_message_id == REPOSTED_ID
-
-
-async def test_a_view_rides_along_on_the_edit(
-    bot: app.WispBot, server: FakeServer
-) -> None:
-    view = discord.ui.View(timeout=None)
-
-    await show_status(bot, view=view)
-
-    assert server.status.edit.await_args.kwargs["view"] is view
-
-
-async def test_a_view_rides_along_on_the_repost(
-    bot: app.WispBot, server: FakeServer
-) -> None:
-    server.status.edit.side_effect = not_found()
-    view = discord.ui.View(timeout=None)
-
-    await show_status(bot, view=view)
-
-    assert server.status.thread.send.await_args.kwargs["view"] is view
-
-
-async def test_without_a_view_the_message_keeps_its_buttons(
-    bot: app.WispBot, server: FakeServer
-) -> None:
-    await show_status(bot)
-    server.status.edit.side_effect = not_found()
-    await show_status(bot)
-
-    assert "view" not in server.status.edit.await_args.kwargs
-    assert "view" not in server.status.thread.send.await_args.kwargs
-
-
-# ---
-# Pictures
-# ---
 
 
 def picture(tmp_path: Path, name: str) -> Path:
@@ -306,266 +132,12 @@ def picture(tmp_path: Path, name: str) -> Path:
     return path
 
 
-def attached(kwargs: dict[str, Any]) -> list[str]:
-    files: list[discord.File] = kwargs.get("attachments", [])
-    for file in files:
-        file.close()
-    return [file.filename for file in files]
+def not_found() -> discord.NotFound:
+    return discord.NotFound(MagicMock(status=404), "Unknown Message")
 
 
-async def test_a_picture_is_attached_on_the_first_edit(
-    bot: app.WispBot, server: FakeServer, tmp_path: Path
-) -> None:
-    await show_status(bot, image=picture(tmp_path, "egg"))
-
-    assert attached(server.status.edit.await_args.kwargs) == ["egg.png"]
-
-
-async def test_an_unchanged_picture_is_not_uploaded_again(
-    bot: app.WispBot, server: FakeServer, tmp_path: Path
-) -> None:
-    egg = picture(tmp_path, "egg")
-    await show_status(bot, image=egg)
-    await show_status(bot, "next tick", image=egg)
-
-    first, second = server.status.edit.await_args_list
-    assert attached(first.kwargs) == ["egg.png"]
-    assert second.kwargs["content"] == "next tick"
-    assert "attachments" not in second.kwargs
-
-
-async def test_a_new_picture_replaces_the_old_one(
-    bot: app.WispBot, server: FakeServer, tmp_path: Path
-) -> None:
-    await show_status(bot, image=picture(tmp_path, "egg"))
-    await show_status(bot, image=picture(tmp_path, "baby"))
-
-    assert attached(server.status.edit.await_args.kwargs) == ["baby.png"]
-
-
-async def test_a_new_card_message_gets_the_picture_again(
-    bot: app.WispBot, server: FakeServer, tmp_path: Path
-) -> None:
-    egg = picture(tmp_path, "egg")
-    await show_status(bot, image=egg)
-    await bot.settings.update(GUILD_ID, status_message_id=STATUS_MESSAGE_ID + 1)
-
-    await show_status(bot, image=egg)
-
-    server.status.thread.get_partial_message.assert_called_with(STATUS_MESSAGE_ID + 1)
-    assert attached(server.status.edit.await_args.kwargs) == ["egg.png"]
-
-
-async def test_a_reposted_card_carries_its_picture(
-    bot: app.WispBot, server: FakeServer, tmp_path: Path
-) -> None:
-    server.status.edit.side_effect = not_found()
-
-    await show_status(bot, image=picture(tmp_path, "egg"))
-
-    art = server.status.thread.send.await_args.kwargs["file"]
-    art.close()
-    assert art.filename == "egg.png"
-
-
-def refuse_pictures(field: str) -> Any:
-    """A Discord call that refuses any picture and accepts plain text."""
-
-    def call(*_args: Any, **kwargs: Any) -> None:
-        if field in kwargs:
-            raise forbidden()
-
-    return call
-
-
-async def test_a_refused_picture_still_updates_the_card_text(
-    bot: app.WispBot, server: FakeServer, tmp_path: Path
-) -> None:
-    server.status.edit.side_effect = refuse_pictures("attachments")
-
-    await show_status(bot, "the text", image=picture(tmp_path, "egg"))
-
-    with_picture, without = server.status.edit.await_args_list
-    assert attached(with_picture.kwargs) == ["egg.png"]
-    assert without.kwargs["content"] == "the text"
-    assert "attachments" not in without.kwargs
-    (report,) = server.status.thread.send.await_args.args
-    assert report.startswith("Error in attaching the status card picture: Forbidden")
-    server.house.send.assert_not_awaited()
-
-
-async def test_a_refused_picture_is_reported_once_per_streak_and_tried_again(
-    bot: app.WispBot, server: FakeServer, tmp_path: Path
-) -> None:
-    egg = picture(tmp_path, "egg")
-    server.status.edit.side_effect = refuse_pictures("attachments")
-    await show_status(bot, image=egg)
-    await show_status(bot, image=egg)
-    assert server.status.edit.await_count == 4
-    assert server.status.thread.send.await_count == 1
-
-    server.status.edit.side_effect = None
-    await show_status(bot, image=egg)
-    assert attached(server.status.edit.await_args.kwargs) == ["egg.png"]
-    await show_status(bot, image=egg)
-    assert "attachments" not in server.status.edit.await_args.kwargs
-
-    server.status.edit.side_effect = refuse_pictures("attachments")
-    await show_status(bot, image=picture(tmp_path, "baby"))
-    assert server.status.thread.send.await_count == 2
-
-
-async def test_a_picture_failure_does_not_hide_a_card_failure(
-    bot: app.WispBot, server: FakeServer, tmp_path: Path
-) -> None:
-    server.status.edit.side_effect = refuse_pictures("attachments")
-    await show_status(bot, image=picture(tmp_path, "egg"))
-
-    server.status.edit.side_effect = forbidden()
-    await show_status(bot)
-
-    reports = [call.args[0] for call in server.status.thread.send.await_args_list]
-    assert [report.split(":")[0] for report in reports] == [
-        "Error in attaching the status card picture",
-        "Error in updating the status card",
-    ]
-
-
-async def test_a_reposted_card_whose_picture_is_refused_is_posted_as_text(
-    bot: app.WispBot, server: FakeServer, tmp_path: Path
-) -> None:
-    server.status.edit.side_effect = not_found()
-    refuse = refuse_pictures("file")
-
-    def send(*args: Any, **kwargs: Any) -> MagicMock:
-        refuse(*args, **kwargs)
-        return server.status.reposted
-
-    server.status.thread.send.side_effect = send
-
-    await show_status(bot, "the text", image=picture(tmp_path, "egg"))
-
-    sends = server.status.thread.send.await_args_list
-    sends[0].kwargs["file"].close()
-    assert sends[1].args == ("the text",)
-    assert "file" not in sends[1].kwargs
-    assert (
-        sends[2]
-        .args[0]
-        .startswith("Error in attaching the status card picture: Forbidden")
-    )
-    assert (await bot.settings.get(GUILD_ID)).status_message_id == REPOSTED_ID
-    server.status.reposted.pin.assert_awaited_once()
-
-
-async def test_without_a_picture_the_attachment_is_kept(
-    bot: app.WispBot, server: FakeServer, tmp_path: Path
-) -> None:
-    await show_status(bot, image=picture(tmp_path, "egg"))
-    await show_status(bot)
-    await show_board(bot)
-
-    assert "attachments" not in server.status.edit.await_args.kwargs
-    assert "attachments" not in server.board.edit.await_args.kwargs
-
-
-async def test_a_picture_can_be_taken_off_the_card(
-    bot: app.WispBot, server: FakeServer, tmp_path: Path
-) -> None:
-    await show_status(bot, image=picture(tmp_path, "egg"))
-    await show_in_thread(
-        bot,
-        GUILD_ID,
-        "status_thread_id",
-        "status_message_id",
-        "waiting",
-        "status card",
-        clear_image=True,
-    )
-    await show_status(bot, image=picture(tmp_path, "egg"))
-
-    first, cleared, again = server.status.edit.await_args_list
-    assert [file.filename for file in first.kwargs["attachments"]] == ["egg.png"]
-    assert cleared.kwargs["attachments"] == []
-    assert [file.filename for file in again.kwargs["attachments"]] == ["egg.png"]
-
-
-# ---
-# Failures
-# ---
-
-
-async def test_pin_failure_is_posted_in_the_thread_and_the_message_kept(
-    bot: app.WispBot, server: FakeServer
-) -> None:
-    server.board.edit.side_effect = not_found()
-    server.board.reposted.pin.side_effect = discord.Forbidden(
-        MagicMock(status=403), "Missing Permissions"
-    )
-
-    await show_board(bot)
-
-    assert (await bot.settings.get(GUILD_ID)).vault_message_id == REPOSTED_ID
-    assert server.board.thread.send.await_count == 2
-    (report,) = server.board.thread.send.await_args.args
-    assert report.startswith("Error in pinning the ViiBR Vault card: Forbidden")
-    server.house.send.assert_not_awaited()
-
-
-async def test_edit_failure_is_posted_in_the_thread_with_the_label(
-    bot: app.WispBot, server: FakeServer
-) -> None:
-    server.status.edit.side_effect = forbidden()
-
-    await show_status(bot)
-
-    server.status.thread.send.assert_awaited_once()
-    (report,) = server.status.thread.send.await_args.args
-    assert report.startswith("Error in updating the status card: Forbidden")
-    server.house.send.assert_not_awaited()
-
-
-async def test_failure_is_reported_once_per_streak(
-    bot: app.WispBot, server: FakeServer
-) -> None:
-    server.status.edit.side_effect = forbidden()
-    await show_status(bot)
-    await show_status(bot)
-    assert server.status.thread.send.await_count == 1
-
-    server.status.edit.side_effect = None
-    await show_status(bot)
-    server.status.edit.side_effect = forbidden()
-    await show_status(bot)
-
-    assert server.status.thread.send.await_count == 2
-
-
-async def test_streaks_are_tracked_per_display(
-    bot: app.WispBot, server: FakeServer
-) -> None:
-    server.status.edit.side_effect = forbidden()
-    server.board.edit.side_effect = forbidden()
-
-    await show_status(bot)
-    await show_board(bot)
-    await show_status(bot)
-    await show_board(bot)
-
-    assert server.status.thread.send.await_count == 1
-    assert server.board.thread.send.await_count == 1
-
-
-async def test_unreachable_studio_is_posted_in_the_house_not_raised(
-    bot: app.WispBot, server: FakeServer
-) -> None:
-    await bot.settings.update(GUILD_ID, studio_forum_id=None, status_thread_id=None)
-
-    await show_status(bot)
-
-    server.house.send.assert_awaited_once()
-    (report,) = server.house.send.await_args.args
-    assert report.startswith("Error in updating the status card: StudioError")
+def forbidden() -> discord.Forbidden:
+    return discord.Forbidden(MagicMock(status=403), "Missing Access")
 
 
 # ---

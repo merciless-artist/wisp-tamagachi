@@ -20,7 +20,6 @@ from wisp.chores import (
     latest_nap_start,
     message_id,
     nap_ends_at,
-    nap_starts_on,
     next_nap_start,
     next_tantrum,
     open_mess,
@@ -622,21 +621,6 @@ def test_the_next_nap_is_the_first_start_after_now(
     now: datetime, day: date, hour: int
 ) -> None:
     assert next_nap_start(now) == pacific(day, hour)
-
-
-@pytest.mark.parametrize(
-    "day",
-    [date(2026, 11, 2), date(2026, 7, 1), date(2026, 3, 8), date(2026, 11, 1)],
-)
-def test_a_days_nap_starts_are_on_the_pacific_clock(day: date) -> None:
-    assert nap_starts_on(day) == [pacific(day, hour) for hour in (7, 13, 22)]
-
-
-def test_a_days_nap_starts_follow_daylight_saving() -> None:
-    summer, winter = nap_starts_on(date(2026, 7, 1)), nap_starts_on(date(2026, 12, 1))
-
-    assert [start.hour for start in summer] == [14, 20, 5]
-    assert [start.hour for start in winter] == [15, 21, 6]
 
 
 @pytest.mark.parametrize(

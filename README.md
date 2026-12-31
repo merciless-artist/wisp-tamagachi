@@ -236,7 +236,7 @@ shows his sick picture meanwhile.
 
 While he has Monster Pox or a cold, anyone who talks to him or pokes him gets a
 reply that says plainly what he has and how many hours are left, and that
-the Wisp FAQ answers questions about his sickness. With chance
+his care manual answers questions about his sickness. With chance
 `SICK_TALK_PICTURE_CHANCE` (0.35) the reply carries a picture: his sick
 picture or `sneeze.gif` for Monster Pox, `wispsick.gif` or `sneeze.gif` for a
 cold. Otherwise it has no picture (never a mood gif while he is sick). Monster
@@ -352,8 +352,7 @@ and `mp4s/`) are not committed.
   Threads, Create Private Threads (each member's room off his House), Manage
   Threads, Pin Messages, Read Message History, Attach Files
   (event art, eating GIFs, Studio thumbnails, the status card's
-  picture, the FAQ pictures) and Embed Links (the "no u" GIF, track previews).
-  Manage Threads also lets Wisp post in the Wisp FAQ thread he locks.
+  picture) and Embed Links (the "no u" GIF, track previews).
   Manage Messages, to delete chat typed in the Status and Leaderboard posts.
   Mention @everyone in the general chat, for the new-stage posts.
   Manage Channels, to show Wisp's Studio forum as a gallery; without it
@@ -375,11 +374,11 @@ server's staff roles. Anyone else is ignored without a word. Bare `!wisp` is
 kept free for the help menu.
 
 The moody phrases are managed only with `/wispadmin moody` (see Moody
-phrases). Setup and the FAQ rebuild also work as slash commands,
-`/wispadmin setup` and `/wispadmin faq`. They do exactly what `!wisp setup` and `!wisp faq` do, but
-answer privately. Discord shows them to members with Manage Server; a server
-admin can show them to a staff role under Server Settings, Integrations. Anyone
-who is not staff gets a private "That command is for staff."
+phrases). Setup also works as a slash command, `/wispadmin setup`. It does
+exactly what `!wisp setup` does, but answers privately. Discord shows it to
+members with Manage Server; a server admin can show it to a staff role under
+Server Settings, Integrations. Anyone who is not staff gets a private "That
+command is for staff."
 
 Staff commands answer publicly in the channel they were used in; from the
 track drop the answer goes to Wisp's House. Wrong arguments get one usage
@@ -401,8 +400,7 @@ where the command was used.
 - `!wisp roles add @role [@role...]`, `!wisp roles remove @role [@role...]`
   (several roles at once, such as every Mee6 level reward from Level 5 up)
   and `!wisp roles list`
-  choose which roles can feed Wisp. Adding or removing one brings the rules
-  post at the end of the Wisp FAQ up to date, and a refusal for a missing role
+  choose which roles can feed Wisp. A refusal for a missing role
   names the server's feeding roles (up to two, then "or N more").
 - `!wisp helperrole @role` sets the helper role, pinged by the mess, tantrum
   and lights off posts (see His chores), and gives it at once to every member
@@ -419,18 +417,11 @@ where the command was used.
   choose which roles are Wisp staff. The owner or a Manage Server member adds
   the first one.
 - `!wisp food <viibr> <suno>` sets how many meal points a viibrmusic.com
-  track and a Suno track feed Wisp (0 to 50 each; leaderboard points match),
-  and updates the quick rules post at the end of the Wisp FAQ. Until staff
-  set them, the starting values in `wisp/rules.py` apply. The rules post is
-  also brought up to date on each server's first tick after a restart, so a
-  new release's rules show without a command.
+  track and a Suno track feed Wisp (0 to 50 each; leaderboard points match).
+  Until staff set them, the starting values in `wisp/rules.py` apply.
 - `!wisp polls #channel` sets the polls channel: a member's first vote in
   each poll there pays 2 WC (`POLL_VOTE_POINTS`), counted on the Leaderboard,
   for members who can feed him. Nothing is posted. `!wisp polls off` stops it.
-- `!wisp faq` (or `/wispadmin faq`) rebuilds the Wisp FAQ in place: it deletes
-  Wisp's own FAQ pictures (one per question, or one per section from before)
-  and rules post, posts them fresh and updates the table of contents. Run it
-  after the FAQ pictures change in a new release.
 - `!wisp freeze` and `!wisp unfreeze` pause and resume his meters, chores and
   age. Tracks still feed him while he is frozen.
 - `!wisp begin` does what the Begin again button does, for when no button
@@ -834,7 +825,8 @@ png, jpeg, webp and gif pictures up to 8 MB.
 
 Questions about how Wisp works: when he is not sure how something in the game
 works, or someone asks him about his sickness and he doesn't know, he points
-them to the Wisp FAQ in the Studio instead of guessing.
+them to his care manual (https://viibes.link/wisp-care-manual) instead of
+guessing.
 
 No AI provider is asked to think first, and an answer that was cut off at the
 length limit is never posted: the next provider answers instead.
@@ -942,10 +934,6 @@ shopping" (ViiBR Vault) for a few seconds; staff and bots may post there.
   Dolls and Books, and Vanity Roles. Their ids are stored in
   `settings.shop_message_ids`, and the shelves are posted again whenever that
   is not one per picture. Member chat here is deleted like on Status.
-- `📙｜WiSP FAQ (ʀᴜʟᴇꜱ | ɪɴꜰᴏ)`: a locked thread. Its first post is a table of contents
-  linking to each section's first picture, then one banner picture per
-  question, each in a message of its own, and its last post is the quick rules
-  with the current numbers.
 
 Each thread's first post carries one picture, Myra's banner for it
 (`ASSETS/wisp-studio-rooms/`), which the forum gallery shows as the thumbnail
@@ -959,9 +947,8 @@ keeps it apart from older art of the same file name (`mealtime.png`), and the
 digits change when Myra redraws a banner, so the new one is swapped in on the
 life loop's first tick after a restart, or by setup. Setup renames a
 thread whose name differs, makes the banner a first post's only picture
-(replacing what else is there), and fills a Wisp FAQ whose stored pictures are not the
-current set (46), such as an older How Wisp Works thread or the earlier
-one-picture-per-section FAQ.
+(replacing what else is there). The same first tick deletes the old WiSP FAQ
+post from a Studio that still has it.
 
 ## Errors
 
@@ -1024,15 +1011,6 @@ posts text only.
   `lunchbox_title.png`, `snack_pack_title.png`, `stats_title.png`,
   `vault_title.png`) are no
   longer used.
-- `faq/<NN>_<section>_<k>.png`, the Wisp FAQ's banner pictures, one per
-  question: `00_how_wisp_works_1`, `01_basics_1` to `_4`, `02_feeding_1` to
-  `_4`, `03_vault_1` to `_5`, `04_lunchbox_1` to `_3`, `05_bond_1` to `_3`,
-  `06_growing_1` to `_4`, `07_chores_1` to `_6`, `08_talking_1` to `_6`,
-  `09_games_1` to `_5`, `10_ending_1` to `_3`, `11_fair_1` and `_2` (46 in
-  all). These are required: without all of them the FAQ is not built and the
-  error is posted in its thread. `tools/render_faq.py` renders them all from
-  `DOCS/wisp_faq.html` (run it with a Python that has Playwright), so edit
-  the page, then render, then run `!wisp faq`.
 - `gifts/<key>.gif` or `gifts/<key>.png` (512px) for each gift, attached
   when Wisp keeps it. An animated GIF is used before a PNG. The TV changes
   with his stage, so it has one per stage instead: `gifts/tech_tv_baby.png`

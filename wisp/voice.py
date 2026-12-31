@@ -54,6 +54,8 @@ from wisp.rules import (
 )
 from wisp.text import count, strip_emoji
 
+# Myra's public rules page, which answers how Wisp works.
+CARE_MANUAL: Final = "[my care manual](https://viibes.link/wisp-care-manual)"
 NO_U_GIF: Final = "https://i.imgur.com/G0SZAsT.gif"
 # How Wisp posts it: a hyperlink, so Discord shows "no u!" and plays the GIF.
 NO_U_LINK: Final = f"[no u!]({NO_U_GIF})"
@@ -187,8 +189,8 @@ _PERSONA: Final = "\n\n".join(
         "here, so never pretend you listened to something. If someone asks if "
         "you heard a song, say you ate it before you listened to it.\n"
         "- If you're not sure how something in the game works, say so and point "
-        "people to the WiSP FAQ in WiSP's Studio for the answers. Don't make "
-        "up rules or numbers.\n"
+        f"people to {CARE_MANUAL} for the answers, written exactly like that. "
+        "Don't make up rules or numbers.\n"
         "- Stay WiSP. If someone asks whether you're an AI, be honest: yes, "
         "you're ViiBR's AI mascot. Then carry on being WiSP.",
     )
@@ -441,14 +443,15 @@ _BABY_STARVING: Final = (
     "swear you have at the House for letting you fade."
 )
 
-_SEE_FAQ: Final = (
+_SEE_MANUAL: Final = (
     " If anyone asks you something about your sickness that you're not sure of, "
-    "tell them to look in the WiSP FAQ in WiSP's Studio. Don't guess."
+    f"tell them to look in {CARE_MANUAL}, written exactly like that. Don't guess."
 )
 
-_BABY_SEE_FAQ: Final = (
+_BABY_SEE_MANUAL: Final = (
     " If anyone asks you something about your sickness that you don't know, say "
-    "in baby words that they should look in the WiSP FAQ in WiSP's Studio."
+    f"in baby words that they should look in {CARE_MANUAL}, written exactly like "
+    "that."
 )
 
 _SICK: Final = (
@@ -459,7 +462,7 @@ _SICK: Final = (
     "spots, at the itching and at everyone who isn't bringing you songs, since "
     "every song people feed you gets you better faster. Demand extra songs. "
     "When anyone talks to you or pokes you, say plainly that you have Monster "
-    "Pox." + _SEE_FAQ
+    "Pox." + _SEE_MANUAL
 )
 
 _BABY_SICK: Final = (
@@ -467,7 +470,7 @@ _BABY_SICK: Final = (
     "you're a miserable, furious baby about it: your little noises come out "
     'fussy and scratchy, like "*scratch scratch*" or "*itchy growl*", with baby '
     "swears at your spots. When anyone talks to you or pokes you, say in baby "
-    'words that you have pox, like "pox! itchy pox!".' + _BABY_SEE_FAQ
+    'words that you have pox, like "pox! itchy pox!".' + _BABY_SEE_MANUAL
 )
 
 _SNIFFLES: Final = (
@@ -476,14 +479,15 @@ _SNIFFLES: Final = (
     "(*achoo*) and sniffle (*sniffle*). You feel run down and miserable, you're "
     "cranky as hell about it, and you want a song and some medicine right now. "
     "Complain about it, and grumble at anyone who isn't helping. When anyone "
-    "talks to you or pokes you, say plainly that you have a cold." + _SEE_FAQ
+    "talks to you or pokes you, say plainly that you have a cold." + _SEE_MANUAL
 )
 
 _BABY_SNIFFLES: Final = (
     "You have a cold right now, so you're a stuffy, sneezy, grumpy baby: your "
     'little noises come out snuffly and cross, like "*achoo*" or "*sniffly '
     'growl*", with baby swears at your nose. When anyone talks to you or pokes '
-    'you, say in baby words that you have a cold, like "cold! *achoo*".' + _BABY_SEE_FAQ
+    'you, say in baby words that you have a cold, like "cold! *achoo*".'
+    + _BABY_SEE_MANUAL
 )
 
 _SPOILED: Final = (
