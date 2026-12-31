@@ -15,12 +15,11 @@ import aiohttp
 import discord
 from discord.ext import commands
 
-from cogs.announce import post_events, say_in_mealtime, show_in_thread
+from cogs.announce import post_events, say_in_mealtime
 from cogs.channels import in_channel
 from cogs.help_pings import give_on_feed
 from cogs.players import feeder_blocker, maybe_meet
 from cogs.staff import StaffContext, guild_of, is_command, reply, usage_line
-from cogs.studio import TRACK_LABELS, rules_post
 from db.activity import InteractionKind
 from db.settings import meal_points
 from wisp.bond import daily_meal_cap, meal_grant
@@ -41,6 +40,10 @@ if TYPE_CHECKING:
     from app import WispBot
 
 _NO_PING: Final = discord.AllowedMentions.none()
+_TRACK_LABELS: Final = {
+    TrackKind.VIIBR: "viibrmusic.com track",
+    TrackKind.SUNO: "Suno track",
+}
 _MOOD_EMOJIS: Final = {
     Mood.HAPPY: "wisp_happy",
     Mood.HANGRY: "wisp_hangry",
@@ -281,25 +284,6 @@ async def credit_feed(
 # ---
 
 
-async def refresh_rules(bot: "WispBot", guild_id: int) -> None:
-    """Bring the Wisp FAQ's rules post up to date with the food values and roles.
-
-    Takes no guild lock. A Discord failure is posted by `show_in_thread`, never
-    raised.
-
-    Raises:
-        pymysql.err.Error: The database failed.
-    """
-    await show_in_thread(
-        bot,
-        guild_id,
-        "rules_thread_id",
-        "rules_message_id",
-        await rules_post(bot, guild_id),
-        "WiSP FAQ rules post",
-    )
-
-
 @commands.group(
     name="roles",
     invoke_without_command=True,
@@ -326,7 +310,7 @@ def _distinct(roles: Sequence[discord.Role]) -> list[discord.Role]:
 
 @roles.command(name="add", usage="@role [@role...]", ignore_extra=False)
 async def roles_add(ctx: StaffContext, given: commands.Greedy[discord.Role]) -> None:
-    """Add qualifying roles; the rules post names the roles, so it follows."""
+    """Add one or more qualifying roles."""
     chosen = _distinct(given)
     if not chosen:
         await reply(ctx, usage_line(roles_add))
@@ -334,13 +318,12 @@ async def roles_add(ctx: StaffContext, given: commands.Greedy[discord.Role]) -> 
     guild_id = guild_of(ctx).id
     for role in chosen:
         await ctx.bot.settings.add_role(guild_id, role.id)
-    await refresh_rules(ctx.bot, guild_id)
     await reply(ctx, f"♪ {_named(chosen)} can now feed WiSP.")
 
 
 @roles.command(name="remove", usage="@role [@role...]", ignore_extra=False)
 async def roles_remove(ctx: StaffContext, given: commands.Greedy[discord.Role]) -> None:
-    """Remove one or more qualifying roles; the rules post follows."""
+    """Remove one or more qualifying roles."""
     chosen = _distinct(given)
     if not chosen:
         await reply(ctx, usage_line(roles_remove))
@@ -348,7 +331,6 @@ async def roles_remove(ctx: StaffContext, given: commands.Greedy[discord.Role]) 
     guild_id = guild_of(ctx).id
     for role in chosen:
         await ctx.bot.settings.remove_role(guild_id, role.id)
-    await refresh_rules(ctx.bot, guild_id)
     verb = "feeds" if len(chosen) == 1 else "feed"
     await reply(ctx, f"♪ {_named(chosen)} no longer {verb} WiSP.")
 
@@ -374,15 +356,14 @@ async def set_food(
     viibr: commands.Range[int, 0, MEAL_POINTS_MAX],
     suno: commands.Range[int, 0, MEAL_POINTS_MAX],
 ) -> None:
-    """Save both food values and update the Wisp FAQ's rules post to match."""
+    """Save both food values."""
     bot = ctx.bot
     guild_id = guild_of(ctx).id
     await bot.settings.update(guild_id, viibr_meal_points=viibr, suno_meal_points=suno)
-    await refresh_rules(bot, guild_id)
     await reply(
         ctx,
-        f"♪ Food values: {TRACK_LABELS[TrackKind.VIIBR]} "
-        f"{count(viibr, 'meal point')}, {TRACK_LABELS[TrackKind.SUNO]} "
+        f"♪ Food values: {_TRACK_LABELS[TrackKind.VIIBR]} "
+        f"{count(viibr, 'meal point')}, {_TRACK_LABELS[TrackKind.SUNO]} "
         f"{count(suno, 'meal point')}.",
     )
 

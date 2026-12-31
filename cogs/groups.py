@@ -1,7 +1,7 @@
 """The slash command groups the cogs attach their commands to.
 
-`wisp` is the members' group. `wispadmin` holds the slash forms of
-`!wisp setup` and `!wisp faq`, and `moody` under it the moody phrases; every
+`wisp` is the members' group. `wispadmin` holds the slash form of
+`!wisp setup`, and `moody` under it the moody phrases; every
 other staff command is typed.
 """
 

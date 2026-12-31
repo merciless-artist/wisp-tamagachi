@@ -3,9 +3,8 @@
 import asyncio
 import hashlib
 import logging
-from collections.abc import Awaitable, Callable, Collection, Mapping
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from datetime import date, timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, Final
 from urllib.parse import urlsplit
@@ -17,27 +16,16 @@ from discord.ext import commands
 from cogs.assets import ASSETS_DIR, BANNERS
 from cogs.badges import ensure_badge_roles
 from cogs.channels import where_of
-from cogs.faq import FAQ_PICTURE_COUNT, fill_faq
 from cogs.groups import MENU, wispadmin
 from cogs.launch_check import launch_line, song_lines
 from cogs.pictures import Picture, art_kwargs, life_image
 from cogs.rooms import RoomError, ensure_rooms
 from cogs.speech import care_view
 from cogs.staff import StaffContext, guild_of, refused, reply, usage_line
-from db.settings import Settings, meal_points
+from db.settings import Settings
 from wisp import rules
-from wisp.chores import nap_starts_on
 from wisp.life import Life, is_over
-from wisp.links import TrackKind
-from wisp.text import (
-    MESSAGE_LIMIT,
-    SEPARATOR,
-    any_role,
-    count,
-    frame_of,
-    text_length,
-    timestamp,
-)
+from wisp.text import MESSAGE_LIMIT, text_length
 
 if TYPE_CHECKING:
     from app import WispBot
@@ -88,156 +76,9 @@ _CANNOT_PING: Final = (
     "・WiSP can't ping {role} yet. Turn on 'Allow anyone to @mention this role' "
     "for it, or give WiSP Mention Everyone in his House."
 )
-TRACK_LABELS: dict[TrackKind, str] = {
-    TrackKind.VIIBR: "viibrmusic.com track",
-    TrackKind.SUNO: "Suno track",
-}
-
-# ---
-# Rules post text
-# ---
-
-
-def _ban_line() -> str:
-    steps = [
-        "permanently" if length is None else count(length // timedelta(days=1), "day")
-        for length in rules.BAN_LADDER
-    ]
-    return f"・Offenses: banned {', then '.join(steps)}"
-
-
-def rules_text(
-    meal_values: Mapping[TrackKind, int],
-    feeding_roles: Collection[int] = (),
-    *,
-    day: date,
-    divider: str = SEPARATOR,
-) -> str:
-    """Return the Wisp FAQ's rules post, the live text after its pictures.
-
-    The meal points are the guild's effective values and `feeding_roles` the
-    roles that can feed Wisp, named as mentions (the post pings nobody);
-    every other number is taken from the rules. The nap times are his naps
-    on `day`, as timestamps. `divider` is the line under the opening lines.
-    """
-    feeders = any_role(feeding_roles, rules.FEEDING_ROLES_SHOWN) or (
-        "a role that can feed WiSP"
-    )
-    meals = [
-        f"・{TRACK_LABELS[kind]}: {count(points, 'meal point')}"
-        for kind, points in meal_values.items()
-    ]
-    (first_name, _), *later_tiers = rules.BOND_TIERS
-    tiers = ", ".join(
-        [first_name, *(f"{name} {needed}" for name, needed in later_tiers)]
-    )
-    daily_cap = rules.DAILY_MEAL_CAP
-    sick_cap = rules.DAILY_MEAL_CAP + rules.SICK_EXTRA_MEAL_CAP
-    sick_hours = rules.SICK_FOR // timedelta(hours=1)
-    pox_minutes = rules.POX_HEALED_PER_MEAL_POINT // timedelta(minutes=1)
-    health_hours = rules.HEALTH_STRETCH // timedelta(hours=1)
-    chat_points = f"{rules.CHAT_POINTS} WC"
-    rockstar_days = rules.ROCKSTAR_WELLBEING_FOR // timedelta(days=1)
-    nap_times = ", ".join(timestamp(start) for start in nap_starts_on(day))
-    return "\n".join(
-        [
-            "♪ Quick rules (current numbers)",
-            "One WiSP per server: share music and he grows.",
-            divider,
-            "Who can feed him and earn WC",
-            f"・Anyone with {feeders} who opened /wisp board",
-            "",
-            "What counts",
-            "・Links in the track drop:",
-            *meals,
-            "・Each link feeds him once, for WC. " f"Up to {daily_cap} a day",
-            "",
-            "His meters",
-            "・Health: tracks, cleanups. A track fills more when fewer feed. "
-            f"{health_hours} h with no track costs "
-            f"{rules.HEALTH_PENALTY:g}. Hangry when low, dies at 0",
-            f"・Wellbeing: chats ({rules.CHAT_CREDITS_PER_DAY} a day), pokes "
-            f"({rules.POKE_CREDITS_PER_DAY} a day), duels "
-            f"({rules.PLAYS_PER_DAY} a day), snacks, gifts. Low is lonely, "
-            f"never hurt. Rockstar: {rules.ROCKSTAR_WELLBEING} for "
-            f"{rockstar_days} days",
-            "",
-            "Chores",
-            "・First press wins WC",
-            f"・Clean up his mess in {_short_span(rules.MESS_LEFT_FOR)} or he "
-            "catches a cold; "
-            f"medicine ({rules.MEDICINE_COST} WC) cures it",
-            f"・Scold a tantrum in {_short_span(rules.TANTRUM_WINDOW)} or "
-            "Wellbeing drops "
-            f"{rules.TANTRUM_WELLBEING_PENALTY:g}",
-            f"・Lights off at naps ({nap_times}) in "
-            f"{_short_span(rules.LIGHTS_WINDOW)} "
-            f"or Wellbeing drops {rules.LIGHTS_WELLBEING_PENALTY:g}",
-            "",
-            "Your bond",
-            "・Tracks, games, snacks, gifts build it",
-            f"・After {count(rules.MEET_AFTER_DAYS, 'different day')}, "
-            "he learns your name",
-            f"・Tiers: {tiers}",
-            "",
-            "The ViiBR Vault",
-            "・/wisp vault spends WC on snacks and gifts",
-            f"・Gifts cost {rules.GIFT_COST} WC and he might not keep "
-            "them. Each stage has its own",
-            f"・He keeps {rules.GIFTS_KEPT_PER_DAY} a day: "
-            f"{rules.BOND_PER_KEPT_GIFT} bond each, "
-            f"+{rules.COLLECTION_BOND_BONUS} for a full set. New Wisps start over",
-            "・/wisp snackpack: your snacks and keepsakes. /wisp lunchbox: his "
-            "favorites and gifts",
-            "",
-            "His life",
-            f"・Old Fogey at day {rules.OLD_FOGEY_AT_DAY}, passes on at day "
-            f"{rules.FAREWELL_AT_DAY}; his coal is a new egg, "
-            f"{rules.COAL_EGG_FOOD} of {rules.EGG_FOOD_NEEDED} fed",
-            f"・That life's top {count(rules.LAST_EMBER_GIFTS, 'sharer')} get his "
-            "Last Ember, unless he was neglected",
-            "・New WiSP: WC and snacks reset",
-            f"・Once, as a Baby or Child: Monster Pox, {sick_hours} h max, "
-            f"{pox_minutes} min off per meal point. He can't die, tracks count up "
-            f"to {sick_cap} a day",
-            "",
-            "Talking to WiSP",
-            "・Mention or reply to him in WiSP's House. Talking earns no bond",
-            f"・First chat or poke each day earns {chat_points}",
-            "",
-            "Fair play",
-            "・No fake links; staff strip WC. Names max " f"{rules.NAME_MAX} chars",
-            f"{_ban_line()}",
-        ]
-    )
-
-
 # ---
 # Studio threads
 # ---
-
-
-def _short_span(length: timedelta) -> str:
-    """A chore's window for the rules post: "4 h" in whole hours, else "55 min"."""
-    minutes = length // timedelta(minutes=1)
-    return f"{minutes // 60} h" if minutes % 60 == 0 else f"{minutes} min"
-
-
-async def rules_post(bot: "WispBot", guild_id: int) -> str:
-    """The Wisp FAQ's rules post with the guild's own food values and roles,
-    and today's (UTC) nap times.
-
-    The divider is the house style's footer bar, unless that takes the post
-    over one message: then it is a blank line. The bar is five app emojis,
-    about 150 characters, which a long post may have no room for.
-    """
-    values = meal_points(await bot.settings.get(guild_id))
-    roles = await bot.settings.roles(guild_id)
-    day = discord.utils.utcnow().date()
-    framed = rules_text(values, roles, day=day, divider=frame_of(bot.emoji).divider)
-    if text_length(framed) <= MESSAGE_LIMIT:
-        return framed
-    return rules_text(values, roles, day=day, divider="")
 
 
 @dataclass(frozen=True)
@@ -265,7 +106,6 @@ class StudioThread:
     title: str
     content: str
     message_attr: str | None = None
-    locked: bool = False
     image: str | None = None
     pinned_post: bool = False
     pin_card: bool = True
@@ -338,14 +178,6 @@ STUDIO_THREADS: tuple[StudioThread, ...] = (
         image=f"{BANNERS}/gallery.png",
     ),
     StudioThread(
-        "rules_thread_id",
-        "📙｜WiSP FAQ (ʀᴜʟᴇꜱ | ɪɴꜰᴏ)",
-        "WiSP FAQ",
-        "Loading the FAQ...",
-        locked=True,
-        image=f"{BANNERS}/faq.png",
-    ),
-    StudioThread(
         "shop_thread_id",
         "🛍️ | ViiBR VAULT (ꜱʜᴏᴘ ꜰᴏʀ ᴛᴏʏꜱ | ꜱɴᴀᴄᴋꜱ | ᴇɴᴛᴇʀᴛᴀɪɴᴍᴇɴᴛ)",
         "ViiBR Vault",
@@ -355,7 +187,6 @@ STUDIO_THREADS: tuple[StudioThread, ...] = (
 )
 
 _THREAD_ATTRS = frozenset(spec.attr for spec in STUDIO_THREADS)
-_FAQ_ATTR: Final = "rules_thread_id"
 _SHOP_ATTR: Final = "shop_thread_id"
 _studio_locks: dict[int, asyncio.Lock] = {}
 
@@ -486,7 +317,7 @@ async def _finish_thread(
     spec: StudioThread,
     message_id: int | None,
 ) -> None:
-    """Name the thread, lock or unlock it and pin or unpin the post as its spec
+    """Name the thread, unlock it and pin or unpin the post as its spec
     says, give the first post its banner, pin the card if it should be.
 
     Whatever is already done is skipped. A failed step is posted in the thread
@@ -498,12 +329,13 @@ async def _finish_thread(
             await thread.edit(name=spec.name)
         except discord.HTTPException as error:
             await bot.report_error(guild, f"renaming {spec.title}", error, where=thread)
-    if thread.locked != spec.locked:
-        step = "locking" if spec.locked else "unlocking"
+    if thread.locked:
         try:
-            await thread.edit(locked=spec.locked)
+            await thread.edit(locked=False)
         except discord.HTTPException as error:
-            await bot.report_error(guild, f"{step} {spec.title}", error, where=thread)
+            await bot.report_error(
+                guild, f"unlocking {spec.title}", error, where=thread
+            )
     if thread.flags.pinned != spec.pinned_post:
         step = "pinning" if spec.pinned_post else "unpinning"
         try:
@@ -534,10 +366,9 @@ async def _set_banner(
 
     A post that already has just the banner, by upload name, and says its
     spec's text is left alone; otherwise its attachments, such as Wisp's older
-    art, are replaced and its text is brought up to date. The FAQ's text is
-    its table of contents, so it is never touched. A forum thread's first post
-    has the thread's id. A post that is gone, or a banner that is missing, is
-    left alone. The file is closed once the edit is done or failed.
+    art, are replaced and its text is brought up to date. A forum thread's
+    first post has the thread's id. A post that is gone, or a banner that is
+    missing, is left alone. The file is closed once the edit is done or failed.
     """
     path = _banner(spec)
     if path is None:
@@ -545,13 +376,12 @@ async def _set_banner(
     try:
         starter = await thread.fetch_message(thread.id)
         have = [attachment.filename for attachment in starter.attachments]
-        content = starter.content if spec.attr == _FAQ_ATTR else spec.content
-        if have == [_upload_name(path)] and starter.content == content:
+        if have == [_upload_name(path)] and starter.content == spec.content:
             return
         banner = _banner_file(path)
         try:
             await starter.edit(
-                content=content, attachments=[banner], allowed_mentions=_NO_PING
+                content=spec.content, attachments=[banner], allowed_mentions=_NO_PING
             )
         finally:
             banner.close()
@@ -563,34 +393,19 @@ async def _set_banner(
         )
 
 
-async def _build_faq(
-    bot: "WispBot", guild: discord.Guild, thread: discord.Thread
-) -> None:
-    """Fill the Wisp FAQ thread; a failure is posted in it."""
-    rules = await rules_post(bot, guild.id)
-    try:
-        await fill_faq(bot, guild.id, thread, rules)
-    except (discord.HTTPException, OSError) as error:
-        await bot.report_error(guild, "building the WiSP FAQ", error, where=thread)
-
-
 async def ensure_studio(bot: "WispBot", guild_id: int) -> Settings:
     """Create any Studio thread that is missing and return the guild's settings.
 
     The forum is set to show as a list when it does not already. Threads
     that already exist are left alone apart from reopening an archived
     one, renaming one whose name has changed, making the banner a first
-    post's only picture, locking or unlocking it as its spec says and
-    finishing any pin that is still missing. Only the FAQ is locked: a locked
-    post's buttons and menus don't work for members. Threads that were stored
-    but have been deleted are recreated, and Wisp's House is told about them.
-    The Wisp FAQ is filled when its thread is new or does not have one stored
-    post per picture: a How Wisp Works thread
-    from before the FAQ, a build that stopped part way or a release with a
-    different set of pictures (such as one picture per section). A new ViiBR
-    Vault thread forgets the shelves stored for the old one, so the life loop
-    posts them in it (`cogs.shop.ensure_shelves`). The old Interaction post
-    is closed the first time (`_retire_interaction`).
+    post's only picture, unlocking it and finishing any pin that is still
+    missing. None is locked: a locked post's buttons and menus don't work for
+    members. Threads that were stored but have been deleted are recreated, and
+    Wisp's House is told about them. A new ViiBR Vault thread forgets the shelves
+    stored for the old one, so the life loop posts them in it
+    (`cogs.shop.ensure_shelves`). The old Interaction post is closed the first time
+    (`_retire_interaction`).
 
     Raises:
         StudioError: The Studio forum is not set or is not a forum.
@@ -603,7 +418,6 @@ async def ensure_studio(bot: "WispBot", guild_id: int) -> Settings:
             await _retire_interaction(bot, forum, settings.interaction_thread_id)
             await bot.settings.update(guild_id, interaction_thread_id=None)
         recreated: list[str] = []
-        threads: dict[str, discord.Thread] = {}
         created: set[str] = set()
         for spec in STUDIO_THREADS:
             stored: int | None = getattr(settings, spec.attr)
@@ -619,10 +433,6 @@ async def ensure_studio(bot: "WispBot", guild_id: int) -> Settings:
                     getattr(settings, spec.message_attr) if spec.message_attr else None
                 )
             await _finish_thread(bot, forum.guild, thread, spec, message_id)
-            threads[spec.attr] = thread
-        stored_pictures = len(settings.faq_message_ids or ())
-        if _FAQ_ATTR in created or stored_pictures != FAQ_PICTURE_COUNT:
-            await _build_faq(bot, forum.guild, threads[_FAQ_ATTR])
         if _SHOP_ATTR in created:
             await bot.settings.update(guild_id, shop_message_ids=None)
         settings = await bot.settings.get(guild_id)
@@ -651,6 +461,36 @@ async def refresh_banners(bot: "WispBot", guild_id: int) -> None:
             )
             if thread is not None:
                 await _set_banner(bot, guild, thread, spec)
+
+
+async def delete_old_faq(bot: "WispBot", guild_id: int) -> None:
+    """Delete the WiSP FAQ post, which Myra took out of the Studio on 2026-12-31.
+
+    A post that is already gone is only forgotten. One Discord won't delete is
+    reported there and remembered, so the next run tries again.
+    """
+    guild = bot.get_guild(guild_id)
+    if guild is None:
+        return
+    async with _studio_locks.setdefault(guild_id, asyncio.Lock()):
+        settings = await bot.settings.get(guild_id)
+        if settings.rules_thread_id is None:
+            return
+        thread: discord.Thread | None = None
+        try:
+            thread = await _open_thread(
+                bot, settings.studio_forum_id, settings.rules_thread_id
+            )
+            if thread is not None:
+                await thread.delete()
+        except discord.NotFound:
+            pass
+        except discord.HTTPException as error:
+            await bot.report_error(
+                guild, "deleting the old WiSP FAQ post", error, where=thread
+            )
+            return
+        await bot.settings.update(guild_id, rules_thread_id=None)
 
 
 def _thread_list(titles: list[str]) -> str:
@@ -840,7 +680,7 @@ async def refresh_house_panel(bot: "WispBot", guild_id: int, life: Life) -> None
 
 
 # ---
-# Setup and FAQ, shared by both ways staff run them
+# Setup, shared by both ways staff run them
 # ---
 
 _PIN_MESSAGES: Final = discord.Permissions(1 << 51)
@@ -1022,22 +862,6 @@ async def _lockers_line(
     return f"・New storage lockers: {made}"
 
 
-async def rebuild(bot: "WispBot", guild_id: int) -> str:
-    """Delete Wisp's own FAQ posts and post them fresh with a new contents list.
-
-    Staff use it after the FAQ pictures change. A Discord failure is raised to
-    the command's error handler. Returns the answer for staff.
-    """
-    try:
-        thread = await studio_thread(bot, guild_id, _FAQ_ATTR)
-    except StudioError as error:
-        return str(error)
-    async with _studio_locks.setdefault(guild_id, asyncio.Lock()):
-        rules = await rules_post(bot, guild_id)
-        await fill_faq(bot, guild_id, thread, rules)
-    return "♪ The WiSP FAQ is rebuilt."
-
-
 @wispadmin.command(
     name="setup", description="Set WiSP's channels, Studio and badge roles."
 )
@@ -1070,16 +894,6 @@ async def setup_slash(
     await interaction.followup.send(text, ephemeral=True, allowed_mentions=_NO_PING)
 
 
-@wispadmin.command(name="faq", description="Rebuild the WiSP FAQ thread.")
-async def faq_slash(interaction: discord.Interaction["WispBot"]) -> None:
-    """The slash form of `!wisp faq`, answered privately."""
-    if await refused(interaction) or interaction.guild_id is None:
-        return
-    await interaction.response.defer(ephemeral=True)
-    text = await rebuild(interaction.client, interaction.guild_id)
-    await interaction.followup.send(text, ephemeral=True, allowed_mentions=_NO_PING)
-
-
 # ---
 # Staff commands
 # ---
@@ -1098,12 +912,6 @@ async def setup_studio(
         ctx.bot, guild_of(ctx), house, studio, tracks, ctx.channel, general=general
     )
     await reply(ctx, answer)
-
-
-@commands.command(name="faq")
-async def rebuild_faq(ctx: StaffContext) -> None:
-    """Rebuild the Wisp FAQ after its pictures change."""
-    await reply(ctx, await rebuild(ctx.bot, guild_of(ctx).id))
 
 
 @commands.command(name="freeze")
@@ -1239,5 +1047,5 @@ async def say_as_wisp(
 
 async def setup(bot: "WispBot") -> None:
     """Load the Studio staff commands."""
-    for command in (setup_studio, rebuild_faq, freeze, unfreeze, song, say_as_wisp):
+    for command in (setup_studio, freeze, unfreeze, song, say_as_wisp):
         bot.add_command(command)

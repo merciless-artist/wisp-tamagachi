@@ -2,10 +2,8 @@
 
 import asyncio
 import hashlib
-import io
 import re
 from collections.abc import Iterator
-from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 from unittest import mock
@@ -17,7 +15,7 @@ from discord import app_commands
 from discord.ext import commands
 
 import app
-from cogs import faq, feeding, groups, pictures, studio
+from cogs import feeding, groups, pictures, studio
 from cogs.assets import ASSETS_DIR as REAL_ASSETS_DIR
 from cogs.speech import FEED_ID, PLAY_ID, POKE_ID, VAULT_ID, poke_view
 from cogs.studio import (
@@ -25,7 +23,6 @@ from cogs.studio import (
     StudioError,
     ensure_studio,
     missing_house_permissions,
-    rules_text,
     studio_thread,
 )
 from db.badges import BadgeRepo
@@ -35,13 +32,9 @@ from db.moody import MoodyRepo
 from db.players import PlayerRepo
 from db.settings import SettingsRepo
 from db.story import LifeStoryRepo
-from wisp import chores, rules
 from wisp.life import new_egg
-from wisp.links import TrackKind
-from wisp.text import MESSAGE_LIMIT, SEPARATOR, frame_of, text_length, timestamp
 
 # A day after daylight saving ended: Pacific is UTC-8.
-RULES_DAY = date(2026, 11, 2)
 GUILD_ID = 100
 FORUM_ID = 10
 OTHER_FORUM_ID = 11
@@ -55,11 +48,10 @@ VAULT = "🏆 | LEADERBOARD (ᴡʜᴏ ɪꜱ ᴡɪɴɴɪɴɢ)"
 HALL = "🌟 | HALL OF FAME (ᴀʟʟ ᴛɪᴍᴇ ʟᴇɢᴇɴᴅꜱ)"
 OLD_VAULT = "🔒| The ViiBR Vault"
 JAM = "⚡｜JAM SPACE (ᴡiꜱᴘ'ꜱ ᴍᴜꜱɪᴄ)"
-FAQ = "📙｜WiSP FAQ (ʀᴜʟᴇꜱ | ɪɴꜰᴏ)"
 SHOP = "🛍️ | ViiBR VAULT (ꜱʜᴏᴘ ꜰᴏʀ ᴛᴏʏꜱ | ꜱɴᴀᴄᴋꜱ | ᴇɴᴛᴇʀᴛᴀɪɴᴍᴇɴᴛ)"
 INTERACTION = "🕹️ | INTERACT (ᴘᴏᴋᴇ | ᴘʟᴀʏ | ꜱɴᴀᴄᴋꜱ | ʟᴜɴᴄʜʙᴏx)"
 GALLERY = "🎨 | GALLERY (ᴡiꜱᴘ'ꜱ ᴅʀᴀᴡɪɴɢꜱ)"
-THREAD_NAMES = (STATUS, MEALTIME, VAULT, HALL, JAM, GALLERY, FAQ, SHOP)
+THREAD_NAMES = (STATUS, MEALTIME, VAULT, HALL, JAM, GALLERY, SHOP)
 THREAD_TITLES = (
     "Status",
     "Mealtime",
@@ -67,7 +59,6 @@ THREAD_TITLES = (
     "Hall of Fame",
     "Jam Space",
     "Gallery",
-    "WiSP FAQ",
     "ViiBR Vault",
 )
 OLD_NAMES = (
@@ -77,7 +68,6 @@ OLD_NAMES = (
     "Hall of Fame",
     "The Jam Space",
     "Gallery",
-    "How WiSP Works",
     "Shop",
 )
 BANNERS = {
@@ -86,7 +76,6 @@ BANNERS = {
     HALL: "wisp-studio-rooms/halloffame.png",
     JAM: "wisp-studio-rooms/jamspace.png",
     GALLERY: "wisp-studio-rooms/gallery.png",
-    FAQ: "wisp-studio-rooms/faq.png",
     SHOP: "wisp-studio-rooms/viibrvault.png",
 }
 STAND_IN_DIGEST = hashlib.sha256(b"png").hexdigest()[:8]
@@ -97,90 +86,6 @@ UPLOADED = {
 }
 """Each post's banner as Discord names it. The Status post's follows
 his stage, so his card shows it."""
-FAQ_PICTURES = (
-    "00_how_wisp_works_1.png",
-    "01_basics_1.png",
-    "01_basics_2.png",
-    "01_basics_3.png",
-    "01_basics_4.png",
-    "02_feeding_1.png",
-    "02_feeding_2.png",
-    "02_feeding_3.png",
-    "02_feeding_4.png",
-    "03_vault_1.png",
-    "03_vault_2.png",
-    "03_vault_3.png",
-    "03_vault_4.png",
-    "03_vault_5.png",
-    "04_lunchbox_1.png",
-    "04_lunchbox_2.png",
-    "04_lunchbox_3.png",
-    "05_bond_1.png",
-    "05_bond_2.png",
-    "05_bond_3.png",
-    "06_growing_1.png",
-    "06_growing_2.png",
-    "06_growing_3.png",
-    "06_growing_4.png",
-    "07_chores_1.png",
-    "07_chores_2.png",
-    "07_chores_3.png",
-    "07_chores_4.png",
-    "07_chores_5.png",
-    "07_chores_6.png",
-    "08_talking_1.png",
-    "08_talking_2.png",
-    "08_talking_3.png",
-    "08_talking_4.png",
-    "08_talking_5.png",
-    "08_talking_6.png",
-    "08_talking_7.png",
-    "09_games_1.png",
-    "09_games_2.png",
-    "09_games_3.png",
-    "09_games_4.png",
-    "09_games_5.png",
-    "09_games_6.png",
-    "09_games_7.png",
-    "10_cards_1.png",
-    "10_cards_2.png",
-    "10_cards_3.png",
-    "10_cards_4.png",
-    "11_ending_1.png",
-    "11_ending_2.png",
-    "11_ending_3.png",
-    "12_fair_1.png",
-    "12_fair_2.png",
-)
-FAQ_SECTION_SIZES = (1, 4, 4, 5, 3, 3, 4, 6, 7, 7, 4, 3, 2)
-OLD_FAQ_PICTURES = (
-    "00_how_wisp_works.png",
-    "01_the_basics.png",
-    "02_feeding_him.png",
-    "03_vault_and_snack_pack.png",
-    "04_lunchbox_and_gifts.png",
-    "05_your_bond.png",
-    "06_growing_up.png",
-    "07_talking_to_him.png",
-    "08_games.png",
-    "09_end_of_a_life.png",
-    "10_fair_play.png",
-)
-FAQ_TITLES = (
-    "How WiSP Works",
-    "The Basics",
-    "Feeding Him",
-    "The ViiBR Vault and Your Snack Pack",
-    "WiSP's Lunchbox and Gifts",
-    "Your Bond",
-    "Growing Up",
-    "Chores, Colds and Medicine",
-    "Talking to Him",
-    "Games",
-    "ViiBeeZ Cards",
-    "The End of a Life",
-    "Fair Play",
-)
 EMOJI = "[🀀-🿿☀-♩♫-➿️]"
 NO_PING = discord.AllowedMentions.none().to_dict()
 THREAD_ATTRS = (
@@ -190,7 +95,6 @@ THREAD_ATTRS = (
     "hall_thread_id",
     "jam_thread_id",
     "gallery_thread_id",
-    "rules_thread_id",
     "shop_thread_id",
 )
 
@@ -413,11 +317,6 @@ class FakeServer:
         return match
 
 
-def today() -> date:
-    """Today in UTC: the day whose nap times the bot's rules post shows."""
-    return discord.utils.utcnow().date()
-
-
 class FakeAttachment(str):
     """An uploaded file as a starter post holds it: equal to its name, as tests
     compare it, with Discord's `filename` the code reads."""
@@ -477,13 +376,8 @@ def add_thumbnails(art_dir: Path) -> None:
 
 @pytest.fixture(autouse=True)
 def art_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """An ASSETS folder with only stand-in FAQ pictures, so no real art is sent."""
-    faq_pictures = tmp_path / "faq"
-    faq_pictures.mkdir()
-    for name in FAQ_PICTURES:
-        (faq_pictures / name).write_bytes(b"png")
+    """An empty ASSETS folder, so no real art is sent."""
     monkeypatch.setattr(studio, "ASSETS_DIR", tmp_path)
-    monkeypatch.setattr(faq, "ASSETS_DIR", tmp_path)
     monkeypatch.setattr(pictures, "ASSETS_DIR", tmp_path)
     return tmp_path
 
@@ -571,7 +465,7 @@ def sent_text(ctx: MagicMock) -> str:
 # ---
 
 
-async def test_setup_creates_eight_threads_with_the_vault(
+async def test_setup_creates_seven_threads_with_the_vault(
     bot: app.WispBot, server: FakeServer
 ) -> None:
     ctx = await run_setup(bot, server)
@@ -586,15 +480,13 @@ async def test_setup_creates_eight_threads_with_the_vault(
 
     status = server.thread_named(STATUS)
     vault = server.thread_named(VAULT)
-    rules_thread = server.thread_named(FAQ)
     assert settings.status_message_id == server.messages[status.id].id
     assert settings.vault_message_id == server.messages[vault.id].id
     server.messages[status.id].pin.assert_awaited_once()
-    for name in (VAULT, MEALTIME, JAM, FAQ, SHOP):
+    for name in (VAULT, MEALTIME, JAM, SHOP):
         thread = server.thread_named(name)
         server.messages[thread.id].pin.assert_not_awaited()
 
-    rules_thread.edit.assert_awaited_once_with(locked=True)
     for thread in server.threads.values():
         assert thread.create_kwargs == {"auto_archive_duration": 10080}
 
@@ -701,19 +593,6 @@ async def test_an_old_interaction_post_that_cannot_be_closed_is_reported_once(
         "Error in closing the old Interaction post: Forbidden"
     )
     assert settings.interaction_thread_id is None
-
-
-async def test_a_new_rules_post_shows_the_current_food_values(
-    bot: app.WispBot, server: FakeServer
-) -> None:
-    await bot.settings.update(GUILD_ID, viibr_meal_points=12)
-
-    await run_setup(bot, server)
-
-    *_sections, rules_post = server.live_posts(server.thread_named(FAQ))
-    assert rules_post.content == rules_text(
-        {TrackKind.VIIBR: 12, TrackKind.SUNO: 1}, day=today()
-    )
 
 
 async def test_new_threads_carry_their_thumbnails(
@@ -900,8 +779,7 @@ async def test_setup_is_idempotent(bot: app.WispBot, server: FakeServer) -> None
 
     assert server.created_names == list(THREAD_NAMES)
     assert await bot.settings.get(GUILD_ID) == first
-    assert "Studio threads: all eight already exist" in sent_text(ctx)
-    assert server.thread_named(FAQ).edit.await_count == 1
+    assert "Studio threads: all seven already exist" in sent_text(ctx)
     assert server.messages[server.thread_named(STATUS).id].pin.await_count == 1
     assert house_posts(server) == []
 
@@ -1199,43 +1077,6 @@ async def test_pin_failure_is_posted_in_its_thread_and_setup_carries_on(
     assert house_posts(server) == []
 
 
-async def test_lock_failure_is_posted_in_its_thread_and_setup_carries_on(
-    bot: app.WispBot, server: FakeServer
-) -> None:
-    original = server.forum.create_thread.side_effect
-
-    def failing_lock(**kwargs: Any) -> discord.channel.ThreadWithMessage:
-        created: discord.channel.ThreadWithMessage = original(**kwargs)
-        if kwargs["name"] == FAQ:
-            server.threads[created.thread.id].edit.side_effect = discord.Forbidden(
-                MagicMock(status=403), "Missing Permissions"
-            )
-        return created
-
-    server.forum.create_thread.side_effect = failing_lock
-
-    await run_setup(bot, server)
-
-    assert server.created_names == list(THREAD_NAMES)
-    (line,) = server.thread_named(FAQ).send.await_args_list[0].args
-    assert line.startswith("Error in locking WiSP FAQ: Forbidden")
-    assert house_posts(server) == []
-
-
-async def test_rerun_locks_an_existing_unlocked_rules_thread(
-    bot: app.WispBot, server: FakeServer
-) -> None:
-    await run_setup(bot, server)
-    rules_thread = server.thread_named(FAQ)
-    rules_thread.locked = False
-
-    await ensure_studio(bot, GUILD_ID)
-
-    assert server.created_names == list(THREAD_NAMES)
-    assert rules_thread.locked is True
-    assert rules_thread.edit.await_count == 2
-
-
 async def test_rerun_unlocks_the_status_and_vault_posts_so_their_buttons_work(
     bot: app.WispBot, server: FakeServer
 ) -> None:
@@ -1250,7 +1091,6 @@ async def test_rerun_unlocks_the_status_and_vault_posts_so_their_buttons_work(
     for thread in boards:
         assert thread.locked is False
         thread.edit.assert_awaited_with(locked=False)
-    assert server.thread_named(FAQ).locked is True
 
 
 async def test_rerun_renames_threads_that_have_their_old_names(
@@ -1400,401 +1240,71 @@ async def test_concurrent_ensure_creates_each_thread_once(
 
 
 # ---
-# Wisp FAQ
+# The old WiSP FAQ post
 # ---
 
 
-def first_pictures(message_ids: tuple[int, ...]) -> list[int]:
-    """The id of each section's first picture, from every picture's id."""
-    assert len(message_ids) == len(FAQ_PICTURES)
-    starts = [sum(FAQ_SECTION_SIZES[:index]) for index in range(len(FAQ_SECTION_SIZES))]
-    return [message_ids[start] for start in starts]
-
-
-def toc_lines(thread_id: int, message_ids: tuple[int, ...] | None) -> list[str]:
-    assert message_ids is not None
-    return [
-        f"# [{title}](<https://discord.com/channels/{GUILD_ID}/{thread_id}/{id_}>)"
-        for title, id_ in zip(FAQ_TITLES, first_pictures(message_ids), strict=True)
-    ]
-
-
-def sends_without_pinging(kwargs: dict[str, Any]) -> bool:
-    return bool(
-        kwargs["allowed_mentions"].to_dict() == discord.AllowedMentions.none().to_dict()
-    )
-
-
-def assert_faq_built(posts: list[MagicMock]) -> list[MagicMock]:
-    """Check the posts are the 53 FAQ pictures, one each, then the rules post."""
-    *sections, rules_post = posts
-    assert [section.attachments for section in sections] == [
-        [name] for name in FAQ_PICTURES
-    ]
-    assert all(section.content is None for section in sections)
-    assert rules_post.attachments == []
-    assert all(
-        sends_without_pinging(post.sent_kwargs) for post in [*sections, rules_post]
-    )
-    return [*sections, rules_post]
-
-
-async def test_setup_builds_the_faq_in_order(
-    bot: app.WispBot, server: FakeServer
-) -> None:
-    tracks = make_channel(discord.TextChannel, TRACKS_ID)
-
-    await run_setup(bot, server, tracks)
-
-    thread = server.thread_named(FAQ)
-    (first_post,) = [
-        call.kwargs["content"]
-        for call in server.forum.create_thread.await_args_list
-        if call.kwargs["name"] == FAQ
-    ]
-    assert first_post == "Loading the FAQ..."
-    *sections, rules_post = assert_faq_built(server.live_posts(thread))
-    assert rules_post.content == rules_text(rules.MEAL_POINTS, day=today())
-    settings = await bot.settings.get(GUILD_ID)
-    assert settings.faq_message_ids == tuple(section.id for section in sections)
-    assert settings.rules_message_id == rules_post.id
-    starter = server.messages[thread.id]
-    assert starter.content.splitlines() == toc_lines(
-        thread.id, settings.faq_message_ids
-    )
-    assert sends_without_pinging(starter.edit.await_args.kwargs)
-    assert thread.locked is True
-    tracks.send.assert_not_called()
-    assert house_posts(server) == []
-
-
-async def test_the_faq_thread_has_its_thumbnail_and_table_of_contents(
-    bot: app.WispBot, server: FakeServer, art_dir: Path
-) -> None:
-    add_thumbnails(art_dir)
-
+async def old_faq_post(bot: app.WispBot, server: FakeServer) -> MagicMock:
+    """The locked WiSP FAQ post an older Wisp left in the Studio."""
     await run_setup(bot, server)
-
-    thread = server.thread_named(FAQ)
-    starter = server.messages[thread.id]
-    assert starter.attachments == [UPLOADED[FAQ]]
-    settings = await bot.settings.get(GUILD_ID)
-    assert starter.content.splitlines() == toc_lines(
-        thread.id, settings.faq_message_ids
-    )
-
-
-async def test_food_command_edits_the_faq_rules_post(
-    bot: app.WispBot, server: FakeServer
-) -> None:
-    await run_setup(bot, server)
-    thread = server.thread_named(FAQ)
-    posts = server.live_posts(thread)
-
-    await invoke(feeding.set_food, make_ctx(server, bot), 12, 1)
-
-    assert server.live_posts(thread) == posts
-    assert posts[-1].content == rules_text(
-        {TrackKind.VIIBR: 12, TrackKind.SUNO: 1}, day=today()
-    )
-    assert sends_without_pinging(posts[-1].edit.await_args.kwargs)
-
-
-async def test_an_old_how_wisp_works_thread_is_renamed_and_filled(
-    bot: app.WispBot, server: FakeServer, art_dir: Path
-) -> None:
-    add_thumbnails(art_dir)
-    old = server.add_thread(
-        "How WiSP Works", rules_text(rules.MEAL_POINTS, day=today())
-    )
+    old = server.add_thread("📙｜WiSP FAQ (ʀᴜʟᴇꜱ | ɪɴꜰᴏ)", "the contents list")
     old.locked = True
-    await bot.settings.update(
-        GUILD_ID,
-        studio_forum_id=FORUM_ID,
-        rules_thread_id=old.id,
-        rules_message_id=old.id,
-    )
+    old.delete = AsyncMock(side_effect=lambda: server.threads.pop(old.id))
+    await bot.settings.update(GUILD_ID, rules_thread_id=old.id)
+    return old
 
+
+async def test_the_old_faq_post_is_deleted_and_never_comes_back(
+    bot: app.WispBot, server: FakeServer
+) -> None:
+    old = await old_faq_post(bot, server)
+    kept = set(server.threads) - {old.id}
+    created = list(server.created_names)
+
+    await studio.delete_old_faq(bot, GUILD_ID)
+    await studio.delete_old_faq(bot, GUILD_ID)
     await ensure_studio(bot, GUILD_ID)
 
-    assert server.created_names == [
-        "How WiSP Works",
-        STATUS,
-        MEALTIME,
-        VAULT,
-        HALL,
-        JAM,
-        GALLERY,
-        SHOP,
-    ]
-    assert old.name == FAQ
-    *sections, rules_post = assert_faq_built(server.live_posts(old))
-    settings = await bot.settings.get(GUILD_ID)
-    assert settings.rules_message_id == rules_post.id
-    starter = server.messages[old.id]
-    assert starter.attachments == [UPLOADED[FAQ]]
-    assert starter.content.splitlines() == toc_lines(
-        old.id, tuple(section.id for section in sections)
-    )
-    assert server.deleted == []
+    old.delete.assert_awaited_once_with()
+    assert set(server.threads) == kept
+    assert (await bot.settings.get(GUILD_ID)).rules_thread_id is None
+    assert server.created_names == created
     assert house_posts(server) == []
 
 
-async def test_a_built_faq_is_not_built_again(
+async def test_an_old_faq_post_deleted_by_hand_is_forgotten(
     bot: app.WispBot, server: FakeServer
 ) -> None:
-    await run_setup(bot, server)
-    thread = server.thread_named(FAQ)
-    posts = list(thread.posts)
+    old = await old_faq_post(bot, server)
+    del server.threads[old.id]
 
-    await ensure_studio(bot, GUILD_ID)
+    await studio.delete_old_faq(bot, GUILD_ID)
 
-    assert thread.posts == posts
-    assert server.deleted == []
-
-
-async def test_missing_faq_pictures_are_posted_in_the_thread_and_setup_carries_on(
-    bot: app.WispBot, server: FakeServer, art_dir: Path
-) -> None:
-    missing = art_dir / "faq" / "05_bond_2.png"
-    missing.unlink()
-
-    ctx = await run_setup(bot, server)
-
-    thread = server.thread_named(FAQ)
-    (report,) = [post.content for post in thread.posts]
-    assert report.startswith("Error in building the WiSP FAQ: FileNotFoundError")
-    assert "05_bond_2.png" in report
-    assert (await bot.settings.get(GUILD_ID)).faq_message_ids is None
-    assert sent_text(ctx).startswith("♪ WiSP is set up.")
-    assert house_posts(server) == []
-
-    missing.write_bytes(b"png")
-    await ensure_studio(bot, GUILD_ID)
-
-    assert len(server.live_posts(thread)) == 1 + len(FAQ_PICTURES) + 1
-
-
-async def test_a_build_that_fails_part_way_keeps_what_it_posted(
-    bot: app.WispBot, server: FakeServer
-) -> None:
-    original = server.forum.create_thread.side_effect
-
-    def flaky_faq(**kwargs: Any) -> discord.channel.ThreadWithMessage:
-        created: discord.channel.ThreadWithMessage = original(**kwargs)
-        if kwargs["name"] == FAQ:
-            fake = server.threads[created.thread.id]
-            post = fake.send.side_effect
-            sends = 0
-
-            def send(*args: Any, **fields: Any) -> MagicMock:
-                nonlocal sends
-                sends += 1
-                if sends == 20:
-                    raise discord.HTTPException(MagicMock(status=500), "Server Error")
-                posted: MagicMock = post(*args, **fields)
-                return posted
-
-            fake.send.side_effect = send
-        return created
-
-    server.forum.create_thread.side_effect = flaky_faq
-
-    await run_setup(bot, server)
-
-    thread = server.thread_named(FAQ)
-    *posted, report = server.live_posts(thread)
-    assert report.content.startswith("Error in building the WiSP FAQ: HTTPException")
-    assert [post.attachments for post in posted] == [
-        [name] for name in FAQ_PICTURES[:19]
-    ]
-    settings = await bot.settings.get(GUILD_ID)
-    assert settings.faq_message_ids == tuple(post.id for post in posted)
-    assert settings.rules_message_id is None
-    assert server.messages[thread.id].content == "Loading the FAQ..."
-
-    await ensure_studio(bot, GUILD_ID)
-
-    assert server.deleted == [post.id for post in posted]
-    report_left, *rebuilt = server.live_posts(thread)
-    assert report_left is report
-    assert_faq_built(rebuilt)
-
-
-async def test_a_faq_with_the_wrong_number_of_sections_is_rebuilt(
-    bot: app.WispBot, server: FakeServer
-) -> None:
-    await run_setup(bot, server)
-    thread = server.thread_named(FAQ)
-    before = await bot.settings.get(GUILD_ID)
-    assert before.faq_message_ids is not None
-    await bot.settings.update(GUILD_ID, faq_message_ids=before.faq_message_ids[:-1])
-
-    await ensure_studio(bot, GUILD_ID)
-
-    assert server.deleted == [*before.faq_message_ids[:-1], before.rules_message_id]
-    after = await bot.settings.get(GUILD_ID)
-    assert after.faq_message_ids is not None
-    assert len(after.faq_message_ids) == len(FAQ_PICTURES)
-    live = server.live_posts(thread)
-    assert live[0].id == before.faq_message_ids[-1]
-    assert_faq_built(live[1:])
-
-
-async def test_faq_command_deletes_and_reposts_the_faq(
-    bot: app.WispBot, server: FakeServer
-) -> None:
-    await run_setup(bot, server)
-    thread = server.thread_named(FAQ)
-    before = await bot.settings.get(GUILD_ID)
-    assert before.faq_message_ids is not None
-    old_ids = [*before.faq_message_ids, before.rules_message_id]
-    ctx = make_ctx(server, bot)
-
-    await invoke(studio.rebuild_faq, ctx)
-
-    assert server.deleted == old_ids
-    *sections, rules_post = assert_faq_built(server.live_posts(thread))
-    after = await bot.settings.get(GUILD_ID)
-    assert after.faq_message_ids == tuple(section.id for section in sections)
-    assert after.rules_message_id == rules_post.id
-    assert rules_post.content == rules_text(rules.MEAL_POINTS, day=today())
-    starter = server.messages[thread.id]
-    assert starter.content.splitlines() == toc_lines(thread.id, after.faq_message_ids)
-    assert sent_text(ctx) == "♪ The WiSP FAQ is rebuilt."
-    assert server.created_names == list(THREAD_NAMES)
+    old.delete.assert_not_awaited()
+    assert (await bot.settings.get(GUILD_ID)).rules_thread_id is None
     assert house_posts(server) == []
 
 
-async def test_every_picture_is_one_file_in_a_message_of_its_own(
+async def test_an_old_faq_post_that_cannot_be_deleted_is_reported_and_tried_again(
     bot: app.WispBot, server: FakeServer
 ) -> None:
-    await run_setup(bot, server)
-
-    *pictures_posted, rules_post = server.live_posts(server.thread_named(FAQ))
-
-    assert len(pictures_posted) == len(FAQ_PICTURES) == 53
-    for post in pictures_posted:
-        assert "file" in post.sent_kwargs
-        assert "files" not in post.sent_kwargs
-        assert post.content is None
-    assert rules_post.attachments == []
-
-
-async def test_each_table_of_contents_link_opens_its_sections_first_picture(
-    bot: app.WispBot, server: FakeServer
-) -> None:
-    await run_setup(bot, server)
-    thread = server.thread_named(FAQ)
-
-    links = re.findall(
-        r"\[(.+?)\]\(<https://discord.com/channels/(\d+)/(\d+)/(\d+)>\)",
-        server.messages[thread.id].content,
+    old = await old_faq_post(bot, server)
+    delete = old.delete.side_effect
+    old.delete.side_effect = discord.Forbidden(
+        MagicMock(status=403), "Missing Permissions"
     )
 
-    assert [title for title, *_ in links] == list(FAQ_TITLES)
-    assert {(guild, thread_id) for _, guild, thread_id, _ in links} == {
-        (str(GUILD_ID), str(thread.id))
-    }
-    first_files = [
-        server.messages[int(message_id)].attachments for *_, message_id in links
-    ]
-    assert first_files == [
-        [FAQ_PICTURES[sum(FAQ_SECTION_SIZES[:index])]]
-        for index in range(len(FAQ_SECTION_SIZES))
-    ]
+    await studio.delete_old_faq(bot, GUILD_ID)
 
+    (line,) = old.send.await_args.args
+    assert line.startswith("Error in deleting the old WiSP FAQ post: Forbidden")
+    assert (await bot.settings.get(GUILD_ID)).rules_thread_id == old.id
 
-async def test_one_per_section_posts_from_before_are_deleted_on_the_rebuild(
-    bot: app.WispBot, server: FakeServer
-) -> None:
-    old = server.add_thread(FAQ, "Loading the FAQ...")
-    old_posts = [
-        await old.send(file=discord.File(io.BytesIO(b"png"), filename=name))
-        for name in OLD_FAQ_PICTURES
-    ]
-    old_rules = await old.send(rules_text(rules.MEAL_POINTS, day=today()))
-    await bot.settings.update(
-        GUILD_ID,
-        studio_forum_id=FORUM_ID,
-        rules_thread_id=old.id,
-        rules_message_id=old_rules.id,
-        faq_message_ids=tuple(post.id for post in old_posts),
-    )
+    old.delete.side_effect = delete
+    await studio.delete_old_faq(bot, GUILD_ID)
 
-    await ensure_studio(bot, GUILD_ID)
-
-    assert server.deleted == [*(post.id for post in old_posts), old_rules.id]
-    *pictures_posted, rules_post = assert_faq_built(server.live_posts(old))
-    settings = await bot.settings.get(GUILD_ID)
-    assert settings.faq_message_ids == tuple(post.id for post in pictures_posted)
-    assert settings.rules_message_id == rules_post.id
-    assert server.messages[old.id].content.splitlines() == toc_lines(
-        old.id, settings.faq_message_ids
-    )
-
-
-@pytest.mark.parametrize("count", [0, 11, 49, 52])
-def test_the_table_of_contents_needs_one_id_per_picture(count: int) -> None:
-    with pytest.raises(ValueError, match="53 picture messages"):
-        faq.table_of_contents(GUILD_ID, 1, tuple(range(count)))
-
-
-def test_the_code_lists_the_banner_pictures_and_all_of_them_are_in_the_repo() -> None:
-    listed = [name for section in faq.FAQ_SECTIONS for name in section.pictures]
-
-    assert listed == list(FAQ_PICTURES)
-    assert [len(section.pictures) for section in faq.FAQ_SECTIONS] == list(
-        FAQ_SECTION_SIZES
-    )
-    assert [section.title for section in faq.FAQ_SECTIONS] == list(FAQ_TITLES)
-    assert faq.FAQ_PICTURE_COUNT == len(FAQ_PICTURES)
-    on_disk = sorted(path.name for path in (REAL_ASSETS_DIR / "faq").iterdir())
-    assert on_disk == sorted(FAQ_PICTURES)
-
-
-async def test_faq_command_skips_posts_already_gone_and_never_the_first_post(
-    bot: app.WispBot, server: FakeServer
-) -> None:
-    await run_setup(bot, server)
-    thread = server.thread_named(FAQ)
-    before = await bot.settings.get(GUILD_ID)
-    assert before.faq_message_ids is not None
-    gone, *kept = before.faq_message_ids
-    del server.messages[gone]
-    del server.messages[before.rules_message_id or 0]
-    await bot.settings.update(GUILD_ID, rules_message_id=thread.id)
-    ctx = make_ctx(server, bot)
-
-    await invoke(studio.rebuild_faq, ctx)
-
-    assert server.deleted == kept
-    assert thread.id in server.messages
-    assert_faq_built(server.live_posts(thread))
-    assert sent_text(ctx) == "♪ The WiSP FAQ is rebuilt."
-
-
-async def test_faq_command_without_a_studio_says_how_to_set_it_up(
-    bot: app.WispBot, server: FakeServer
-) -> None:
-    ctx = make_ctx(server, bot)
-
-    await invoke(studio.rebuild_faq, ctx)
-
-    assert "!wisp setup" in sent_text(ctx)
-    assert server.created_names == []
-
-
-def test_table_of_contents_fits_one_message() -> None:
-    biggest = tuple(10**20 - index for index in range(len(FAQ_PICTURES)))
-
-    text = faq.table_of_contents(10**20, 10**20, biggest)
-
-    assert text.splitlines() == [
-        f"# [{title}](<https://discord.com/channels/{10**20}/{10**20}/{id_}>)"
-        for title, id_ in zip(FAQ_TITLES, first_pictures(biggest), strict=True)
-    ]
-    assert text_length(text) < MESSAGE_LIMIT
+    assert old.id not in server.threads
+    assert (await bot.settings.get(GUILD_ID)).rules_thread_id is None
 
 
 # ---
@@ -2011,7 +1521,6 @@ async def test_studio_thread_rejects_an_unknown_setting(
 async def test_roles_add_list_remove(
     bot: app.WispBot, server: FakeServer, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(feeding, "refresh_rules", AsyncMock())
     ctx = make_ctx(server, bot)
     await invoke(feeding.roles_list, ctx)
     assert "No qualifying roles" in sent_text(ctx)
@@ -2036,8 +1545,6 @@ async def test_roles_add_list_remove(
 async def test_several_roles_are_added_and_removed_in_one_command(
     bot: app.WispBot, server: FakeServer, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    refresh = AsyncMock()
-    monkeypatch.setattr(feeding, "refresh_rules", refresh)
     levels = [make_role(role_id) for role_id in (5, 10, 20, 10)]
 
     ctx = make_ctx(server, bot)
@@ -2051,7 +1558,6 @@ async def test_several_roles_are_added_and_removed_in_one_command(
 
     assert sent_text(ctx) == "♪ <@&5> and <@&20> no longer feed WiSP."
     assert await bot.settings.roles(GUILD_ID) == {10}
-    assert refresh.await_count == 2
 
 
 @pytest.mark.parametrize("command", ["roles_add", "roles_remove"])
@@ -2061,15 +1567,12 @@ async def test_a_roles_command_with_no_role_shows_its_usage(
     monkeypatch: pytest.MonkeyPatch,
     command: str,
 ) -> None:
-    refresh = AsyncMock()
-    monkeypatch.setattr(feeding, "refresh_rules", refresh)
     ctx = make_ctx(server, bot)
 
     await invoke(getattr(feeding, command), ctx, [])
 
     word = command.removeprefix("roles_")
     assert sent_text(ctx) == f"♪ Usage: !wisp roles {word} @role [@role...]"
-    refresh.assert_not_awaited()
 
 
 # ---
@@ -2139,7 +1642,7 @@ async def test_the_studio_commands_join_the_bot(bot: app.WispBot) -> None:
     assert bot.get_command("freeze") is studio.freeze
     assert bot.get_command("unfreeze") is studio.unfreeze
     assert bot.get_command("eggs") is None
-    assert bot.get_command("faq") is studio.rebuild_faq
+    assert bot.get_command("faq") is None
     assert bot.get_command("roles") is None
 
 
@@ -2152,421 +1655,8 @@ async def test_the_feeding_role_commands_join_the_bot(bot: app.WispBot) -> None:
     assert bot.get_command("roles list") is feeding.roles_list
 
 
-@pytest.mark.parametrize("command", ["roles_add", "roles_remove"])
-async def test_changing_the_feeding_roles_updates_the_rules_post(
-    bot: app.WispBot,
-    server: FakeServer,
-    monkeypatch: pytest.MonkeyPatch,
-    command: str,
-) -> None:
-    refresh = AsyncMock()
-    monkeypatch.setattr(feeding, "refresh_rules", refresh)
-
-    await invoke(getattr(feeding, command), make_ctx(server, bot), [make_role(5)])
-
-    refresh.assert_awaited_once_with(bot, GUILD_ID)
-
-
-async def test_the_rules_post_names_the_feeding_roles(
-    bot: app.WispBot, server: FakeServer
-) -> None:
-    await bot.settings.add_role(GUILD_ID, 7)
-    await bot.settings.add_role(GUILD_ID, 5)
-    tracks = make_channel(discord.TextChannel, TRACKS_ID)
-
-    await run_setup(bot, server, tracks)
-
-    *_sections, posted = server.live_posts(server.thread_named(FAQ))
-    assert posted.content == rules_text(rules.MEAL_POINTS, {5, 7}, day=today())
-    assert "・Anyone with <@&5> or <@&7> who opened /wisp board" in posted.content
-    assert sends_without_pinging(posted.sent_kwargs)
-
-
 def test_studio_is_a_loaded_extension() -> None:
     assert "cogs.studio" in app.EXTENSIONS
-
-
-# ---
-# Rules post text
-# ---
-
-
-def test_rules_text_is_headed_as_the_quick_rules() -> None:
-    assert rules_text(rules.MEAL_POINTS, day=today()).startswith(
-        "♪ Quick rules (current numbers)\n"
-    )
-
-
-async def test_the_rules_post_has_a_blank_line_when_the_emoji_divider_is_too_long(
-    bot: app.WispBot, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setattr(bot, "emoji", lambda name: f"<a:{name}:{'9' * 19}>")
-    roles = {10**18 + offset for offset in range(4)}
-    for role_id in roles:
-        await bot.settings.add_role(GUILD_ID, role_id)
-    divider = frame_of(bot.emoji).divider
-    assert text_length(
-        rules_text(rules.MEAL_POINTS, roles, day=today(), divider=divider)
-    ) > (MESSAGE_LIMIT)
-
-    text = await studio.rules_post(bot, GUILD_ID)
-
-    assert text == rules_text(rules.MEAL_POINTS, roles, day=today(), divider="")
-    assert "One WiSP per server: share music and he grows.\n\nWho can" in text
-    assert SEPARATOR not in text and "<a:" not in text
-    assert text_length(text) < MESSAGE_LIMIT
-
-
-async def test_the_rules_post_has_the_footer_bar_divider_when_it_fits(
-    bot: app.WispBot, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setattr(bot, "emoji", lambda name: f"<:{name}:1564444125976068186>")
-
-    text = await studio.rules_post(bot, GUILD_ID)
-
-    divider = frame_of(bot.emoji).divider
-    assert text == rules_text(rules.MEAL_POINTS, day=today(), divider=divider)
-    assert f"he grows.\n{divider}\nWho can" in text
-    assert divider.count("<:") == 5 and ":wisp_waveform:" in divider
-    assert text_length(text) < MESSAGE_LIMIT
-
-
-async def test_the_rules_post_has_the_plain_divider_without_the_emojis(
-    bot: app.WispBot,
-) -> None:
-    text = await studio.rules_post(bot, GUILD_ID)
-
-    assert text == rules_text(rules.MEAL_POINTS, day=today())
-    assert SEPARATOR in text
-
-
-def test_rules_text_fits_one_message() -> None:
-    assert text_length(rules_text(rules.MEAL_POINTS, day=today())) < MESSAGE_LIMIT
-    biggest = {kind: rules.MEAL_POINTS_MAX for kind in TrackKind}
-    assert text_length(rules_text(biggest, day=today())) < MESSAGE_LIMIT
-
-
-def test_rules_text_fits_with_every_number_at_four_digits(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    for name in (
-        "DAILY_MEAL_CAP",
-        "MEET_AFTER_DAYS",
-        "NAME_MAX",
-        "OLD_FOGEY_AT_DAY",
-        "FAREWELL_AT_DAY",
-        "LAST_EMBER_GIFTS",
-        "EGG_FOOD_NEEDED",
-        "COAL_EGG_FOOD",
-        "GIFT_COST",
-        "BOND_PER_KEPT_GIFT",
-        "COLLECTION_BOND_BONUS",
-        "PLAYS_PER_DAY",
-        "SICK_EXTRA_MEAL_CAP",
-        "CHAT_CREDITS_PER_DAY",
-        "POKE_CREDITS_PER_DAY",
-        "WELLBEING_PER_CHAT",
-        "WELLBEING_PER_SNACK",
-        "WELLBEING_PER_GIFT",
-        "HEALTH_PER_CLEANUP",
-        "WELLBEING_PER_POKE",
-        "WELLBEING_PER_PLAY",
-        "ROCKSTAR_WELLBEING",
-        "MEDICINE_COST",
-        "CHAT_POINTS",
-    ):
-        monkeypatch.setattr(rules, name, 9999)
-    for name in (
-        "HEALTH_PENALTY",
-        "WELLBEING_PENALTY",
-        "TANTRUM_WELLBEING_PENALTY",
-        "LIGHTS_WELLBEING_PENALTY",
-    ):
-        monkeypatch.setattr(rules, name, 9999.0)
-    for name in (
-        "SICK_FOR",
-        "SNIFFLES_FOR",
-        "HEALTH_STRETCH",
-        "WELLBEING_STRETCH",
-        "MESS_LEFT_FOR",
-        "ROCKSTAR_WELLBEING_FOR",
-    ):
-        monkeypatch.setattr(rules, name, timedelta(hours=9999))
-    for name in ("TANTRUM_WINDOW", "LIGHTS_WINDOW", "POX_HEALED_PER_MEAL_POINT"):
-        monkeypatch.setattr(rules, name, timedelta(minutes=9999))
-    monkeypatch.setattr(
-        rules, "CHORE_POINTS", {chore: 9999 for chore in rules.CHORE_POINTS}
-    )
-    monkeypatch.setattr(
-        rules,
-        "BOND_TIERS",
-        (("New face", 0), ("Familiar", 9999), ("Friend", 9999), ("Bandmate", 9999)),
-    )
-    monkeypatch.setattr(
-        rules, "BAN_LADDER", (timedelta(days=9999), timedelta(days=9999), None)
-    )
-
-    many_roles = [10**19 + index for index in range(10)]
-    text = rules_text({kind: 9999 for kind in TrackKind}, many_roles, day=today())
-
-    assert "9999" in text
-    assert "or 8 more" in text
-    assert text_length(text) < MESSAGE_LIMIT
-
-
-def test_rules_text_fits_with_many_long_feeding_roles() -> None:
-    biggest = {kind: rules.MEAL_POINTS_MAX for kind in TrackKind}
-    for roles_set in range(0, 12):
-        roles = [10**19 + index for index in range(roles_set)]
-        assert text_length(rules_text(biggest, roles, day=today())) < MESSAGE_LIMIT
-
-
-@pytest.mark.parametrize(
-    ("roles", "line"),
-    [
-        ((), "・Anyone with a role that can feed WiSP who opened /wisp board"),
-        ((7,), "・Anyone with <@&7> who opened /wisp board"),
-        ((9, 7), "・Anyone with <@&7> or <@&9> who opened /wisp board"),
-        ((9, 7, 8), "・Anyone with <@&7>, <@&8> or 1 more who opened /wisp board"),
-    ],
-)
-def test_rules_text_names_the_feeding_roles(roles: tuple[int, ...], line: str) -> None:
-    text = rules_text(rules.MEAL_POINTS, roles, day=today())
-
-    section = text.split("\nWho can feed him and earn WC\n")[1].split("\n\n")[0]
-    assert section == line
-    assert "Active Lounger" not in text
-
-
-def test_rules_text_shows_the_food_values_it_is_given() -> None:
-    text = rules_text({TrackKind.VIIBR: 12, TrackKind.SUNO: 1}, day=today())
-
-    assert "・viibrmusic.com track: 12 meal points" in text
-    assert "・Suno track: 1 meal point" in text
-
-
-def test_rules_text_has_meters_vault_life_and_talking_sections() -> None:
-    text = rules_text(rules.MEAL_POINTS, day=today())
-
-    for heading in (
-        "His meters",
-        "The ViiBR Vault",
-        "His life",
-        "Talking to WiSP",
-    ):
-        assert f"\n{heading}\n" in text, heading
-    assert "The Lunchbox" not in text
-    assert "/wisp vault" in text
-    assert "・New WiSP: WC and snacks reset" in text
-    assert "Old Fogey" in text
-    assert "Last Ember" in text
-    assert "coal" in text
-    assert "neglect" in text
-    assert "Mention or reply to him in WiSP's House" in text
-    assert "your lunchbox" not in text.lower()
-
-
-def test_rules_text_points_to_the_snack_pack_and_wisps_lunchbox() -> None:
-    text = rules_text(rules.MEAL_POINTS, day=today())
-
-    section = text.split("\nThe ViiBR Vault\n")[1].split("\n\n")[0]
-    assert (
-        "・/wisp snackpack: your snacks and keepsakes. "
-        "/wisp lunchbox: his favorites and gifts" in section
-    )
-
-
-def test_rules_text_explains_the_two_meters(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(rules, "PLAYS_PER_DAY", 4)
-
-    text = rules_text(rules.MEAL_POINTS, day=today())
-
-    section = text.split("\nHis meters\n")[1].split("\n\n")[0]
-    health, wellbeing = section.split("\n")
-    assert health.startswith(
-        "・Health: tracks, cleanups. A track fills more when fewer feed. "
-    )
-    assert "6 h with no track costs 8" in health
-    assert "Hangry when low, dies at 0" in health
-    assert wellbeing.startswith(
-        "・Wellbeing: chats (3 a day), pokes (3 a day), duels (4 a day), snacks, "
-        "gifts"
-    )
-    assert "lonely" in wellbeing and "never hurt" in wellbeing
-    assert "Rockstar: 80 for 4 days" in wellbeing
-    for old in ("Hunger", "Happy", "Care", "drain", "Mood"):
-        assert old not in text, old
-    assert "\nWho can feed him and earn WC\n" in text
-
-
-def test_rules_text_explains_the_chores(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(rules, "MEDICINE_COST", 13)
-    monkeypatch.setattr(rules, "MESS_LEFT_FOR", timedelta(hours=5))
-    monkeypatch.setattr(rules, "TANTRUM_WELLBEING_PENALTY", 17.0)
-
-    text = rules_text(rules.MEAL_POINTS, day=RULES_DAY)
-
-    section = text.split("\nChores\n")[1].split("\n\n")[0]
-    assert "First press wins WC" in section
-    assert "Clean up his mess in 5 h or he catches a cold" in section
-    assert "medicine (13 WC) cures it" in section
-    assert "5 h" in section
-    assert "Scold a tantrum in 4 h or Wellbeing drops 17" in section
-    # 7am, 1pm and 10pm Pacific on RULES_DAY.
-    naps = ", ".join(
-        timestamp(datetime(2026, 11, day, hour, tzinfo=UTC))
-        for day, hour in ((2, 15), (2, 21), (3, 6))
-    )
-    assert f"Lights off at naps ({naps}) in 4 h" in section
-    assert "UTC" not in section and "Pacific" not in section
-
-
-def test_rules_text_chore_numbers_come_from_the_rules(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(chores, "NAP_LOCAL_HOURS", (17, 1, 12))
-    monkeypatch.setattr(rules, "TANTRUM_WINDOW", timedelta(minutes=43))
-    monkeypatch.setattr(rules, "LIGHTS_WINDOW", timedelta(minutes=47))
-    monkeypatch.setattr(rules, "LIGHTS_WELLBEING_PENALTY", 53.0)
-    monkeypatch.setattr(rules, "HEALTH_STRETCH", timedelta(hours=59))
-    monkeypatch.setattr(rules, "HEALTH_PENALTY", 61.0)
-    monkeypatch.setattr(rules, "ROCKSTAR_WELLBEING", 67)
-    monkeypatch.setattr(rules, "ROCKSTAR_WELLBEING_FOR", timedelta(days=71))
-
-    text = rules_text(rules.MEAL_POINTS, day=RULES_DAY)
-
-    section = text.split("\nChores\n")[1].split("\n\n")[0]
-    # 1am, 12pm and 5pm Pacific on RULES_DAY.
-    naps = ", ".join(
-        timestamp(datetime(2026, 11, day, hour, tzinfo=UTC))
-        for day, hour in ((2, 9), (2, 20), (3, 1))
-    )
-    assert f"naps ({naps})" in section
-    for number in ("43", "47", "53"):
-        assert number in section, number
-    meters = text.split("\nHis meters\n")[1].split("\n\n")[0]
-    for number in ("59", "61", "67", "71"):
-        assert number in meters, number
-
-
-def test_rules_text_explains_monster_pox_and_the_bigger_meal_limit(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(rules, "DAILY_MEAL_CAP", 20)
-    monkeypatch.setattr(rules, "SICK_EXTRA_MEAL_CAP", 7)
-    monkeypatch.setattr(rules, "SICK_FOR", timedelta(hours=36))
-    monkeypatch.setattr(rules, "POX_HEALED_PER_MEAL_POINT", timedelta(minutes=20))
-
-    text = rules_text(rules.MEAL_POINTS, day=today())
-
-    assert "・Each link feeds him once, for WC. Up to 20 a day" in text
-    pox = next(line for line in text.split("\n") if "Monster Pox" in line)
-    assert pox.startswith("・Once, as a Baby or Child: Monster Pox")
-    assert "before Adult" not in pox
-    assert "Monster Pox, 36 h max, 20 min off per meal point" in pox
-    assert "faster drain" not in pox.lower()
-    assert "He can't die" in pox
-    assert "tracks count up to 27 a day" in pox
-
-
-def test_rules_text_does_not_say_talking_earns_no_points() -> None:
-    text = rules_text(rules.MEAL_POINTS, day=today())
-
-    assert "no bond or points" not in text
-    assert "Talking earns no bond" in text
-    assert "・First chat or poke each day earns 1 WC" in text
-
-
-def test_rules_text_chat_points_come_from_the_rules(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(rules, "CHAT_POINTS", 3)
-
-    assert "・First chat or poke each day earns 3 WC" in rules_text(
-        rules.MEAL_POINTS, day=today()
-    )
-
-
-def test_rules_text_explains_gifts_with_numbers_from_the_rules(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(rules, "GIFT_COST", 107)
-    monkeypatch.setattr(rules, "BOND_PER_KEPT_GIFT", 109)
-    monkeypatch.setattr(rules, "COLLECTION_BOND_BONUS", 113)
-
-    text = rules_text(rules.MEAL_POINTS, day=today())
-
-    section = text.split("\nThe ViiBR Vault\n")[1].split("\n\n")[0]
-    assert "snacks and gifts" in section
-    assert "・Gifts cost 107 WC and he might not keep them" in section
-    assert "・/wisp vault spends WC on snacks and gifts" in section
-    assert (
-        "He keeps 2 a day: 109 bond each" in section
-        and "+113 for a full set" in section
-    )
-    assert "New Wisps start over" in section
-
-
-def test_rules_text_covers_every_topic() -> None:
-    text = rules_text(rules.MEAL_POINTS, day=today())
-    for phrase in (
-        "a role that can feed WiSP",
-        "/wisp board",
-        "Suno",
-        "viibrmusic.com",
-        "track drop",
-        "bond",
-        "/wisp snackpack",
-        "banned",
-    ):
-        assert phrase in text, phrase
-    for tier, _needed in rules.BOND_TIERS:
-        assert tier in text
-
-
-def test_rules_text_uses_bot_style() -> None:
-    text = rules_text(rules.MEAL_POINTS, day=today())
-    assert "・" in text
-    assert "♪" in text
-    assert SEPARATOR in text
-    assert not re.search(EMOJI, text.replace(SEPARATOR, ""))
-
-
-def test_rules_text_numbers_come_from_the_rules(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(rules, "MEAL_POINTS", {TrackKind.VIIBR: 41, TrackKind.SUNO: 43})
-    monkeypatch.setattr(rules, "DAILY_MEAL_CAP", 47)
-    monkeypatch.setattr(rules, "PLAYS_PER_DAY", 109)
-    monkeypatch.setattr(rules, "SICK_EXTRA_MEAL_CAP", 113)
-    monkeypatch.setattr(rules, "SICK_FOR", timedelta(hours=127))
-    monkeypatch.setattr(rules, "MEET_AFTER_DAYS", 53)
-    monkeypatch.setattr(
-        rules,
-        "BOND_TIERS",
-        (("New face", 0), ("Familiar", 59), ("Friend", 61), ("Bandmate", 67)),
-    )
-    monkeypatch.setattr(
-        rules,
-        "BAN_LADDER",
-        (timedelta(days=71), timedelta(days=73), None),
-    )
-    monkeypatch.setattr(rules, "NAME_MAX", 79)
-    monkeypatch.setattr(rules, "OLD_FOGEY_AT_DAY", 83)
-    monkeypatch.setattr(rules, "FAREWELL_AT_DAY", 89)
-    monkeypatch.setattr(rules, "LAST_EMBER_GIFTS", 97)
-    monkeypatch.setattr(rules, "EGG_FOOD_NEEDED", 101)
-    monkeypatch.setattr(rules, "COAL_EGG_FOOD", 103)
-
-    text = rules_text(rules.MEAL_POINTS, day=today())
-
-    for number in (41, 43, 47, 53, 59, 61, 67, 71, 73, 79, 83, 89, 97, 101, 103):
-        assert str(number) in text, number
-    for number in (109, 127, 160):
-        assert str(number) in text, number
-    assert "permanent" in text
 
 
 # ---
@@ -2641,48 +1731,15 @@ async def test_an_added_banner_is_closed_after_the_edit(
     assert bot.report_error.await_count == (1 if fails else 0)
 
 
-@pytest.mark.parametrize("failing", [None, 0, 3])
-async def test_every_faq_picture_is_closed_after_its_post(
-    bot: app.WispBot, failing: int | None
-) -> None:
-    thread = MagicMock(spec=discord.Thread)
-    thread.id = 4242
-    posts = 0
-
-    async def send(*_args: Any, **_kwargs: Any) -> MagicMock:
-        nonlocal posts
-        posts += 1
-        if posts - 1 == failing:
-            raise discord.HTTPException(MagicMock(status=500), "boom")
-        return MagicMock(spec=discord.Message, id=5000 + posts)
-
-    thread.send = AsyncMock(side_effect=send)
-    thread.get_partial_message.return_value.edit = AsyncMock()
-
-    if failing is None:
-        await faq.fill_faq(bot, GUILD_ID, thread, "the rules")
-    else:
-        with pytest.raises(discord.HTTPException):
-            await faq.fill_faq(bot, GUILD_ID, thread, "the rules")
-
-    pictures = kept_files(thread.send, "file")
-    assert len(pictures) == (len(FAQ_PICTURES) if failing is None else failing + 1)
-    assert all(picture.fp.closed for picture in pictures)
-
-
 async def test_a_post_whose_text_changed_is_brought_up_to_date(
     bot: app.WispBot, server: FakeServer, art_dir: Path
 ) -> None:
     add_thumbnails(art_dir)
     await run_setup(bot, server)
-    shop, faq_post = (
-        server.messages[server.thread_named(name).id] for name in (SHOP, FAQ)
-    )
+    shop = server.messages[server.thread_named(SHOP).id]
     shop.content = "an older text"
-    contents = faq_post.content
 
     await studio.refresh_banners(bot, GUILD_ID)
 
     assert shop.content == studio.VAULT_WINDOW
     assert shop.attachments == [UPLOADED[SHOP]]
-    assert faq_post.content == contents

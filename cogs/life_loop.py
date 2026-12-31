@@ -6,7 +6,7 @@ After an ending the loop lays nothing: staff press Begin again for the next egg.
 import asyncio
 import random
 import re
-from datetime import UTC, date, datetime
+from datetime import datetime
 from typing import TYPE_CHECKING, Final
 
 import discord
@@ -28,7 +28,6 @@ from cogs.channels import where_of
 from cogs.chores import post_chores
 from cogs.craving import end_idle_cravings
 from cogs.drawings import DailyDrawings
-from cogs.feeding import refresh_rules
 from cogs.groups import require_guild
 from cogs.headers import Buttons
 from cogs.pictures import status_banner
@@ -46,6 +45,7 @@ from cogs.staff import StaffContext, guild_of, is_staff, reply
 from cogs.status_card import show_banner, show_status, status_buttons
 from cogs.studio import (
     StudioError,
+    delete_old_faq,
     post_url,
     refresh_banners,
     refresh_house_panel,
@@ -94,8 +94,7 @@ class LifeLoop(commands.Cog):
         self.drawings = DailyDrawings(bot, self.rng)
         self._quiet_announced: set[int] = set()
         self._watching_since: dict[int, datetime] = {}
-        self._rules_refreshed: dict[int, date] = {}
-        self._banners_refreshed: set[int] = set()
+        self._studio_tidied: set[int] = set()
 
     async def cog_load(self) -> None:
         """Start ticking."""
@@ -177,9 +176,8 @@ class LifeLoop(commands.Cog):
             await post_events(bot, guild_id, events)
             await post_chores(bot, guild_id, ticked, chores)
         await sweep_badges(bot, guild_id, now)
-        await self._refresh_rules_daily(guild_id, settings.rules_message_id, now)
         current = await bot.lives.current(guild_id)
-        await self._refresh_banners_once(guild_id, current)
+        await self._tidy_studio_once(guild_id, current)
         if current is None:
             return
         await self._speak_if_quiet(guild_id, current, frozen, now)
@@ -191,35 +189,10 @@ class LifeLoop(commands.Cog):
             await pick_favorite_song(bot, guild, current, self.rng, now)
         await self.drawings.run(guild_id, now)
 
-    async def _refresh_rules_daily(
-        self, guild_id: int, rules_message_id: int | None, now: datetime
-    ) -> None:
-        """Bring the Wisp FAQ's rules post up to date on the guild's first tick
-        of each UTC day.
-
-        A new build can change the rules, and the nap times follow the day's
-        daylight saving; otherwise only the role and food commands touch the
-        post. So each guild's is refreshed on its first tick of a run and of
-        every UTC day, if it has one. Called outside the guild lock, like
-        every display. A failure is posted and never stops the tick; it is not
-        retried until the next day or run.
-        """
-        today = now.astimezone(UTC).date()
-        if self._rules_refreshed.get(guild_id) == today:
-            return
-        self._rules_refreshed[guild_id] = today
-        if rules_message_id is None:
-            return
-        try:
-            await refresh_rules(self.bot, guild_id)
-        except pymysql.err.Error as error:
-            await self.bot.report_error(
-                self.bot.get_guild(guild_id), "updating the WiSP FAQ rules post", error
-            )
-
-    async def _refresh_banners_once(self, guild_id: int, life: Life | None) -> None:
-        """Bring the Studio posts' banners up to date on the guild's first tick
-        of a run, since only a new build changes them.
+    async def _tidy_studio_once(self, guild_id: int, life: Life | None) -> None:
+        """Delete the old WiSP FAQ post and bring the Studio posts' banners up to
+        date on the guild's first tick of a run, since only a new build changes
+        them.
 
         The Status post's follows his stage, so his card shows it
         (`show_status_card`); with no `life` yet there is no card, so the
@@ -228,9 +201,10 @@ class LifeLoop(commands.Cog):
         A failure is posted and never stops the tick; it is not retried until
         the next run or setup.
         """
-        if guild_id in self._banners_refreshed:
+        if guild_id in self._studio_tidied:
             return
-        self._banners_refreshed.add(guild_id)
+        self._studio_tidied.add(guild_id)
+        await delete_old_faq(self.bot, guild_id)
         try:
             await refresh_banners(self.bot, guild_id)
             if life is None:
