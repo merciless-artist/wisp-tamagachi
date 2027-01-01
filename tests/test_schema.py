@@ -4,10 +4,12 @@ from datetime import UTC, datetime
 import pymysql
 import pytest
 
+from cogs.shop import SHELVES
 from db import schema
 from db.database import Database
 from db.lives import LifeRepo
 from db.schema import TABLES, SchemaError, create_tables
+from db.settings import SettingsRepo
 from wisp.life import new_egg
 
 
@@ -292,6 +294,7 @@ async def test_a_living_wisps_mood_streak_is_cleared_once_for_wellbeing(
         {"name": "nami_trades_called_off"},
         {"name": "rockstar_streak_on_wellbeing"},
         {"name": "tester_activity_from_history"},
+        {"name": "vanity_shelf_respelled"},
         {"name": "xanetis_cards_removed"},
         {"name": "xanetis_trades_called_off"},
     ]
@@ -330,6 +333,23 @@ async def test_removed_cards_leave_binders_and_their_open_offers_end(
         {"id": 3, "outcome": "gone"},
         {"id": 4, "outcome": "gone"},
     ]
+
+
+async def test_the_vault_shelves_are_posted_again_once_for_the_respelled_picture(
+    db: Database,
+) -> None:
+    shelves = tuple(range(1588606396704886827, 1588606396704886827 + len(SHELVES)))
+    await SettingsRepo(db).update(1, shop_message_ids=shelves)
+    await SettingsRepo(db).update(2, shop_message_ids=None)
+    await db.execute(f"DELETE FROM {db.t('data_fixes')}")
+
+    await create_tables(db)
+    await create_tables(db)
+
+    stored = (await SettingsRepo(db).get(1)).shop_message_ids
+    assert stored == (*shelves, shelves[0])
+    assert len(stored) != len(SHELVES)
+    assert (await SettingsRepo(db).get(2)).shop_message_ids is None
 
 
 async def test_create_tables_adds_staff_roles_beside_live_tables(

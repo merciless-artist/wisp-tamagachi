@@ -537,6 +537,9 @@ _BADGE_KEY_TABLES: tuple[str, ...] = ("badge_roles", "badges")
 # card, which left the set on 2026-12-27 (Myra).
 # mezandria_trades_called_off, mezandria_cards_removed: the same for the
 # Mezandria card, removed on 2026-12-27 (Myra).
+# vanity_shelf_respelled: the Vanity Roles shelf picture said "Pickle Dipolomat"
+# until 2027-01-01. A shelf listed twice no longer matches `cogs.shop.SHELVES`,
+# so the ViiBR Vault post deletes its old pictures and posts the new ones.
 _DATA_FIXES: dict[str, str] = {
     "rockstar_streak_on_wellbeing": (
         "UPDATE {lives} SET high_happiness_since = NULL WHERE ended_at IS NULL"
@@ -577,6 +580,11 @@ _DATA_FIXES: dict[str, str] = {
         "OR want_id IN (SELECT id FROM {viibeez} WHERE card = 'mezandria'))"
     ),
     "mezandria_cards_removed": "DELETE FROM {viibeez} WHERE card = 'mezandria'",
+    "vanity_shelf_respelled": (
+        "UPDATE {settings} SET shop_message_ids = JSON_ARRAY_APPEND("
+        "shop_message_ids, '$', JSON_EXTRACT(shop_message_ids, '$[0]')) "
+        "WHERE JSON_VALID(shop_message_ids)"
+    ),
 }
 
 TABLES: tuple[str, ...] = tuple(_DEFINITIONS)
