@@ -293,12 +293,15 @@ class GameGate:
     def wait_left(
         self, guild_id: int, user_id: int, now: datetime, gap: timedelta
     ) -> timedelta | None:
-        """How long the member must still wait; None, and noted, if they may start."""
+        """How long the member must still wait, or None if they may start."""
         last = self._started.get((guild_id, user_id))
         if last is not None and now - last < gap:
             return gap - (now - last)
-        self._started[(guild_id, user_id)] = now
         return None
+
+    def note_start(self, guild_id: int, user_id: int, now: datetime) -> None:
+        """Note that the member's game began, so their next one waits."""
+        self._started[(guild_id, user_id)] = now
 
 
 # ---

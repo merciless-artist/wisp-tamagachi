@@ -597,6 +597,28 @@ async def test_accepting_wisps_offer_swaps_the_cards(
     ]
 
 
+async def test_wisps_pack_day_does_not_move_when_he_trades(
+    bot: app.WispBot, guild: MagicMock, pulls: list[list[ViiBee]]
+) -> None:
+    now = discord.utils.utcnow()
+    pulls.append([VIIBEE_BY_KEY["lang"]])
+    await wisp_plays(bot, GUILD_ID, WISP_ID, now, random.Random(1))
+
+    # He swaps his only pulled card for one printed three days later.
+    swapped = now + timedelta(days=3)
+    await bot.viibeez.give(GUILD_ID, USER_ID, "spock", swapped)
+    await wisp_plays(bot, GUILD_ID, WISP_ID, swapped, random.Random(1))
+    await viibeez.answer_trade(make_interaction(bot, guild, USER_ID), 1, accept=True)
+    assert await held(bot, WISP_ID) == ["Spock #1"]
+
+    pulls.append([VIIBEE_BY_KEY["nix"]])
+    week = now + CARD_WISP_PACK_EVERY
+    await wisp_plays(bot, GUILD_ID, WISP_ID, week - timedelta(hours=1), random.Random())
+    assert await held(bot, WISP_ID) == ["Spock #1"]
+    await wisp_plays(bot, GUILD_ID, WISP_ID, week, random.Random())
+    assert await held(bot, WISP_ID) == ["Nix #1", "Spock #1"]
+
+
 async def test_a_frozen_wisp_does_not_collect(
     bot: app.WispBot, pulls: list[list[ViiBee]], house: AsyncMock
 ) -> None:

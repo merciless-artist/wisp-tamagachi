@@ -107,15 +107,26 @@ class ViiBeeRepo:
         )
         return [_copy(row) for row in rows]
 
-    async def last_got(self, guild_id: int, user_id: int) -> datetime | None:
-        """When the member was last printed a copy, or None if never."""
+    async def printed_for_since(
+        self, guild_id: int, user_id: int, since: datetime
+    ) -> bool:
+        """Whether a copy was printed for the member after `since`.
+
+        Trades do not change the answer: a copy's first owner is whoever gave it
+        in its first finished trade, or its owner now when it was never traded.
+        """
         row = await self._db.fetchone(
-            f"SELECT MAX(got_at) AS last FROM {self._db.t('viibeez')} "
-            "WHERE guild_id = %s AND owner_id = %s",
-            (guild_id, user_id),
+            f"SELECT 1 FROM {self._db.t('viibeez')} AS card "
+            "WHERE card.guild_id = %s AND card.got_at > %s AND COALESCE(("
+            "SELECT IF(trade.give_id = card.id, trade.from_id, trade.to_id) "
+            f"FROM {self._db.t('viibeez_trades')} AS trade "
+            "WHERE trade.guild_id = card.guild_id AND trade.outcome = %s "
+            "AND card.id IN (trade.give_id, trade.want_id) "
+            "ORDER BY trade.settled_at, trade.id LIMIT 1"
+            "), card.owner_id) = %s LIMIT 1",
+            (guild_id, to_db_time(since), Outcome.DONE.value, user_id),
         )
-        last = None if row is None else row["last"]
-        return None if last is None else from_db_time(last)
+        return row is not None
 
     async def last_offer_from(self, guild_id: int, from_id: int) -> datetime | None:
         """When `from_id` last made a trade offer, or None if never."""
