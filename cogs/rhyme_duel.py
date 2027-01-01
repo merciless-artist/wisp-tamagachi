@@ -349,6 +349,7 @@ async def _host(
         return
     else:
         language = player.rhyme_language
+    bot.game_gate.note_start(guild_id, user.id, discord.utils.utcnow())
     started = f"♪ Your Rhyme Duel is on in {thread.mention}."
     await say_privately(interaction, started)
     outcome = await _duel(bot, thread, user.id, life, random.Random(), language)
@@ -391,8 +392,9 @@ async def start_duel(
     """Start a Rhyme Duel; a member's room runs one game at a time, a live
     Wisp's Craving included.
 
-    A member who started one less than their server's `game_gap` ago is
-    told how long to wait; staff never wait.
+    A member whose last duel began less than their server's `game_gap` ago is
+    told how long to wait; staff never wait. A start that is refused or only
+    posts the language picker does not count as a duel.
 
     `language` is one the member just chose, saved once the duel may start,
     and `picker` is the language picker they chose it on.

@@ -67,7 +67,7 @@ SPOCK = VIIBEE_BY_KEY["spock"]
 
 
 def test_every_card_has_its_picture_and_its_own_key_and_name() -> None:
-    assert len(VIIBEEZ) == 119
+    assert len(VIIBEEZ) == 121
     assert len({card.key for card in VIIBEEZ}) == len(VIIBEEZ)
     assert len({card.name for card in VIIBEEZ}) == len(VIIBEEZ)
     for card in VIIBEEZ:
@@ -76,6 +76,7 @@ def test_every_card_has_its_picture_and_its_own_key_and_name() -> None:
 
 def test_the_rares_are_the_special_editions() -> None:
     assert {card.key for card in RARES} == {
+        "amber_ivey",
         "cheese_vixen",
         "cobras_pup",
         "evil_stink_monster",
@@ -92,6 +93,7 @@ def test_the_rares_are_the_special_editions() -> None:
         "toot",
         "weirdo",
         "wispenator",
+        "xirbaf",
         "zorgon",
     }
 
@@ -307,8 +309,8 @@ def test_the_binder_lists_rares_then_cards_with_doubles(bot: app.WispBot) -> Non
         Copy(4, "a_cat", 2, USER_ID),
     ]
     text = binder_text(bot, USER_ID, copies, 45)
-    assert "3 of 119 cards ・ 4 in all" in text
-    assert text.index("Toot #1") < text.index("A Cat #2") < text.index("Lang x2")
+    assert "3 of 121 cards ・ 4 in all" in text
+    assert text.index("Toot #1") < text.index("A_Cat #2") < text.index("Lang x2")
     assert " ・Lang x2 ・ #3, #17" in text
     assert text.count("**VIIBEEZ**") == 1
     assert "ULTRA RARE" not in text
@@ -595,6 +597,28 @@ async def test_accepting_wisps_offer_swaps_the_cards(
     assert [copy_name(c) for c in await bot.viibeez.of(GUILD_ID, WISP_ID)] == [
         "Spock #1"
     ]
+
+
+async def test_wisps_pack_day_does_not_move_when_he_trades(
+    bot: app.WispBot, guild: MagicMock, pulls: list[list[ViiBee]]
+) -> None:
+    now = discord.utils.utcnow()
+    pulls.append([VIIBEE_BY_KEY["lang"]])
+    await wisp_plays(bot, GUILD_ID, WISP_ID, now, random.Random(1))
+
+    # He swaps his only pulled card for one printed three days later.
+    swapped = now + timedelta(days=3)
+    await bot.viibeez.give(GUILD_ID, USER_ID, "spock", swapped)
+    await wisp_plays(bot, GUILD_ID, WISP_ID, swapped, random.Random(1))
+    await viibeez.answer_trade(make_interaction(bot, guild, USER_ID), 1, accept=True)
+    assert await held(bot, WISP_ID) == ["Spock #1"]
+
+    pulls.append([VIIBEE_BY_KEY["nix"]])
+    week = now + CARD_WISP_PACK_EVERY
+    await wisp_plays(bot, GUILD_ID, WISP_ID, week - timedelta(hours=1), random.Random())
+    assert await held(bot, WISP_ID) == ["Spock #1"]
+    await wisp_plays(bot, GUILD_ID, WISP_ID, week, random.Random())
+    assert await held(bot, WISP_ID) == ["Nix #1", "Spock #1"]
 
 
 async def test_a_frozen_wisp_does_not_collect(

@@ -1570,6 +1570,26 @@ async def test_without_a_pick_the_picker_comes_again(
     assert await language_of(bot, FIRST_TIMER) is None
 
 
+async def test_a_first_duel_starts_as_soon_as_a_language_is_picked(
+    bot: app.WispBot, server: FakeServer, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(rhyme_duel, "is_known_staff", AsyncMock(return_value=False))
+    await lay(bot)
+    await first_timer(bot)
+    opened = make_interaction(bot, server, FIRST_TIMER)
+    await start(opened)
+
+    picked = await pick(bot, server, Language.EN, a_picker())
+    again = make_interaction(bot, server, FIRST_TIMER)
+    await start(again)
+
+    assert replies(opened) == [PICK]
+    assert replies(picked) == [STARTED]
+    assert await language_of(bot, FIRST_TIMER) is Language.EN
+    [wait] = replies(again)
+    assert wait.startswith("♪ WiSP needs a breather between games.")
+
+
 @pytest.mark.parametrize("language", [Language.ES, Language.FR])
 async def test_picking_a_language_saves_it_and_starts_the_duel_in_it(
     bot: app.WispBot, server: FakeServer, language: Language

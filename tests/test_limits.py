@@ -245,6 +245,8 @@ def test_games_are_spaced_out_per_member() -> None:
     gate = GameGate()
     gap = timedelta(seconds=30)
     assert gate.wait_left(GUILD, ALICE, NOW, gap) is None
+    assert gate.wait_left(GUILD, ALICE, NOW, gap) is None
+    gate.note_start(GUILD, ALICE, NOW)
     assert gate.wait_left(GUILD, ALICE, NOW + timedelta(seconds=10), gap) == (
         timedelta(seconds=20)
     )

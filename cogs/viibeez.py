@@ -689,8 +689,8 @@ async def wisp_plays(
     if (await bot.settings.get(guild_id)).frozen:
         return
     async with bot.guild_lock(guild_id):
-        last = await bot.viibeez.last_got(guild_id, wisp_id)
-        if last is None or now - last >= CARD_WISP_PACK_EVERY:
+        week_ago = now - CARD_WISP_PACK_EVERY
+        if not await bot.viibeez.printed_for_since(guild_id, wisp_id, week_ago):
             for card in pull(rng):
                 await bot.viibeez.give(guild_id, wisp_id, card.key, now)
         made = await bot.viibeez.last_offer_from(guild_id, wisp_id)
