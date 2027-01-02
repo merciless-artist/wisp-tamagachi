@@ -103,6 +103,7 @@ VIIBEEZ: Final = (
     ViiBee("min", "Nuvia"),
     ViiBee("mini_draco", "Mini Draco"),
     ViiBee("mr_somes", "Mr. Somes"),
+    ViiBee("nami", "Nami"),
     ViiBee("neutronstarlord", "NeutronStarLord"),
     ViiBee("nexus", "Nexus"),
     ViiBee("nix", "Nix"),
