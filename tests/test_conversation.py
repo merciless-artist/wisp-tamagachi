@@ -24,7 +24,7 @@ from cogs import assets, conversation
 from cogs.assets import MoodGif
 from cogs.conversation import Conversation, PokeButton
 from cogs.pictures import sick_talk_image, talk_image, talk_mood
-from cogs.speech import dances, expressions
+from cogs.speech import JOIN_ID, dances, expressions
 from db.activity import ActivityRepo
 from db.database import Database
 from db.gifts import GiftRepo
@@ -386,6 +386,29 @@ async def test_first_talk_shows_the_disclaimer_once_before_the_answer(
     again = message.to_wisp("hi again", author=MEMBERS[THIRD])
     await cog.on_message(again)
     assert reply_text(again) == "hey you"
+
+
+@pytest.mark.parametrize("joined", [False, True])
+async def test_the_first_talk_offers_the_join_button_until_joined(
+    cog: Conversation,
+    bot: app.WispBot,
+    ai: AsyncMock,
+    message: MessageFactory,
+    joined: bool,
+) -> None:
+    await lay(bot)
+    await bot.settings.add_role(GUILD_ID, QUALIFYING_ROLE)
+    if joined:
+        await bot.players.activate(GUILD_ID, THIRD, START)
+    first = message.to_wisp("hi", author=MEMBERS[THIRD])
+
+    await cog.on_message(first)
+
+    note = first.reply.await_args_list[0]
+    view = note.kwargs.get("view")
+    offered = [] if view is None else [child.custom_id for child in view.children]
+    assert offered == ([] if joined else [JOIN_ID])
+    assert ("press Join WiSP" in note.args[0]) is not joined
 
 
 async def test_mention_gets_an_ai_reply_without_pings(
@@ -2003,9 +2026,7 @@ async def test_a_poke_before_opening_the_board_says_so(
 
     pressed = await poke()
 
-    assert private_reply(pressed) == (
-        f"{NOT_RAISED}you haven't opened /wisp board yet."
-    )
+    assert private_reply(pressed) == (f"{NOT_RAISED}you haven't joined yet.")
 
 
 async def test_the_chat_point_is_paid_once_a_day_across_chats_and_pokes(
@@ -2047,7 +2068,7 @@ async def test_a_member_who_cannot_feed_earns_no_credit_and_restarts_nothing(
     pressed = await poke()
 
     assert reply_text(said) == "hey you"
-    assert private_reply(pressed) == NOT_RAISED + "you haven't opened /wisp board yet."
+    assert private_reply(pressed) == NOT_RAISED + "you haven't joined yet."
     assert await db.fetchall(f"SELECT id FROM {db.t('interactions')}") == []
     after = await current(bot)
     assert (after.wellbeing, after.wellbeing_stretch) == (50.0, 1800.0)
@@ -2100,7 +2121,7 @@ async def test_a_member_who_cannot_feed_is_answered_without_credit(
     pressed = await poke()
 
     assert reply_text(said) == "hey you"
-    assert private_reply(pressed) == NOT_RAISED + "you haven't opened /wisp board yet."
+    assert private_reply(pressed) == NOT_RAISED + "you haven't joined yet."
     assert await points(bot, FIRST) == 0
 
 

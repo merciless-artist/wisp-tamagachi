@@ -24,6 +24,7 @@ from cogs.snacks import (
     VaultLayout,
     _VaultPiece,
 )
+from cogs.speech import CARDS_ID, FEED_ID, VAULT_ID
 from wisp.rules import SNACKS
 
 if TYPE_CHECKING:
@@ -81,7 +82,9 @@ def pressed(custom_id: str, value: str) -> MagicMock:
         "values": [value],
     }
     interaction.response = MagicMock()
-    interaction.response.send_message = AsyncMock()
+    interaction.response.defer = AsyncMock()
+    interaction.followup = MagicMock()
+    interaction.followup.send = AsyncMock()
     return interaction
 
 
@@ -202,7 +205,18 @@ async def test_a_press_on_a_live_menu_is_answered_by_the_menu_alone() -> None:
     await dispatch(store, interaction)
 
     assert chosen == ["cheese"]
-    interaction.response.send_message.assert_not_awaited()
+    interaction.followup.send.assert_not_awaited()
+
+
+def assert_offers_to_reopen(interaction: MagicMock, custom_id: str) -> None:
+    """The press was answered privately with one button, which opens the menu again."""
+    interaction.followup.send.assert_awaited_once()
+    call = interaction.followup.send.await_args
+    assert call.kwargs["wait"] is True
+    assert call.args == (CLOSED,)
+    assert call.kwargs["ephemeral"] is True
+    (button,) = call.kwargs["view"].children
+    assert (button.label, button.custom_id) == ("Open it again", custom_id)
 
 
 async def test_a_press_on_a_menu_from_before_a_restart_says_it_closed() -> None:
@@ -214,7 +228,7 @@ async def test_a_press_on_a_menu_from_before_a_restart_says_it_closed() -> None:
     await dispatch(store, interaction)
 
     assert chosen == []
-    interaction.response.send_message.assert_awaited_once_with(CLOSED, ephemeral=True)
+    assert_offers_to_reopen(interaction, FEED_ID)
 
 
 async def test_the_closed_menu_turns_away_this_runs_menus_only() -> None:
@@ -256,18 +270,18 @@ async def test_a_vault_page_button_turns_the_page_until_a_restart_closes_it(
 
     if run == RUN:
         turned.assert_awaited_once()
-        interaction.response.send_message.assert_not_awaited()
+        interaction.followup.send.assert_not_awaited()
     else:
         turned.assert_not_awaited()
-        interaction.response.send_message.assert_awaited_once_with(
-            CLOSED, ephemeral=True
-        )
+        assert_offers_to_reopen(interaction, VAULT_ID)
 
 
-def test_the_closed_menu_line() -> None:
-    assert CLOSED == (
-        "♪ This menu closed when WiSP restarted. " "Open it again with `/wisp menu`."
-    )
+async def test_a_closed_pack_button_opens_the_binder_again() -> None:
+    interaction = pressed_page(page_id("viibeezpack", EARLIER_RUN))
+
+    await ClosedPage("viibeezpack", EARLIER_RUN).callback(interaction)
+
+    assert_offers_to_reopen(interaction, CARDS_ID)
 
 
 # ---

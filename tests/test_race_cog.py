@@ -944,7 +944,7 @@ async def test_the_winners_song_goes_to_the_race_their_locker_and_jam_space(
 @pytest.mark.parametrize(
     "broken",
     [
-        RoomError("Open /wisp board first so WiSP can give you a storage locker."),
+        RoomError("Join WiSP first so he can give you a storage locker."),
         StudioError("Could not open the Studio thread jam_thread_id."),
     ],
     ids=["no locker", "no jam space"],

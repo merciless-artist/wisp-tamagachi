@@ -17,7 +17,7 @@ from discord.ext import commands
 import app
 from cogs import feeding, groups, pictures, studio
 from cogs.assets import ASSETS_DIR as REAL_ASSETS_DIR
-from cogs.speech import FEED_ID, PLAY_ID, POKE_ID, VAULT_ID, poke_view
+from cogs.speech import FEED_ID, MENU_ID, PLAY_ID, POKE_ID, VAULT_ID, poke_view
 from cogs.studio import (
     HOUSE_PANEL,
     StudioError,
@@ -1315,7 +1315,7 @@ async def test_an_old_faq_post_that_cannot_be_deleted_is_reported_and_tried_agai
 def has_care_buttons(message: MagicMock) -> bool:
     return [
         child.custom_id for row in message.components for child in row.children
-    ] == [FEED_ID, POKE_ID, VAULT_ID, PLAY_ID]
+    ] == [FEED_ID, POKE_ID, VAULT_ID, PLAY_ID, MENU_ID]
 
 
 async def test_setup_posts_and_pins_the_care_panel_in_the_house(
@@ -1420,6 +1420,21 @@ async def test_an_older_poke_only_panel_gets_every_care_button(
     assert panels(server) == [panel]
     assert has_care_buttons(panel)
     assert panel.edit.await_args.kwargs["content"] == HOUSE_PANEL
+
+
+async def test_the_tick_gives_an_older_panel_its_new_buttons(
+    bot: app.WispBot, server: FakeServer, art_dir: Path
+) -> None:
+    add_stage_art(art_dir, "egg")
+    await run_setup(bot, server)
+    (panel,) = panels(server)
+    panel.components = button_rows(poke_view())
+    life = new_egg(1, discord.utils.utcnow())
+    bot.shown_images.clear()
+
+    await studio.refresh_house_panel(bot, GUILD_ID, life)
+
+    assert has_care_buttons(panel)
 
 
 async def test_a_deleted_panel_is_posted_again(

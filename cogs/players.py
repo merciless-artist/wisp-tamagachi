@@ -14,7 +14,8 @@ import pymysql
 from cogs.announce import say_in_house
 from cogs.channels import where_of
 from cogs.groups import require_guild
-from cogs.rooms import rename_room
+from cogs.rooms import NOT_JOINED, rename_room
+from cogs.speech import house_view, join_button
 from db.activity import InteractionKind
 from db.players import Player
 from wisp.bond import should_meet
@@ -197,7 +198,7 @@ class Blocker(Enum):
 BLOCKER_REASONS: Final = {
     Blocker.BANNED: "you are banned from feeding WiSP right now.",
     Blocker.NO_ROLE: "you don't have a role that can feed WiSP.",
-    Blocker.NOT_OPENED: "you haven't opened /wisp board yet.",
+    Blocker.NOT_OPENED: "you haven't joined yet.",
 }
 """Why not, as the end of a sentence; see `blocker_reason` for the roles."""
 NOT_ALIVE_REASON: Final = "WiSP isn't alive right now."
@@ -335,14 +336,26 @@ def bot_of(interaction: discord.Interaction) -> "WispBot":
     return cast("WispBot", interaction.client)
 
 
+def needs_join(text: str) -> bool:
+    """Whether `text` turns a member away because they have not joined Wisp."""
+    return NOT_JOINED in text or BLOCKER_REASONS[Blocker.NOT_OPENED] in text
+
+
 async def say_privately(
     interaction: discord.Interaction,
     text: str,
     *,
     view: discord.ui.View | None = None,
 ) -> None:
-    """Answer a deferred interaction with a private message, with buttons if given."""
-    extras: dict[str, Any] = {} if view is None else {"view": view}
+    """Answer a deferred interaction with a private message, with buttons if given.
+
+    An answer that says the member has not joined gets the Join WiSP button.
+    Buttons are sent with `wait`, so discord.py files their view under its own
+    message id, never under the key it shares with the persistent buttons.
+    """
+    if view is None and needs_join(text):
+        view = house_view(join_button())
+    extras: dict[str, Any] = {} if view is None else {"view": view, "wait": True}
     await interaction.followup.send(
         text, ephemeral=True, allowed_mentions=_NO_PING, **extras
     )

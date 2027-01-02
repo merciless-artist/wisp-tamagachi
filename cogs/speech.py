@@ -34,7 +34,10 @@ log = logging.getLogger("wisp")
 POKE_ID: Final = "wisp:poke"
 FEED_ID: Final = "wisp:feed"
 VAULT_ID: Final = "wisp:vault"
+CARDS_ID: Final = "wisp:cards"
 PLAY_ID: Final = "wisp:play"
+JOIN_ID: Final = "wisp:join"
+MENU_ID: Final = "wisp:menu"
 VAULT_LABEL: Final = "ViiBR Vault"
 _OUTAGE_STREAK: Final = "ai"
 _CONTEXT: Final = "WiSP's AI voice"
@@ -199,6 +202,22 @@ def games_button() -> "discord.ui.Button[discord.ui.View]":
     )
 
 
+def join_button() -> "discord.ui.Button[discord.ui.View]":
+    """The Join WiSP button. Presses reach `JoinWispButton` by its custom id."""
+    return discord.ui.Button(
+        label="Join WiSP", style=discord.ButtonStyle.success, custom_id=JOIN_ID
+    )
+
+
+def menu_button() -> "discord.ui.Button[discord.ui.View]":
+    """The Everything else button. Presses reach `MenuButton` by its custom id."""
+    return discord.ui.Button(
+        label="Everything else",
+        style=discord.ButtonStyle.secondary,
+        custom_id=MENU_ID,
+    )
+
+
 def house_view(*buttons: "discord.ui.Button[discord.ui.View]") -> discord.ui.View:
     """A view of `buttons` in one row, for a post in Wisp's House.
 
@@ -216,7 +235,12 @@ def poke_view() -> discord.ui.View:
 
 
 def care_view() -> discord.ui.View:
-    """Every way to look after him at once: feed, poke, the Vault and games."""
+    """Every way to look after him at once: feed, poke, the Vault and games,
+    then the whole menu."""
     return house_view(
-        feed_button(), poke_button(), vault_button(VAULT_LABEL), games_button()
+        feed_button(),
+        poke_button(),
+        vault_button(VAULT_LABEL),
+        games_button(),
+        menu_button(),
     )

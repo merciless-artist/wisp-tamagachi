@@ -279,9 +279,14 @@ class _House:
 
 
 async def say_in_mealtime(
-    bot: "WispBot", guild: discord.Guild, text: str, context: str
+    bot: "WispBot",
+    guild: discord.Guild,
+    text: str,
+    context: str,
+    *,
+    view: discord.ui.View | None = None,
 ) -> None:
-    """Post in the Mealtime thread without pinging anyone.
+    """Post in the Mealtime thread without pinging anyone, with buttons if given.
 
     A failure is reported as `context`, in Mealtime, or in Wisp's House when
     Mealtime cannot be reached.
@@ -289,7 +294,8 @@ async def say_in_mealtime(
     thread: discord.Thread | None = None
     try:
         thread = await studio_thread(bot, guild.id, "mealtime_thread_id")
-        await thread.send(text, allowed_mentions=_NO_PING)
+        extras: dict[str, Any] = {} if view is None else {"view": view}
+        await thread.send(text, allowed_mentions=_NO_PING, **extras)
     except (discord.DiscordException, StudioError) as error:
         await bot.report_error(guild, context, error, where=thread)
 

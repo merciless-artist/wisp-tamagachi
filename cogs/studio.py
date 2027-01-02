@@ -642,7 +642,8 @@ async def ensure_house_panel(
 async def refresh_house_panel(bot: "WispBot", guild_id: int, life: Life) -> None:
     """Keep the House panel's picture on Wisp as he is now; the tick calls this.
 
-    Only the attachment is edited, and only when the picture is not the one
+    A panel that lacks any of its buttons (`care_view`) is given them first.
+    The attachment is edited only when the picture is not the one
     this process last attached; after a restart it is attached once more. A
     life that is over, missing art or a panel that is gone leave the panel
     alone; setup posts a missing one again. A failure is reported in the House
@@ -664,6 +665,8 @@ async def refresh_house_panel(bot: "WispBot", guild_id: int, life: Life) -> None
     picture = Picture(bot, guild_id, house, _PANEL_ATTR, _PANEL_LABEL)
     try:
         panel = await house.fetch_message(message_id)
+        if not _has_care_buttons(panel):
+            await panel.edit(content=HOUSE_PANEL, view=care_view())
         _, attached = await picture.attach(image, _attachment_edit(panel))
     except discord.NotFound:
         bot.failing_displays.discard(key)

@@ -1,6 +1,7 @@
-"""The Leaderboard post: the top lists, Wisp's versions and /wisp board."""
+"""The Leaderboard post: the top lists, Wisp's versions, /wisp board and joining."""
 
 import functools
+import re
 from datetime import datetime
 from typing import TYPE_CHECKING, Final
 
@@ -14,9 +15,10 @@ from cogs.headers import (
     send_framed,
 )
 from cogs.help_pings import HelpPingsButton, board_toggle
-from cogs.players import say_privately
+from cogs.players import bot_of, press, say_privately
 from cogs.rooms import RoomError, open_room
 from cogs.snacks import vault_buttons
+from cogs.speech import JOIN_ID, care_view, join_button
 from cogs.studio import HALL_LINE, LEADERBOARD_LINE
 from wisp.bond import tier_for
 from wisp.disclaimer import DISCLAIMER
@@ -52,6 +54,7 @@ _HALL_CARD: Final = HeadedCard(
     pinned=False,
 )
 _NO_PING: Final = discord.AllowedMentions.none()
+_ALREADY_JOINED: Final = "♪ You've already joined. Pick a button to play with him."
 
 # ---
 # Leaderboard
@@ -190,6 +193,79 @@ async def refresh_vault(bot: "WispBot", guild_id: int) -> None:
 
 
 # ---
+# Joining
+# ---
+
+
+async def _activate(
+    bot: "WispBot", guild_id: int, user_id: int, now: datetime
+) -> str | None:
+    """Join the member in and return their welcome, or None if they had joined.
+
+    Joining gives them `STARTER_COINS`; the welcome says so, with the AI
+    disclaimer when they have not seen it yet.
+    """
+    if not await bot.players.activate(guild_id, user_id, now, coins=STARTER_COINS):
+        return None
+    coins = with_emoji(bot.emoji(MINI_COIN_EMOJI), f"{STARTER_COINS} WC")
+    welcome = f"♪ You're on WiSP's radar now. Here's {coins} to start."
+    if await bot.players.see_disclaimer(guild_id, user_id, now):
+        welcome = f"{welcome}\n\n{DISCLAIMER}"
+    return welcome
+
+
+async def _ensure_room(interaction: discord.Interaction) -> None:
+    """Make sure the member has their room; one that cannot be made is reported."""
+    if interaction.guild is None:
+        return
+    try:
+        await open_room(bot_of(interaction), interaction.guild, interaction.user)
+    except (RoomError, discord.HTTPException) as error:
+        await bot_of(interaction).report_error(
+            interaction.guild, "making a room", error, where=where_of(interaction)
+        )
+
+
+async def _join(interaction: discord.Interaction) -> None:
+    """Join the presser in, privately, with the care buttons to go on with."""
+    guild_id = require_guild(interaction)
+    await interaction.response.defer(ephemeral=True, thinking=True)
+    welcome = await _activate(
+        bot_of(interaction), guild_id, interaction.user.id, discord.utils.utcnow()
+    )
+    await say_privately(interaction, welcome or _ALREADY_JOINED, view=care_view())
+    await _ensure_room(interaction)
+
+
+class JoinWispButton(
+    discord.ui.DynamicItem[discord.ui.Button["discord.ui.View"]],
+    template=re.compile(JOIN_ID),
+):
+    """The Join WiSP button, which joins its presser in as /wisp board does.
+
+    Its custom id is fixed, so the button keeps working after the bot restarts.
+    """
+
+    def __init__(self) -> None:
+        super().__init__(join_button())
+
+    @classmethod
+    async def from_custom_id(
+        cls,
+        interaction: discord.Interaction,
+        item: discord.ui.Item[discord.ui.View],
+        match: re.Match[str],
+        /,
+    ) -> "JoinWispButton":
+        """Rebuild the button after a restart."""
+        return cls()
+
+    async def callback(self, interaction: discord.Interaction) -> None:
+        """Join in whoever pressed it."""
+        await press(interaction, "the Join WiSP button", _join)
+
+
+# ---
 # Commands
 # ---
 
@@ -208,29 +284,15 @@ async def wisp_board(interaction: discord.Interaction["WispBot"]) -> None:
     guild_id = require_guild(interaction)
     await interaction.response.defer(ephemeral=True)
     now = discord.utils.utcnow()
-    if await bot.players.activate(
-        guild_id, interaction.user.id, now, coins=STARTER_COINS
-    ):
-        coins = with_emoji(bot.emoji(MINI_COIN_EMOJI), f"{STARTER_COINS} WC")
-        welcome = f"♪ You're on WiSP's radar now. Here's {coins} to start."
-        if await bot.players.see_disclaimer(guild_id, interaction.user.id, now):
-            welcome = f"{welcome}\n\n{DISCLAIMER}"
+    welcome = await _activate(bot, guild_id, interaction.user.id, now)
+    if welcome is not None:
         await say_privately(interaction, welcome)
     buttons = vault_buttons()
     if interaction.guild is not None and isinstance(interaction.user, discord.Member):
         holds = await board_toggle(bot, interaction.guild, interaction.user)
         if holds is not None:
             buttons[-1].append(HelpPingsButton(holds))
-    if interaction.guild is not None:
-        try:
-            await open_room(bot, interaction.guild, interaction.user)
-        except (RoomError, discord.HTTPException) as error:
-            await bot.report_error(
-                interaction.guild,
-                "making a room",
-                error,
-                where=where_of(interaction),
-            )
+    await _ensure_room(interaction)
     await send_framed(
         functools.partial(interaction.followup.send, ephemeral=True),
         await render_leaderboard(bot, guild_id, now, private=True),
@@ -241,4 +303,8 @@ async def wisp_board(interaction: discord.Interaction["WispBot"]) -> None:
 
 
 async def setup(bot: "WispBot") -> None:
-    """Load the Vault extension; its command joins the shared group on import."""
+    """Register the Join WiSP button so it works after a restart.
+
+    The command joins the shared group on import.
+    """
+    bot.add_dynamic_items(JoinWispButton)

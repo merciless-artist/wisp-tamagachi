@@ -910,7 +910,7 @@ async def test_a_member_who_never_opened_the_board_is_refused(
     refused = await guess(bot, server, round_id, answer, STRANGER_ID)
 
     assert private(refused) == [
-        "♪ Open /wisp board first so WiSP can give you a storage locker."
+        "♪ Join WiSP first so he can give you a storage locker."
     ]
     assert await bot.moody.take_guess(round_id, STRANGER_ID) is True
     stored = await bot.moody.get_round(GUILD_ID, round_id)

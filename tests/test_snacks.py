@@ -29,6 +29,7 @@ from cogs.snacks import (
     full_text,
     vault_buttons,
 )
+from cogs.speech import JOIN_ID
 from db.activity import ActivityRepo, InteractionKind
 from db.badges import BadgeRepo
 from db.beta import BetaRepo
@@ -82,7 +83,7 @@ NO_ROLE = (
     "♪ WiSP can't take that from you: you don't have a role that can feed WiSP: "
     f"<@&{QUALIFYING_ROLE}>."
 )
-NOT_OPENED = "♪ WiSP can't take that from you: you haven't opened /wisp board yet."
+NOT_OPENED = "♪ WiSP can't take that from you: you haven't joined yet."
 # Without the style's emojis uploaded, every menu is plain text.
 FRAME = UNICODE_FRAME
 NO_PING = discord.AllowedMentions.none().to_dict()
@@ -1361,8 +1362,24 @@ async def test_only_qualifying_members_get_a_menu_from_the_button(
     await FeedButton().callback(interaction)
 
     assert reply_text(interaction) == reason
-    assert "view" not in interaction.followup.send.await_args.kwargs
+    view = interaction.followup.send.await_args.kwargs.get("view")
+    offered = [] if view is None else [child.custom_id for child in view.children]
+    assert offered == ([JOIN_ID] if reason == NOT_OPENED else [])
     server.house.send.assert_not_awaited()
+
+
+async def test_a_vault_refusal_for_not_joining_is_private_with_the_join_button(
+    bot: app.WispBot,
+) -> None:
+    interaction = make_interaction(bot, NEWCOMER_ID)
+    page = AsyncMock()
+
+    await snacks._confirm(interaction, page, NOT_OPENED, "showing a refusal")
+
+    page.assert_not_awaited()
+    assert reply_text(interaction) == NOT_OPENED
+    (button,) = interaction.followup.send.await_args.kwargs["view"].children
+    assert button.custom_id == JOIN_ID
 
 
 @pytest.mark.parametrize("opener", OPENERS)

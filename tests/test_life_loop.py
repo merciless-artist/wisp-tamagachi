@@ -27,6 +27,7 @@ from cogs.chores import ChoreButton
 from cogs.headers import without_title
 from cogs.life_loop import BeginButton, LifeLoop
 from cogs.pictures import status_banner
+from cogs.speech import care_view
 from cogs.staff import staff_check
 from cogs.status_card import STATUS_FIRST_LINE, status_buttons
 from cogs.studio import HOUSE_PANEL
@@ -912,6 +913,8 @@ async def with_panel(bot: app.WispBot, server: FakeServer) -> MagicMock:
     await bot.settings.update(GUILD_ID, house_panel_message_id=PANEL_ID)
     panel = MagicMock(spec=discord.Message)
     panel.id = PANEL_ID
+    rows: list[Any] = care_view().to_components()
+    panel.components = [discord.ActionRow(row) for row in rows]
     panel.edit = AsyncMock(return_value=panel)
     server.house.fetch_message = AsyncMock(return_value=panel)
     return panel

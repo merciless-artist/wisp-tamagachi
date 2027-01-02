@@ -24,6 +24,7 @@ from cogs import announce, feeding, pictures
 from cogs.announce import BEGIN_AGAIN, BEGIN_ID, post_events
 from cogs.feeding import Feeding
 from cogs.share_links import ShareLinkResolver
+from cogs.slots import SlotsButton
 from cogs.studio import CARETAKER_PINGS_ID
 from db.activity import ActivityRepo, InteractionKind
 from db.beta import BetaRepo
@@ -213,9 +214,10 @@ async def ready(bot: app.WispBot) -> Life:
 
 
 def sends_without_pinging(kwargs: dict[str, Any]) -> bool:
-    """Whether a send used AllowedMentions.none() and nothing else but a file."""
+    """Whether a send used AllowedMentions.none() and nothing else but a file
+    or buttons."""
     mentions = kwargs["allowed_mentions"]
-    return set(kwargs) <= {"allowed_mentions", "file"} and (
+    return set(kwargs) <= {"allowed_mentions", "file", "view"} and (
         mentions.to_dict() == discord.AllowedMentions.none().to_dict()
     )
 
@@ -623,6 +625,9 @@ async def test_receipt_shows_what_a_hangry_feed_earned(
         "<:wisp_hangry:1> This fed WiSP. Here's what it earned you: "
         "<:coin:3> 1 WC ・ 1 slot spin"
     )
+    (spin,) = server.mealtime.send.await_args.kwargs["view"].children
+    assert isinstance(spin, SlotsButton)
+    assert (spin.item.label, spin.item.custom_id) == ("Spin", "wisp:play:slots")
 
 
 async def test_receipt_counts_viibr_bond(

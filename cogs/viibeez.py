@@ -41,6 +41,7 @@ from cogs.players import (
     report_failure,
     say_privately,
 )
+from cogs.speech import CARDS_ID
 from db.viibeez import Copy, Outcome, Trade
 from wisp.rules import (
     CARD_PACK_COST,
@@ -58,7 +59,6 @@ if TYPE_CHECKING:
 
 VIIBEEZ_ART: Final = ASSETS_DIR / "viibeez"
 _NO_PING: Final = discord.AllowedMentions.none()
-_CARDS_ID: Final = "wisp:cards"
 _TRADE_TEMPLATE: Final = re.compile(
     r"wisp:trade:(?P<answer>accept|decline):(?P<trade>\d+)"
 )
@@ -608,7 +608,7 @@ class TradeButton(
 
 class ViiBeeZButton(
     discord.ui.DynamicItem[discord.ui.Button["discord.ui.View"]],
-    template=re.compile(_CARDS_ID),
+    template=re.compile(CARDS_ID),
 ):
     """The ViiBeeZ button in `/wisp menu`, which opens the presser's binder.
 
@@ -620,7 +620,7 @@ class ViiBeeZButton(
             discord.ui.Button(
                 label="ViiBeeZ",
                 style=discord.ButtonStyle.primary,
-                custom_id=_CARDS_ID,
+                custom_id=CARDS_ID,
             )
         )
 

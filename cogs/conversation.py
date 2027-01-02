@@ -28,15 +28,25 @@ from cogs.moody import moody_round, post, view_kwargs
 from cogs.pictures import art_kwargs, talk_image
 from cogs.players import (
     EXPECTED_FAILURES,
+    Blocker,
     Credit,
     bot_of,
     credit_chat,
     credit_poke,
     maybe_meet,
+    member_blocker,
     report_failure,
     say_privately,
 )
-from cogs.speech import POKE_ID, ai_reply, dances, expressions, poke_button
+from cogs.speech import (
+    POKE_ID,
+    ai_reply,
+    dances,
+    expressions,
+    house_view,
+    join_button,
+    poke_button,
+)
 from cogs.staff import is_command, is_known_staff
 from db.gifts import tv_stages
 from db.players import Player
@@ -114,6 +124,7 @@ _LINK: Final = re.compile(r"https?://\S+")
 # Embed types that are a picture; a link preview of a song or video is not.
 _PICTURE_EMBEDS: Final = frozenset({"image", "gifv"})
 
+_JOIN_NOTE: Final = "♪ To feed him, play games and earn coins, press Join WiSP."
 _POKE_CONTEXT: Final = "the Poke WiSP button"
 _POKE_BANNED: Final = "♪ WiSP isn't answering you right now."
 _POKE_NOBODY: Final = "♪ There's nobody to poke right now."
@@ -480,7 +491,9 @@ class Conversation(commands.Cog):
     ) -> None:
         """Answer someone talking to Wisp, as his stage allows.
 
-        The first time a member talks to him, the AI disclaimer comes first.
+        The first time a member talks to him, the AI disclaimer comes first,
+        with the Join WiSP button for one whose role can feed him but who has
+        not joined.
         A member answered or poked through within TALK_COOLDOWN gets only
         WAIT_REACTION on their message, so they know to wait a moment. One
         held back by a limit (`AIGate`) is told so in his voice now and then;
@@ -499,8 +512,15 @@ class Conversation(commands.Cog):
         if isinstance(message.author, discord.Member):
             await give_caretaker(self.bot, guild, message.author)
         if await self.bot.players.see_disclaimer(guild.id, player.user_id, now):
+            blocker = await member_blocker(self.bot, guild.id, message.author, now)
+            joins = blocker is Blocker.NOT_OPENED
             try:
-                await _reply(self.bot, message, DISCLAIMER)
+                await _reply(
+                    self.bot,
+                    message,
+                    f"{DISCLAIMER}\n\n{_JOIN_NOTE}" if joins else DISCLAIMER,
+                    view=house_view(join_button()) if joins else None,
+                )
             except discord.HTTPException as error:
                 await self.bot.report_error(
                     guild, _CONTEXT, error, where=message.channel

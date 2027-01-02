@@ -180,15 +180,17 @@ class SlotsButton(
     discord.ui.DynamicItem[discord.ui.Button["discord.ui.View"]],
     template=re.compile(_SLOTS_ID),
 ):
-    """The Slots button in the games menu; it spins like the command.
+    """The Slots button in the games menu, and Spin under a track that earned a
+    spin in Mealtime; it spins like the command.
 
-    Its custom id is fixed, so the button keeps working after the bot restarts.
+    Its custom id is fixed, so the button keeps working after the bot restarts,
+    whatever its label.
     """
 
-    def __init__(self) -> None:
+    def __init__(self, label: str = "Slots") -> None:
         super().__init__(
             discord.ui.Button(
-                label="Slots",
+                label=label,
                 style=discord.ButtonStyle.primary,
                 custom_id=_SLOTS_ID,
             )
