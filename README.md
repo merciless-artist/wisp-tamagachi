@@ -1025,8 +1025,9 @@ posts text only.
   attached when the keepsake is given.
 
 App emojis (uploaded to the application in the Developer Portal):
-`snack_<key>` for each snack key, `gift_<key>` for each gift key (one not
-uploaded shows as the gift's name alone; the TV
+`snack_<key>` for each snack key, `gift_<key>` for each gift key (WiSP uploads
+a missing one himself at startup when its picture in `gifts/` is 256 KB or
+less; one not uploaded shows as the gift's name alone; the TV
 is `gift_tech_tv_<stage>` for each stage from `baby` to `old_fogey`),
 `keepsake_<kind>` for each keepsake kind (shown in the Snack Pack),
 `wisp_coin`, `wisp_coin_mini` (prices and balances), `medicine` (the Vault's

@@ -17,7 +17,9 @@ from discord.ext import commands
 
 import app
 from cogs import groups
+from cogs.assets import gift_emoji_art
 from db.settings import Settings
+from wisp.rules import EMOJI_MAX_BYTES, Stage
 from wisp.text import MESSAGE_LIMIT, USER_ERROR, text_length
 
 
@@ -725,6 +727,7 @@ async def test_setup_hook_runs_in_order_and_survives_a_bad_extension(
     monkeypatch.setattr(bot.db, "connect", connect)
     monkeypatch.setattr(bot, "fetch_application_emojis", fetch_emojis)
     monkeypatch.setattr(bot, "load_extension", load_extension)
+    monkeypatch.setattr(app, "gift_emoji_art", dict)
     add_command = bot.tree.add_command
 
     def record_add_command(command: app_commands.Group, **kwargs: object) -> None:
@@ -749,6 +752,41 @@ async def test_setup_hook_runs_in_order_and_survives_a_bad_extension(
     assert bot.tree.get_command("wisp") is groups.wisp
     assert bot.tree.get_command("wispadmin") is groups.wispadmin
     assert bot.emojis_by_name == {"a": emoji}
+
+
+async def test_startup_uploads_only_the_missing_gift_emojis(
+    bot: app.WispBot,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    picture = tmp_path / "gift.png"
+    picture.write_bytes(b"PNG")
+    names = ("gift_kept", "gift_refused", "gift_new")
+    monkeypatch.setattr(app, "gift_emoji_art", lambda: dict.fromkeys(names, picture))
+    kept, new = make_emoji("<:gift_kept:1>"), make_emoji("<:gift_new:2>")
+    bot.emojis_by_name = {"gift_kept": kept}
+    refused = discord.HTTPException(MagicMock(status=400, reason="Bad"), "no")
+    create = AsyncMock(side_effect=[refused, new])
+    monkeypatch.setattr(bot, "create_application_emoji", create)
+
+    with caplog.at_level(logging.WARNING, logger="wisp"):
+        await bot._upload_gift_emojis()
+
+    assert [call.kwargs for call in create.await_args_list] == [
+        {"name": "gift_refused", "image": b"PNG"},
+        {"name": "gift_new", "image": b"PNG"},
+    ]
+    assert bot.emojis_by_name == {"gift_kept": kept, "gift_new": new}
+    assert "gift_refused" in caplog.text
+
+
+def test_every_tv_look_has_a_picture_small_enough_for_an_emoji() -> None:
+    art = gift_emoji_art()
+    for stage in Stage:
+        if stage is not Stage.EGG:
+            assert f"gift_tech_tv_{stage.value}" in art
+    assert all(path.stat().st_size <= EMOJI_MAX_BYTES for path in art.values())
 
 
 async def test_startup_waits_for_a_database_that_is_down(
@@ -793,6 +831,7 @@ async def test_a_failed_extension_reaches_every_house_once_after_ready(
     monkeypatch.setattr(bot.db, "connect", AsyncMock())
     monkeypatch.setattr(bot, "fetch_application_emojis", AsyncMock(return_value=[]))
     monkeypatch.setattr(bot, "load_extension", load_extension)
+    monkeypatch.setattr(app, "gift_emoji_art", dict)
     monkeypatch.setattr(bot.tree, "sync", AsyncMock(return_value=[]))
 
     with caplog.at_level(logging.ERROR, logger="wisp"):
