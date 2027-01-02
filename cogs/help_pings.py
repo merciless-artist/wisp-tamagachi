@@ -6,7 +6,8 @@ Wisp's House posts for a mess, a tantrum, lights off, getting lonely and a new
 episode on his TV ping it. A member who fed him turns it off and on again with
 the button under their board or the Caretaker pings switch under any House
 post that pinged them, and one who turned it off is never given it again by
-Wisp.
+Wisp. Anyone can also take the role with the same switch under a post staff
+put up with `!wisp caretaker`.
 """
 
 import logging
@@ -18,13 +19,15 @@ from discord.ext import commands
 
 from cogs.groups import require_guild
 from cogs.players import bot_of, press, say_privately
-from cogs.staff import StaffContext, guild_of, reply
+from cogs.staff import StaffContext, guild_of, reply, usage_line
 from cogs.studio import (
     CARETAKER_PINGS_ID,
     CARETAKER_PINGS_LABEL,
     cannot_ping_line,
     helper_role,
+    with_caretaker_pings,
 )
+from wisp.text import MESSAGE_LIMIT, text_length
 
 if TYPE_CHECKING:
     from app import WispBot
@@ -56,6 +59,21 @@ _NOT_EVERYONE: Final = (
 _CANNOT_GIVE: Final = (
     "・Some members didn't get it; the error is above. WiSP needs Manage Roles, "
     "and his own role above {role}."
+)
+
+CARETAKER_POST: Final = (
+    "♪ **Want to help look after WiSP?**\n"
+    "Be a Caretaker and he pings you when he needs a hand: a mess, a tantrum, "
+    "the lights, when he's lonely, or a new episode on his TV.\n"
+    "・Press the button to get the role. Press it again to drop it."
+)
+_NO_ROLE_TO_GIVE: Final = (
+    "♪ There's no Caretaker role to hand out yet. Set it with "
+    "!wisp helperrole @role, then post the button."
+)
+_BUTTON_CANNOT_GIVE: Final = (
+    "♪ Not posted: the button wouldn't work yet. WiSP needs Manage Roles, and "
+    "his own role above {role}."
 )
 
 # ---
@@ -287,21 +305,23 @@ async def helperrole(ctx: StaffContext, role: discord.Role) -> None:
     guild = guild_of(ctx)
     await ctx.bot.settings.update(guild.id, helper_role_id=role.id)
     given, failed = await give_to_feeders(ctx.bot, guild, role, ctx.channel)
-    settings = await ctx.bot.settings.get(guild.id)
-    house = (
-        None
-        if settings.house_channel_id is None
-        else guild.get_channel(settings.house_channel_id)
-    )
     lines = [
         f"♪ {role.mention} is WiSP's helper role now. His mess, tantrum, "
         "lights off, lonely and new episode posts in his House ping it.",
         f"・Given to {given} of the members who fed WiSP a track",
-        *cannot_ping_line(role, house, guild.me),
+        *await _ping_warning(ctx, role),
     ]
     if failed:
         lines.append(_CANNOT_GIVE.format(role=role.mention))
     await reply(ctx, "\n".join(lines))
+
+
+async def _ping_warning(ctx: StaffContext, role: discord.Role) -> list[str]:
+    """The warning when Wisp's House posts can't ping `role`, else nothing."""
+    guild = guild_of(ctx)
+    house_id = (await ctx.bot.settings.get(guild.id)).house_channel_id
+    house = None if house_id is None else guild.get_channel(house_id)
+    return cannot_ping_line(role, house, guild.me)
 
 
 @helperrole.command(name="off")
@@ -311,7 +331,55 @@ async def helperrole_off(ctx: StaffContext) -> None:
     await reply(ctx, "♪ WiSP has no helper role now, so his House posts ping nobody.")
 
 
+@commands.command(name="caretaker", usage="[#channel] [words...]")
+async def caretaker(
+    ctx: StaffContext,
+    channel: discord.TextChannel | discord.Thread | discord.ForumChannel | None = None,
+    *,
+    words: str = CARETAKER_POST,
+) -> None:
+    """Post the Caretaker button in `channel`, or where the command was used.
+
+    The post says `words`, or `CARETAKER_POST` without any, and pings nobody.
+    It can be posted in as many places as staff like. Nothing is posted in a
+    forum itself (only in one of its posts), for words too long for one
+    message, or while there is no helper role Wisp can give. The command
+    message is deleted after a post; a failed delete is only logged. Staff are
+    warned when Wisp can't ping the role.
+    """
+    if isinstance(channel, discord.ForumChannel):
+        await reply(
+            ctx, f"{usage_line(caretaker)} ・ for a forum, name one of its posts"
+        )
+        return
+    if text_length(words) > MESSAGE_LIMIT:
+        await reply(
+            ctx,
+            f"{usage_line(caretaker)} ・ the words fit in "
+            f"{MESSAGE_LIMIT:,} characters",
+        )
+        return
+    guild = guild_of(ctx)
+    role = helper_role(guild, await ctx.bot.settings.get(guild.id))
+    if role is None:
+        await reply(ctx, _NO_ROLE_TO_GIVE)
+        return
+    if not (guild.me.guild_permissions.manage_roles and role.is_assignable()):
+        await reply(ctx, _BUTTON_CANNOT_GIVE.format(role=role.mention))
+        return
+    await (channel or ctx.channel).send(
+        words, view=with_caretaker_pings(), allowed_mentions=_NO_PING
+    )
+    if warning := await _ping_warning(ctx, role):
+        await reply(ctx, "\n".join(warning))
+    try:
+        await ctx.message.delete()
+    except discord.HTTPException:
+        log.warning("Could not delete the !wisp caretaker message %d", ctx.message.id)
+
+
 async def setup(bot: "WispBot") -> None:
-    """Load the helper role command and register both help pings buttons."""
+    """Load the helper role commands and register both help pings buttons."""
     bot.add_command(helperrole)
+    bot.add_command(caretaker)
     bot.add_dynamic_items(HelpPingsButton, CaretakerPingsButton)

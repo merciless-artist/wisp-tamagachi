@@ -492,6 +492,11 @@ where the command was used.
   used), then deletes the command. Member mentions ping; nothing else does.
   Name a forum and he starts a new post there: the first line is its title,
   the rest is the post. A forum that requires a tag gets its first one.
+- `!wisp caretaker [#channel] [words...]` posts the button that gives
+  the helper role, in that channel or thread (or where it was used), then
+  deletes the command. Without words he uses his own. Anyone who can see the
+  post can press it to get the role, and again to drop it. Post it in as many
+  places as you like.
 - `!wisp song <link> <words...>` makes Wisp post the words and, underneath,
   the link (http or https) in the Jam Space thread, exactly as typed: no
   prefix, flair or AI line, no pings, and the link's player still shows.
