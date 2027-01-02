@@ -81,8 +81,8 @@ HAPPY = need("happy")
 
 def pox_need(track_drop: str) -> str:
     return need(
-        f"Monster Pox: feed him tracks in {track_drop} or his House: every meal gets him "
-        "better faster"
+        f"Monster Pox: feed him tracks in {track_drop} or his House: every meal gets "
+        "him better faster"
     )
 
 
