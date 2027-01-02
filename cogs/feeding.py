@@ -1,8 +1,9 @@
-"""Feeding: tracks shared in the track drop feed Wisp and are forwarded to Mealtime.
+"""Feeding: tracks shared in the track drop or Wisp's House feed him.
 
-Staff set how many meal points each kind of track is worth with !wisp food. A
-track that feeds him gets his reaction on the post and gives its member the
-helper role; one that does not is passed over without a word.
+Each fed track is forwarded to Mealtime. Staff set how many meal points each
+kind of track is worth with !wisp food. A track that feeds him gets his
+reaction on the post and gives its member the helper role; one that does not
+is passed over without a word.
 """
 
 import random
@@ -21,7 +22,7 @@ from cogs.help_pings import give_caretaker
 from cogs.players import feeder_blocker, maybe_meet
 from cogs.staff import StaffContext, guild_of, is_command, reply, usage_line
 from db.activity import InteractionKind
-from db.settings import meal_points
+from db.settings import Settings, meal_points
 from wisp.bond import daily_meal_cap, meal_grant
 from wisp.chores import schedule_mess
 from wisp.life import Event, Life, Mood, feed, is_over, mood, track_health
@@ -70,6 +71,18 @@ class Meal:
     spin: bool
 
 
+def _feeds_here(channel: object, settings: Settings) -> bool:
+    """Whether a track posted in `channel` can feed Wisp.
+
+    The track drop counts with its threads and posts. Wisp's House counts as
+    the channel alone: its threads hold members' rooms and the races.
+    """
+    if in_channel(channel, settings.tracks_channel_id):
+        return True
+    house_id = settings.house_channel_id
+    return house_id is not None and getattr(channel, "id", None) == house_id
+
+
 def track_bond(track: Track) -> int:
     """The bond a fed track earns: BOND_PER_VIIBR_TRACK for viibrmusic.com."""
     return BOND_PER_VIIBR_TRACK if track.kind is TrackKind.VIIBR else 0
@@ -92,13 +105,13 @@ class Feeding(commands.Cog):
 
     @commands.Cog.listener()
     async def on_message(self, message: discord.Message) -> None:
-        """Feed Wisp from a new message in the track drop, if it qualifies.
+        """Feed Wisp from a track in the track drop or his House, if it qualifies.
 
         Only the first valid track link in a message counts and each track
         counts once ever. A fed track gets Wisp's reaction; one that does not
-        feed him gets nothing anywhere, since a busy track drop would bury his
-        House in notes. Wisp never posts in the track drop, and chat and staff
-        commands there are ignored. A viibrmusic.com share link counts as the
+        feed him gets nothing anywhere, since those notes would bury his House.
+        Wisp never posts in the track drop, and staff commands and chat without
+        a track feed nothing. A viibrmusic.com share link counts as the
         song it names, which the site is asked for once the member qualifies,
         outside the guild lock.
         """
@@ -112,7 +125,7 @@ class Feeding(commands.Cog):
         if found is None:
             return
         settings = await self.bot.settings.get(guild.id)
-        if not in_channel(message.channel, settings.tracks_channel_id):
+        if not _feeds_here(message.channel, settings):
             return
         now = discord.utils.utcnow()
         if await feeder_blocker(self.bot, guild.id, author, now) is not None:

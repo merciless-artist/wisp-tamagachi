@@ -1778,7 +1778,7 @@ async def test_one_tick_with_two_drops_makes_one_house_post_with_two_lines(
     assert post.args[0] == (
         "♪ WiSP's meters dropped\n"
         "・Health -8 (now 42): nobody fed him a track for 6 hours. "
-        f"Drop a track in <#{TRACKS_ID}>.\n"
+        f"Drop a track in <#{TRACKS_ID}> or right here.\n"
         "・Wellbeing -10 (now 40): nobody chatted, played or poked him, or gave him "
         "a snack or gift, for 6 hours. Talk to him here or use the buttons below."
     )
@@ -1833,7 +1833,7 @@ async def test_a_drop_without_channels_set_uses_plain_words(
     await post_events(bot, GUILD_ID, [health_drop(), wellbeing_drop()])
 
     text = server.house.send.await_args.args[0]
-    assert "Drop a track in the track drop." in text
+    assert "Drop a track in the track drop or right here." in text
     assert "or use the buttons below." in text
 
 

@@ -1,8 +1,8 @@
 # Wisp
 
 Wisp is a Discord Tamagotchi for a music community. The whole server shares one
-pet: members feed him by dropping tracks in the track channel and by buying
-snacks from the ViiBR Vault, and he grows from an egg to a rockstar as long as
+pet: members feed him by dropping tracks in the track channel or his
+House and by buying snacks from the ViiBR Vault, and he grows from an egg to a rockstar as long as
 he is fed. If he is neglected he dies. If he lives a full life he grows old
 and passes on as a lump of coal. After every ending Wisp's House asks "Do you
 want to begin again?", and the next egg comes only when staff press **Begin
@@ -15,7 +15,7 @@ The Status post in the Studio is the control panel. Its first message is
 Myra's Status banner for his stage. Its live card shows the Health and Wellbeing bars, who fed him today and how many tracks,
 then a **right now** heading: what he needs, worst first, one line each.
 
-- hungry, with the track drop channel to post in
+- hungry, with the places to post a track: the track drop or his House
 - lonely, with what fills Wellbeing: chat, play, poke, or a snack or gift
 - a mess is waiting, he is having a tantrum, or it is nap time and the
   lights need turning off, each pointing at his House
@@ -276,8 +276,8 @@ and `mp4s/`) are not committed.
   loses points, Wisp posts once in his House, whatever the number of meters:
   `♪ Wisp's meters dropped`, then a line for each, such as
   `・Health -8 (now 42): nobody fed him a track for 6 hours.` It says what
-  to do about it, links the track drop and carries the buttons that fill
-  those meters (Feed WiSP, Poke Wisp, Games). The number is
+  to do about it (a track in the track drop or right there) and carries the
+  buttons that fill those meters (Feed WiSP, Poke Wisp, Games). The number is
   what was really lost (never below Health 1 while he is sick). Nobody is
   pinged. A drop that kills him posts only the death.
 - **Receipts.** What you do to him says what it did where everyone can see:
@@ -846,15 +846,16 @@ gifts, keepsakes or snacks it shows.
 ## Feeding
 
 Wisp eats the first track link in a qualifying member's post in the track
-drop: a viibrmusic.com song (`https://viibrmusic.com/songs/<id>` or the site's
+drop or in Wisp's House (the channel itself, not its threads): a
+viibrmusic.com song (`https://viibrmusic.com/songs/<id>` or the site's
 share link `https://viibrmusic.com/s/<code>`) or a Suno song. For a share
 link Wisp asks viibrmusic.com which song it names (one request, 5 second
 timeout) before feeding, so a share link and the song's own link are the same
 track. A share link for no song feeds nothing. If the site
 cannot be reached the post is not fed and the error goes to Wisp's House. A fed
 track gets his `wisp_happy` reaction and is forwarded to Mealtime; a track that
-did not feed him gets nothing (see Meter drop posts, receipts and reasons). A track feeds each Wisp once: reposting it does
-nothing, but a new Wisp can eat the tracks an earlier one ate.
+did not feed him gets nothing (see Meter drop posts, receipts and reasons). A track feeds
+each Wisp once: reposting it, in either channel, does nothing, but a new Wisp can eat the tracks an earlier one ate.
 
 ## Keepsakes
 

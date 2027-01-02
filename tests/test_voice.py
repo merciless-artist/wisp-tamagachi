@@ -1501,7 +1501,9 @@ def test_parse_reply_leaves_a_short_gif_reply_alone() -> None:
 # The track drop
 # ---
 
-TRACK_DROP_NOTE = "Members feed you by sharing their tracks"
+TRACK_DROP_NOTE = (
+    "Members feed you by sharing their viibrmusic.com or Suno tracks right here"
+)
 
 
 @pytest.mark.parametrize("stage", AI_STAGES)

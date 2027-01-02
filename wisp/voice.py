@@ -256,10 +256,12 @@ _CHILD_SWEARING: Final = (
 TRACK_DROP: Final = "#track-drop"
 _TRACK_DROP_WORD: Final = re.compile(r"#track-?drop\b", re.IGNORECASE)
 _TRACK_DROP_NOTE: Final = (
-    f"Members feed you by sharing their tracks in {TRACK_DROP}, the only place "
-    "you eat them. When you ask for a track, tell them to drop it in "
-    f"{TRACK_DROP}, written exactly like that. If someone posts a link here in "
-    f"your House, you can't eat it here, so send them to {TRACK_DROP}."
+    "Members feed you by sharing their viibrmusic.com or Suno tracks right here "
+    f"in your House or in {TRACK_DROP}. When you ask for a track, tell them to "
+    f"drop it here or in {TRACK_DROP}, written exactly like that. When a track "
+    "feeds you, your reaction shows up on their post by itself. If someone "
+    "posts a link here, never say it fed you or that it didn't, and never send "
+    "them somewhere else to post it."
 )
 
 _LANGUAGES_NOTE: Final = (

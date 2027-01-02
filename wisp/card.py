@@ -196,11 +196,11 @@ def _right_now(
     when he dozes off again while a poke has him up, else when his next nap
     starts.
     """
-    track_drop = channel_or("the track drop", facts.tracks_id)
+    places = f"{channel_or('the track drop', facts.tracks_id)} or his House"
     if is_sick(life):
-        food = [f"{_POX_NEED} {track_drop}: every meal gets him better faster"]
+        food = [f"{_POX_NEED} {places}: every meal gets him better faster"]
     elif _shown_percent(health) < HANGRY_BELOW:
-        food = [f"hungry: drop a track in {track_drop}"]
+        food = [f"hungry: drop a track in {places}"]
     else:
         food = []
     needs = [

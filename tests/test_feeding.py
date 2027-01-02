@@ -947,10 +947,49 @@ async def test_post_in_tracks_forum_thread_counts(
     server.mealtime.send.assert_awaited_once()
 
 
+async def test_a_track_in_his_house_feeds_him_like_the_track_drop(
+    cog: Feeding,
+    bot: app.WispBot,
+    server: FakeServer,
+    message: MessageFactory,
+    ready: Life,
+) -> None:
+    await cog.on_message(message(VIIBR_URL, channel=make_channel(HOUSE_ID)))
+
+    assert (await current_life(bot)).health == 70.0
+    player = await bot.players.get(GUILD_ID, FIRST_USER)
+    assert (player.lifetime_points, player.bond) == (5, 10)
+    server.mealtime.send.assert_awaited_once()
+    server.house.send.assert_not_awaited()
+
+
+@pytest.mark.parametrize(
+    "places", [(HOUSE_ID, TRACKS_ID), (TRACKS_ID, HOUSE_ID)], ids=["house", "drop"]
+)
+async def test_a_track_posted_in_both_places_feeds_once(
+    cog: Feeding,
+    bot: app.WispBot,
+    server: FakeServer,
+    message: MessageFactory,
+    ready: Life,
+    places: tuple[int, int],
+) -> None:
+    for place in places:
+        await cog.on_message(message(VIIBR_URL, channel=make_channel(place)))
+
+    assert (await current_life(bot)).health == 70.0
+    server.mealtime.send.assert_awaited_once()
+    server.house.send.assert_not_awaited()
+
+
 @pytest.mark.parametrize(
     "channel",
-    [make_channel(999), make_thread(parent_id=999)],
-    ids=["other-channel", "thread-of-other-channel"],
+    [
+        make_channel(999),
+        make_thread(parent_id=999),
+        make_thread(parent_id=HOUSE_ID),
+    ],
+    ids=["other-channel", "thread-of-other-channel", "thread-of-the-house"],
 )
 async def test_other_channels_ignored(
     cog: Feeding,
