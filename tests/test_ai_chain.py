@@ -119,6 +119,21 @@ async def test_gemini_sends_the_key_as_a_header_not_in_the_url() -> None:
     }
 
 
+async def test_flash_lite_is_asked_for_the_lowest_thinking_level() -> None:
+    bodies: list[dict[str, Any]] = []
+
+    async def handler(request: web.Request) -> web.Response:
+        bodies.append(await request.json())
+        return gemini_reply({"text": "ok"})
+
+    async with serve(gemini=handler) as url:
+        await ask(GeminiProvider("gemini-3.5-flash-lite", KEY, url))
+
+    assert bodies[0]["generationConfig"]["thinkingConfig"] == {
+        "thinkingLevel": "minimal"
+    }
+
+
 async def test_a_gemini_answer_cut_off_at_the_limit_falls_through() -> None:
     async def cut_off(request: web.Request) -> web.Response:
         return web.json_response(
@@ -840,7 +855,7 @@ def test_flash_lite_answers_light_calls_first(
         "GOOGLE_API_KEY": KEY,
         "GOOGLE_CHAT_MODEL": "primary",
         "GOOGLE_FALLBACK_MODEL": None,
-        "GOOGLE_EXTRA_MODELS": ("gemini-2.5-flash-lite",),
+        "GOOGLE_EXTRA_MODELS": ("gemini-3.5-flash-lite",),
         "GROQ_API_KEY": KEY,
         "GROQ_MODEL": "big",
         "GROQ_EXTRA_MODELS": (),
@@ -852,6 +867,6 @@ def test_flash_lite_answers_light_calls_first(
         monkeypatch.setattr(config, name, value)
 
     ai = chain.chain_from_config()
-    lite = "gemini gemini-2.5-flash-lite"
+    lite = "gemini gemini-3.5-flash-lite"
     assert [p.name for p in ai.order()] == ["groq", "gemini primary", lite]
     assert [p.name for p in ai.order(light=True)] == [lite, "groq", "gemini primary"]
