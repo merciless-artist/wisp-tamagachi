@@ -17,6 +17,7 @@ from ai.embedding import embedder_from_config
 from ai.images import images_from_config
 from ai.suno import SongMaker
 from ai.vision import vision_from_config
+from cogs.assets import gift_emoji_art
 from cogs.channels import in_channel, may_post_in, where_of
 from cogs.groups import wisp, wispadmin
 from cogs.lifetest_runs import LifeTestRun
@@ -292,6 +293,7 @@ class WispBot(commands.Bot):
         self.emojis_by_name = {
             emoji.name: emoji for emoji in await self.fetch_application_emojis()
         }
+        await self._upload_gift_emojis()
         for extension in EXTENSIONS:
             try:
                 await self.load_extension(extension)
@@ -303,6 +305,23 @@ class WispBot(commands.Bot):
         self.tree.add_command(wispadmin)
         synced = await self.tree.sync()
         log.info("Synced %d commands", len(synced))
+
+    async def _upload_gift_emojis(self) -> None:
+        """Upload the gift emojis the application lacks, from the gifts' pictures.
+
+        A refused upload is only logged: that gift shows by name alone.
+        """
+        for name, path in gift_emoji_art().items():
+            if name in self.emojis_by_name:
+                continue
+            try:
+                self.emojis_by_name[name] = await self.create_application_emoji(
+                    name=name, image=path.read_bytes()
+                )
+            except discord.HTTPException as error:
+                log.warning("Could not upload the emoji %s: %s", name, error)
+            else:
+                log.info("Uploaded the emoji %s", name)
 
     async def _connect_database(self) -> None:
         """Connect to the database, waiting for as long as it cannot be reached.

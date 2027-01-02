@@ -58,7 +58,7 @@ GROQ_EXTRA_MODELS: tuple[str, ...] = _models(
     "qwen/qwen3.8-27b,openai/gpt-oss-120b,openai/gpt-oss-20b",
 )
 GOOGLE_EXTRA_MODELS: tuple[str, ...] = _models(
-    "GOOGLE_EXTRA_MODELS", "gemini-2.5-flash,gemini-2.5-flash-lite"
+    "GOOGLE_EXTRA_MODELS", "gemini-3.5-flash-lite"
 )
 NVIDIA_API_KEY: str | None = _optional("NVIDIA_API_KEY")
 NVIDIA_MODEL: str = _optional("NVIDIA_MODEL") or "meta/llama-3.3-70b-instruct"

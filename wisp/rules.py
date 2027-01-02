@@ -914,6 +914,8 @@ VISION_TYPES = frozenset({"image/png", "image/jpeg", "image/webp", "image/gif"})
 # IMAGE_MAX_BYTES is more than Discord takes in an upload.
 IMAGE_TIMEOUT = timedelta(seconds=60)
 IMAGE_MAX_BYTES = 8 * 1024 * 1024
+# The biggest picture Discord takes as an emoji.
+EMOJI_MAX_BYTES = 256 * 1024
 # A connection to the worker that never opens is tried once more after
 # IMAGE_RECONNECT_DELAY; a refusal or a timeout is not.
 IMAGE_RECONNECT_DELAY = timedelta(seconds=5)
