@@ -290,8 +290,6 @@ async def test_a_living_wisps_mood_streak_is_cleared_once_for_wellbeing(
     ) == [
         {"name": "mezandria_cards_removed"},
         {"name": "mezandria_trades_called_off"},
-        {"name": "nami_cards_removed"},
-        {"name": "nami_trades_called_off"},
         {"name": "rockstar_streak_on_wellbeing"},
         {"name": "tester_activity_from_history"},
         {"name": "vanity_shelf_respelled"},
@@ -308,10 +306,10 @@ async def test_removed_cards_leave_binders_and_their_open_offers_end(
     await db.execute(f"DELETE FROM {db.t('data_fixes')}")
     await db.execute(
         f"INSERT INTO {cards} (id, guild_id, card, print_no, owner_id, got_at) "
-        "VALUES (1, 1, 'nami', 1, 5, UTC_TIMESTAMP()), "
+        "VALUES (1, 1, 'xanetis', 1, 5, UTC_TIMESTAMP()), "
         "(2, 1, 'toot', 1, 6, UTC_TIMESTAMP()), "
         "(3, 1, 'lang', 1, 5, UTC_TIMESTAMP()), "
-        "(4, 1, 'xanetis', 1, 6, UTC_TIMESTAMP()), "
+        "(4, 1, 'xanetis', 2, 6, UTC_TIMESTAMP()), "
         "(5, 1, 'mezandria', 1, 6, UTC_TIMESTAMP())"
     )
     await db.execute(
