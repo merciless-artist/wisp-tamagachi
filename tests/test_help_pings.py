@@ -16,11 +16,13 @@ from discord.ext import commands
 import app
 from cogs import help_pings, vault
 from cogs.help_pings import (
+    CARETAKER_POST,
     GET_LABEL,
     HELP_PINGS_ID,
     STOP_LABEL,
     CaretakerPingsButton,
     HelpPingsButton,
+    caretaker,
     helperrole,
     helperrole_off,
 )
@@ -33,6 +35,7 @@ from db.players import PlayerRepo
 from db.settings import SettingsRepo
 from db.story import LifeStoryRepo
 from wisp.links import Track, TrackKind
+from wisp.text import MESSAGE_LIMIT, text_length
 
 GUILD_ID = 100
 CHANNEL_ID = 30
@@ -129,8 +132,8 @@ async def set_role(bot: app.WispBot) -> None:
     await bot.settings.update(GUILD_ID, helper_role_id=HELPER_ROLE)
 
 
-async def invoke(command: Any, *args: Any) -> None:
-    await command.callback(*args)
+async def invoke(command: Any, *args: Any, **typed: str) -> None:
+    await command.callback(*args, **typed)
 
 
 def make_ctx(bot: app.WispBot, server: FakeServer) -> MagicMock:
@@ -623,6 +626,152 @@ async def test_a_switch_that_fails_is_reported_and_records_nothing(
 
 
 # ---
+# Posting the Caretaker button with !wisp caretaker
+# ---
+
+
+def let_wisp_give_the_role(server: FakeServer, mentionable: bool = True) -> None:
+    server.guild.me.guild_permissions = discord.Permissions(manage_roles=True)
+    server.role.is_assignable.return_value = True
+    server.role.mentionable = mentionable
+
+
+def staff_ctx(bot: app.WispBot, server: FakeServer) -> MagicMock:
+    ctx = make_ctx(bot, server)
+    ctx.message = MagicMock(spec=discord.Message)
+    ctx.message.delete = AsyncMock()
+    return ctx
+
+
+def other_channel() -> MagicMock:
+    channel = MagicMock(spec=discord.TextChannel)
+    channel.send = AsyncMock()
+    return channel
+
+
+def posted_button(channel: MagicMock) -> discord.ui.Button[Any]:
+    (call,) = channel.send.await_args_list
+    assert call.kwargs["allowed_mentions"].to_dict() == NO_PING
+    (button,) = call.kwargs["view"].children
+    assert isinstance(button, discord.ui.Button)
+    return button
+
+
+@pytest.mark.parametrize(
+    ("typed", "posted"),
+    [({}, CARETAKER_POST), ({"words": "Come help!"}, "Come help!")],
+    ids=["his-words", "own-words"],
+)
+async def test_caretaker_posts_the_button_in_the_channel_named(
+    bot: app.WispBot, server: FakeServer, typed: dict[str, str], posted: str
+) -> None:
+    await set_role(bot)
+    let_wisp_give_the_role(server)
+    channel = other_channel()
+    ctx = staff_ctx(bot, server)
+
+    await invoke(caretaker, ctx, channel, **typed)
+
+    assert posted_button(channel).custom_id == CaretakerPingsButton().item.custom_id
+    assert channel.send.await_args.args == (posted,)
+    assert server.sent() == []
+    ctx.message.delete.assert_awaited_once_with()
+
+
+async def test_caretaker_without_a_channel_posts_where_it_was_used(
+    bot: app.WispBot, server: FakeServer
+) -> None:
+    await set_role(bot)
+    let_wisp_give_the_role(server)
+
+    await invoke(caretaker, staff_ctx(bot, server))
+
+    assert posted_button(server.channel).label == "Caretaker pings on/off"
+
+
+async def test_a_member_who_never_played_gets_the_role_from_the_button(
+    bot: app.WispBot, server: FakeServer
+) -> None:
+    await set_role(bot)
+    member = server.add(NEWCOMER_ID)
+
+    (answer,) = await press_switch(bot, server, member)
+
+    member.add_roles.assert_awaited_once_with(
+        server.role, reason="Turned help pings on"
+    )
+    assert answer.startswith("♪ Help pings are on")
+
+
+async def test_caretaker_warns_staff_when_the_role_cannot_be_pinged(
+    bot: app.WispBot, server: FakeServer
+) -> None:
+    await set_role(bot)
+    let_wisp_give_the_role(server, mentionable=False)
+    channel = other_channel()
+
+    await invoke(caretaker, staff_ctx(bot, server), channel)
+
+    channel.send.assert_awaited_once()
+    (warning,) = server.sent()
+    assert warning.startswith(f"・WiSP can't ping <@&{HELPER_ROLE}> yet")
+
+
+async def test_caretaker_without_a_role_posts_nothing(
+    bot: app.WispBot, server: FakeServer
+) -> None:
+    channel = other_channel()
+    ctx = staff_ctx(bot, server)
+
+    await invoke(caretaker, ctx, channel)
+
+    channel.send.assert_not_awaited()
+    ctx.message.delete.assert_not_awaited()
+    (answer,) = server.sent()
+    assert "!wisp helperrole @role" in answer
+
+
+@pytest.mark.parametrize(("manage_roles", "assignable"), [(False, True), (True, False)])
+async def test_caretaker_posts_no_button_that_could_not_give_the_role(
+    bot: app.WispBot, server: FakeServer, manage_roles: bool, assignable: bool
+) -> None:
+    await set_role(bot)
+    let_wisp_give_the_role(server)
+    server.guild.me.guild_permissions = discord.Permissions(manage_roles=manage_roles)
+    server.role.is_assignable.return_value = assignable
+    channel = other_channel()
+
+    await invoke(caretaker, staff_ctx(bot, server), channel)
+
+    channel.send.assert_not_awaited()
+    (answer,) = server.sent()
+    assert answer.startswith("♪ Not posted")
+
+
+async def test_caretaker_refuses_a_forum_and_words_too_long(
+    bot: app.WispBot, server: FakeServer
+) -> None:
+    await set_role(bot)
+    let_wisp_give_the_role(server)
+    channel = other_channel()
+
+    await invoke(
+        caretaker, staff_ctx(bot, server), MagicMock(spec=discord.ForumChannel)
+    )
+    await invoke(
+        caretaker, staff_ctx(bot, server), channel, words="x" * (MESSAGE_LIMIT + 1)
+    )
+
+    channel.send.assert_not_awaited()
+    assert len(server.sent()) == 2
+    assert all(text.startswith("♪ Usage:") for text in server.sent())
+
+
+def test_the_caretaker_post_fits_in_one_message() -> None:
+    assert text_length(CARETAKER_POST) <= MESSAGE_LIMIT
+
+
+# ---
 # Registration
 # ---
 
@@ -638,6 +787,7 @@ async def test_the_command_and_the_button_survive_a_restart(
     add_dynamic_items.assert_called_once_with(HelpPingsButton, CaretakerPingsButton)
     assert bot.get_command("helperrole") is helperrole
     assert bot.get_command("helperrole off") is helperrole_off
+    assert bot.get_command("caretaker") is caretaker
     assert "cogs.help_pings" in app.EXTENSIONS
 
 

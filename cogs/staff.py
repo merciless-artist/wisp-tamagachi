@@ -224,6 +224,7 @@ _MENU: Final[tuple[tuple[str, tuple[_Entry, ...]], ...]] = (
                 "The Caretaker role: given to everyone who feeds him, pinged by "
                 "his House posts.",
             ),
+            _Entry(("caretaker",), "Post that role's button."),
             _Entry(("beta",), "Open or close beta testing."),
             _Entry(("polls",), "Poll votes there pay WC."),
             _Entry(

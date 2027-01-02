@@ -718,7 +718,8 @@ def with_caretaker_pings(view: discord.ui.View | None = None) -> discord.ui.View
     """`view`, or a new one, with the Caretaker pings switch added last.
 
     The switch goes under every House post that tags the helper role, so
-    whoever got pinged can turn their pings off, or on again, right there.
+    whoever got pinged can turn their pings off, or on again, right there,
+    and under the posts staff put up with `!wisp caretaker`.
     `cogs.help_pings` answers its presses by its fixed custom id, so it keeps
     working after a restart.
     """
