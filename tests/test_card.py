@@ -71,7 +71,7 @@ def need(text: str) -> str:
     return FRAME.item(text)
 
 
-HUNGRY = need(f"hungry: drop a track in <#{TRACKS_ID}>")
+HUNGRY = need(f"hungry: drop a track in <#{TRACKS_ID}> or his House")
 LONELY = need("lonely: chat, play, poke or give him a snack or gift")
 MESS = need("a mess is waiting in his House")
 TANTRUM = need("he's having a tantrum in his House")
@@ -81,8 +81,8 @@ HAPPY = need("happy")
 
 def pox_need(track_drop: str) -> str:
     return need(
-        f"Monster Pox: feed him tracks in {track_drop}: every meal gets him "
-        "better faster"
+        f"Monster Pox: feed him tracks in {track_drop} or his House: every meal gets "
+        "him better faster"
     )
 
 
@@ -582,7 +582,9 @@ def test_right_now_without_a_track_drop_names_it_in_words() -> None:
 
     card = render_status(life, NOW, replace(FACTS, tracks_id=None), emoji, FRAME)
 
-    assert right_now(card) == [need("hungry: drop a track in the track drop")]
+    assert right_now(card) == [
+        need("hungry: drop a track in the track drop or his House")
+    ]
 
 
 def test_the_right_now_block_sits_under_the_day_and_any_sickness() -> None:

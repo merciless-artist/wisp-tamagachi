@@ -229,7 +229,10 @@ async def test_status_text_points_a_hungry_wisp_at_the_track_drop(
 
     text = await players.status_text(bot, GUILD_ID, life, discord.utils.utcnow())
 
-    assert FRAME.item(f"hungry: drop a track in <#{tracks_id}>") in text.splitlines()
+    assert (
+        FRAME.item(f"hungry: drop a track in <#{tracks_id}> or his House")
+        in text.splitlines()
+    )
 
 
 # ---

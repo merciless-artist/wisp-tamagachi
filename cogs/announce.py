@@ -82,7 +82,9 @@ _NEW_STAGE: Final = frozenset(
 )
 _DROPS_TITLE: Final = "♪ WiSP's meters dropped"
 _DROP_REASONS: Final = {
-    Meter.HEALTH: "nobody fed him a track for {span}. Drop a track in {drop}.",
+    Meter.HEALTH: (
+        "nobody fed him a track for {span}. Drop a track in {drop} or right here."
+    ),
     Meter.WELLBEING: (
         "nobody chatted, played or poked him, or gave him a snack or gift, "
         "for {span}. Talk to him here or use the buttons below."
