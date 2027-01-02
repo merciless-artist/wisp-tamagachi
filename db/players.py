@@ -3,7 +3,7 @@ help pings.
 """
 
 from dataclasses import dataclass, fields
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from db.database import Database, Params, Row, from_db_time, to_db_time
 from wisp.bond import PickleStance, reached_new_tier
@@ -242,6 +242,23 @@ class PlayerRepo:
             f"UPDATE {self._db.t('players')} SET disclaimer_seen_at = %s "
             "WHERE guild_id = %s AND user_id = %s AND disclaimer_seen_at IS NULL",
             (to_db_time(at), guild_id, user_id),
+        )
+        return changed == 1
+
+    async def claim_caretaker_offer(
+        self, guild_id: int, user_id: int, at: datetime, every: timedelta
+    ) -> bool:
+        """Record that the player is shown the Caretaker button at `at`.
+
+        Returns False, recording nothing, when that was last done less than
+        `every` ago.
+        """
+        await self._ensure(guild_id, user_id)
+        changed = await self._db.execute(
+            f"UPDATE {self._db.t('players')} SET caretaker_offered_at = %s "
+            "WHERE guild_id = %s AND user_id = %s AND "
+            "(caretaker_offered_at IS NULL OR caretaker_offered_at <= %s)",
+            (to_db_time(at), guild_id, user_id, to_db_time(at - every)),
         )
         return changed == 1
 

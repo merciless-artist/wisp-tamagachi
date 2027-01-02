@@ -18,9 +18,10 @@ from discord.ext import commands
 
 from cogs.announce import post_events, say_in_mealtime
 from cogs.channels import in_channel
-from cogs.help_pings import give_caretaker
-from cogs.players import feeder_blocker, maybe_meet
+from cogs.help_pings import give_caretaker, holds_role
+from cogs.players import Blocker, feeder_blocker, maybe_meet
 from cogs.staff import StaffContext, guild_of, is_command, reply, usage_line
+from cogs.studio import helper_role, with_caretaker_pings
 from db.activity import InteractionKind
 from db.settings import Settings, meal_points
 from wisp.bond import daily_meal_cap, meal_grant
@@ -30,6 +31,7 @@ from wisp.links import ShareLink, Track, TrackKind, find_track
 from wisp.rules import (
     ACTIVE_FEEDER_WINDOW,
     BOND_PER_VIIBR_TRACK,
+    CARETAKER_OFFER_EVERY,
     FED_REACTION,
     MEAL_POINTS_MAX,
     SLOT_SPINS_PER_DAY,
@@ -41,6 +43,10 @@ if TYPE_CHECKING:
     from app import WispBot
 
 _NO_PING: Final = discord.AllowedMentions.none()
+CARETAKER_OFFER: Final = (
+    "♪ That song didn't feed WiSP, because you're not a Caretaker yet.\n"
+    "・Press the button to get the role, and he'll eat it."
+)
 _TRACK_LABELS: Final = {
     TrackKind.VIIBR: "viibrmusic.com track",
     TrackKind.SUNO: "Suno track",
@@ -88,6 +94,25 @@ def track_bond(track: Track) -> int:
     return BOND_PER_VIIBR_TRACK if track.kind is TrackKind.VIIBR else 0
 
 
+async def track_blocker(
+    bot: "WispBot",
+    guild: discord.Guild,
+    member: discord.Member,
+    settings: Settings,
+    now: datetime,
+) -> Blocker | None:
+    """The first reason the member's tracks may not feed Wisp, or None.
+
+    It is `feeder_blocker`, except that a member who holds the helper role
+    need not have opened /wisp board.
+    """
+    blocker = await feeder_blocker(bot, guild.id, member, now)
+    if blocker is not Blocker.NOT_OPENED:
+        return blocker
+    role = helper_role(guild, settings)
+    return None if role is not None and holds_role(member, role) else blocker
+
+
 # ---
 # Listener
 # ---
@@ -107,13 +132,13 @@ class Feeding(commands.Cog):
     async def on_message(self, message: discord.Message) -> None:
         """Feed Wisp from a track in the track drop or his House, if it qualifies.
 
-        Only the first valid track link in a message counts and each track
-        counts once ever. A fed track gets Wisp's reaction; one that does not
-        feed him gets nothing anywhere, since those notes would bury his House.
-        Wisp never posts in the track drop, and staff commands and chat without
-        a track feed nothing. A viibrmusic.com share link counts as the
-        song it names, which the site is asked for once the member qualifies,
-        outside the guild lock.
+        Only the first valid track link in a message counts and each track counts once
+        ever. A fed track gets Wisp's reaction; one that does not feed him gets
+        nothing, since those notes would bury his House, apart from the Caretaker
+        button for a member who only lacks that role (see `_offer_caretaker`), the one
+        thing Wisp posts in the track drop. Staff commands and chat without a track
+        feed nothing. A viibrmusic.com share link counts as the song it names, which
+        the site is asked for once the member qualifies, outside the guild lock.
         """
         guild = message.guild
         author = message.author
@@ -128,8 +153,58 @@ class Feeding(commands.Cog):
         if not _feeds_here(message.channel, settings):
             return
         now = discord.utils.utcnow()
-        if await feeder_blocker(self.bot, guild.id, author, now) is not None:
+        blocker = await track_blocker(self.bot, guild, author, settings, now)
+        if blocker is Blocker.NOT_OPENED:
+            await self._offer_caretaker(guild, message, settings, now)
+        if blocker is not None:
             return
+        await self._serve(guild, message, author, found, settings, now)
+
+    @commands.Cog.listener()
+    async def on_caretaker_button(self, interaction: discord.Interaction) -> None:
+        """Feed Wisp the track a Caretaker button answered, once its member pressed it.
+
+        `CaretakerPingsButton` sends this after giving its presser the helper
+        role, which only a member with a feeding role gets. A button that
+        answers no track of the presser's feeds nothing.
+        """
+        guild = interaction.guild
+        author = interaction.user
+        answer = interaction.message
+        if (
+            guild is None
+            or answer is None
+            or answer.reference is None
+            or answer.reference.message_id is None
+            or not isinstance(author, discord.Member)
+        ):
+            return
+        try:
+            message = await answer.channel.fetch_message(answer.reference.message_id)
+        except discord.NotFound:
+            return
+        except discord.HTTPException as error:
+            await self.bot.report_error(guild, "finding the track to feed", error)
+            return
+        found = find_track(message.content)
+        if message.author.id != author.id or found is None:
+            return
+        settings = await self.bot.settings.get(guild.id)
+        if not _feeds_here(answer.channel, settings):
+            return
+        now = discord.utils.utcnow()
+        await self._serve(guild, message, author, found, settings, now)
+
+    async def _serve(
+        self,
+        guild: discord.Guild,
+        message: discord.Message,
+        author: discord.Member,
+        found: Track | ShareLink,
+        settings: Settings,
+        now: datetime,
+    ) -> None:
+        """Feed Wisp the track `found` in `message`, from a member who may feed him."""
         track = (
             await self._resolve(guild, found) if isinstance(found, ShareLink) else found
         )
@@ -148,11 +223,40 @@ class Feeding(commands.Cog):
             self.bot, guild.id, author.id, display_name=author.display_name
         )
 
+    async def _offer_caretaker(
+        self,
+        guild: discord.Guild,
+        message: discord.Message,
+        settings: Settings,
+        now: datetime,
+    ) -> None:
+        """Answer a track that did not feed Wisp with the Caretaker button.
+
+        A member gets it at most once every CARETAKER_OFFER_EVERY and is not
+        pinged. Nothing is posted with no helper role set or no living Wisp. A
+        failed post goes to Wisp's House.
+        """
+        if helper_role(guild, settings) is None:
+            return
+        life = await self.bot.lives.current(guild.id)
+        if life is None or is_over(life):
+            return
+        if not await self.bot.players.claim_caretaker_offer(
+            guild.id, message.author.id, now, CARETAKER_OFFER_EVERY
+        ):
+            return
+        try:
+            await message.reply(
+                CARETAKER_OFFER, view=with_caretaker_pings(), allowed_mentions=_NO_PING
+            )
+        except discord.HTTPException as error:
+            await self.bot.report_error(guild, "offering the Caretaker button", error)
+
     async def _resolve(self, guild: discord.Guild, link: ShareLink) -> Track | None:
         """The song a share link names, or None when it names none.
 
         When viibrmusic.com cannot be reached the link is not fed, and the error
-        goes to Wisp's House, since he never posts in the track drop.
+        goes to Wisp's House, since he posts no errors in the track drop.
         """
         try:
             return await self.bot.share_links.resolve(link)

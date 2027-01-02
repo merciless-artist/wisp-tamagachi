@@ -1632,3 +1632,16 @@ async def test_a_new_suno_grant_replaces_the_old_one(db: Database) -> None:
 
     assert await repo.get() == refreshed
     assert await db.fetchall(f"SELECT id FROM {db.t('suno_auth')}") == [{"id": 1}]
+
+
+async def test_the_caretaker_offer_comes_again_only_after_its_wait(
+    db: Database,
+) -> None:
+    players = PlayerRepo(db)
+    first = datetime(2027, 1, 2, 12, tzinfo=UTC)
+    every = timedelta(days=30)
+
+    assert await players.claim_caretaker_offer(1, 2, first, every)
+    almost = first + every - timedelta(seconds=1)
+    assert not await players.claim_caretaker_offer(1, 2, almost, every)
+    assert await players.claim_caretaker_offer(1, 2, first + every, every)

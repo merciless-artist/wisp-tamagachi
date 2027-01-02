@@ -49,6 +49,9 @@ TRACK_HEALTH_MIN = 2.0
 TRACK_HEALTH_MAX = 20.0
 # The app emoji Wisp reacts with on a track post that fed him.
 FED_REACTION: Final = "wisp_happy"
+# How often, at most, a member whose track did not feed him for want of the
+# Caretaker role is shown the button that gives it.
+CARETAKER_OFFER_EVERY = timedelta(days=30)
 # Vault points for a member's first credited poke or mention of the UTC day, and
 # for each counted Rhyme Duel.
 CHAT_POINTS = 1

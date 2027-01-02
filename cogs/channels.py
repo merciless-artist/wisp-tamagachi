@@ -26,7 +26,8 @@ def may_post_in(
 ) -> bool:
     """Whether Wisp may post in `channel`.
 
-    He never posts in the track drop or a thread or post inside it. A partial
+    He never posts in the track drop or a thread or post inside it, apart from
+    answering a track with the Caretaker button (`cogs.feeding`). A partial
     channel cannot be placed, so it might be inside the track drop: he does not
     post there either.
     """

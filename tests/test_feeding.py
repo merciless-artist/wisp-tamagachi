@@ -24,6 +24,7 @@ from cogs import announce, feeding, pictures
 from cogs.announce import BEGIN_AGAIN, BEGIN_ID, post_events
 from cogs.feeding import Feeding
 from cogs.share_links import ShareLinkResolver
+from cogs.studio import CARETAKER_PINGS_ID
 from db.activity import ActivityRepo, InteractionKind
 from db.beta import BetaRepo
 from db.database import Database
@@ -346,6 +347,176 @@ async def test_a_track_that_does_not_feed_gives_no_helper_role(
     await assert_nothing_fed(bot)
     assert_no_post(server)
     author.add_roles.assert_not_awaited()
+
+
+@pytest.mark.parametrize(
+    ("roles", "banned", "feeds"),
+    [
+        ((QUALIFYING_ROLE, HELPER_ROLE), False, True),
+        ((QUALIFYING_ROLE,), False, False),
+        ((HELPER_ROLE,), False, False),
+        ((QUALIFYING_ROLE, HELPER_ROLE), True, False),
+    ],
+)
+async def test_a_caretaker_with_a_feeding_role_feeds_without_opening_the_board(
+    cog: Feeding,
+    bot: app.WispBot,
+    server: FakeServer,
+    message: MessageFactory,
+    roles: tuple[int, ...],
+    banned: bool,
+    feeds: bool,
+) -> None:
+    await configure(bot)
+    await start_life(bot)
+    await bot.settings.update(GUILD_ID, helper_role_id=HELPER_ROLE)
+    set_up_helper_role(server)
+    if banned:
+        until = discord.utils.utcnow() + timedelta(days=1)
+        await bot.players.set_offense(GUILD_ID, FIRST_USER, 1, until, False)
+    author = make_member()
+    author.roles = [make_member(role_id=role_id).roles[0] for role_id in roles]
+
+    await cog.on_message(message(VIIBR_URL, author=author))
+
+    if feeds:
+        assert (await current_life(bot)).health == 70.0
+        server.mealtime.send.assert_awaited_once()
+    else:
+        await assert_untouched(bot, server)
+
+
+@pytest.mark.parametrize("channel_id", [TRACKS_ID, HOUSE_ID])
+async def test_a_track_wanting_the_caretaker_role_gets_its_button_once(
+    cog: Feeding,
+    bot: app.WispBot,
+    server: FakeServer,
+    message: MessageFactory,
+    channel_id: int,
+) -> None:
+    await configure(bot)
+    await start_life(bot)
+    await bot.settings.update(GUILD_ID, helper_role_id=HELPER_ROLE)
+    set_up_helper_role(server)
+    first = message(VIIBR_URL, channel=make_channel(channel_id))
+    second = message(VIIBR_URL_2, channel=make_channel(channel_id))
+
+    await cog.on_message(first)
+    await cog.on_message(second)
+
+    await assert_untouched(bot, server)
+    first.reply.assert_awaited_once()
+    assert first.reply.await_args.args == (feeding.CARETAKER_OFFER,)
+    sent = first.reply.await_args.kwargs
+    assert [item.custom_id for item in sent["view"].children] == [CARETAKER_PINGS_ID]
+    assert (
+        sent["allowed_mentions"].to_dict() == discord.AllowedMentions.none().to_dict()
+    )
+    second.reply.assert_not_awaited()
+
+
+def press_answering(post: MagicMock, presser: MagicMock) -> MagicMock:
+    """A press of the Caretaker button under Wisp's answer to `post`."""
+    interaction = MagicMock(spec=discord.Interaction)
+    interaction.guild = post.guild
+    interaction.user = presser
+    interaction.message = MagicMock(spec=discord.Message)
+    interaction.message.channel = post.channel
+    interaction.message.reference.message_id = post.id
+    post.channel.fetch_message = AsyncMock(return_value=post)
+    return interaction
+
+
+@pytest.mark.parametrize(("presser", "feeds"), [(FIRST_USER, True), (2, False)])
+async def test_the_caretaker_button_feeds_the_track_it_answered_to_its_member_only(
+    cog: Feeding,
+    bot: app.WispBot,
+    server: FakeServer,
+    message: MessageFactory,
+    presser: int,
+    feeds: bool,
+) -> None:
+    await configure(bot)
+    await start_life(bot)
+    post = message(VIIBR_URL)
+    interaction = press_answering(post, make_member(presser))
+
+    await cog.on_caretaker_button(interaction)
+    await cog.on_caretaker_button(interaction)
+
+    if feeds:
+        assert (await current_life(bot)).health == 70.0
+        server.mealtime.send.assert_awaited_once()
+    else:
+        await assert_untouched(bot, server)
+
+
+async def test_the_caretaker_button_feeds_nothing_when_the_track_was_deleted(
+    cog: Feeding, bot: app.WispBot, server: FakeServer, message: MessageFactory
+) -> None:
+    await configure(bot)
+    await start_life(bot)
+    post = message(VIIBR_URL)
+    interaction = press_answering(post, make_member())
+    post.channel.fetch_message.side_effect = discord.NotFound(
+        MagicMock(status=404), "Unknown Message"
+    )
+
+    await cog.on_caretaker_button(interaction)
+
+    await assert_untouched(bot, server)
+
+
+@pytest.mark.parametrize(
+    ("role_id", "helper_set", "alive"),
+    [
+        (OTHER_ROLE, True, True),
+        (QUALIFYING_ROLE, False, True),
+        (QUALIFYING_ROLE, True, False),
+    ],
+)
+async def test_no_caretaker_button_when_it_would_not_help(
+    cog: Feeding,
+    bot: app.WispBot,
+    server: FakeServer,
+    message: MessageFactory,
+    role_id: int,
+    helper_set: bool,
+    alive: bool,
+) -> None:
+    await configure(bot)
+    if alive:
+        await start_life(bot)
+    if helper_set:
+        await bot.settings.update(GUILD_ID, helper_role_id=HELPER_ROLE)
+    set_up_helper_role(server)
+    post = message(VIIBR_URL, author=make_member(role_id=role_id))
+
+    await cog.on_message(post)
+
+    post.reply.assert_not_awaited()
+    assert_no_post(server)
+
+
+async def test_a_caretaker_button_that_cannot_be_posted_is_reported_in_the_house(
+    cog: Feeding,
+    bot: app.WispBot,
+    server: FakeServer,
+    message: MessageFactory,
+) -> None:
+    await configure(bot)
+    await start_life(bot)
+    await bot.settings.update(GUILD_ID, helper_role_id=HELPER_ROLE)
+    set_up_helper_role(server)
+    post = message(VIIBR_URL)
+    post.reply.side_effect = discord.Forbidden(
+        MagicMock(status=403), "Missing Permissions"
+    )
+
+    await cog.on_message(post)
+
+    (text,) = server.house.send.await_args.args
+    assert text.startswith("Error in offering the Caretaker button: Forbidden")
 
 
 async def test_a_fed_track_gives_no_helper_role_to_who_turned_it_off(

@@ -139,6 +139,7 @@ _DEFINITIONS: dict[str, str] = {
         rhyme_language VARCHAR(2) NULL,
         help_pings_off BOOL NOT NULL DEFAULT 0,
         disclaimer_seen_at DATETIME NULL,
+        caretaker_offered_at DATETIME NULL,
         PRIMARY KEY (guild_id, user_id)
     """,
     "feeds": """
@@ -437,6 +438,7 @@ _ADDED_COLUMNS: dict[str, dict[str, str]] = {
         "rhyme_language": "VARCHAR(2) NULL",
         "help_pings_off": "BOOL NOT NULL DEFAULT 0",
         "disclaimer_seen_at": "DATETIME NULL",
+        "caretaker_offered_at": "DATETIME NULL",
     },
     "inventory": {"won": "INT NOT NULL DEFAULT 0"},
     "settings": {
