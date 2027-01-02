@@ -7,7 +7,14 @@ from enum import StrEnum, auto
 from pathlib import Path
 from typing import Final
 
-from wisp.rules import CLEANED_GIFS, GIFT_KEPT_GIFS, Gift, Stage
+from wisp.rules import (
+    CLEANED_GIFS,
+    EMOJI_MAX_BYTES,
+    GIFT_BY_LOOK,
+    GIFT_KEPT_GIFS,
+    Gift,
+    Stage,
+)
 
 ASSETS_DIR: Final = Path(__file__).resolve().parent.parent / "ASSETS"
 BANNERS: Final = "wisp-studio-rooms"
@@ -72,6 +79,16 @@ def stage_art(stage: Stage) -> Path | None:
 def gift_art(gift: Gift, stage: Stage) -> Path | None:
     """The gift's picture in ASSETS/gifts while Wisp is at `stage`, else None."""
     return asset_image(ASSETS_DIR / "gifts", gift.look(stage))
+
+
+def gift_emoji_art() -> dict[str, Path]:
+    """The pictures in ASSETS/gifts small enough to be emojis, by emoji name."""
+    return {
+        f"gift_{look}": path
+        for look in GIFT_BY_LOOK
+        if (path := asset_image(ASSETS_DIR / "gifts", look)) is not None
+        and path.stat().st_size <= EMOJI_MAX_BYTES
+    }
 
 
 def cleaned_gif(stage: Stage) -> Path | None:
