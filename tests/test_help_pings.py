@@ -5,12 +5,13 @@ the role is tested with feeding.
 Discord objects are fakes; the repositories are the real ones.
 """
 
-from collections.abc import Iterator
+from collections.abc import AsyncIterator
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock
 
 import discord
 import pytest
+import pytest_asyncio
 from discord.ext import commands
 
 import app
@@ -23,8 +24,10 @@ from cogs.help_pings import (
     CaretakerPingsButton,
     HelpPingsButton,
     caretaker,
+    give_caretaker,
     helperrole,
     helperrole_off,
+    on_interaction,
 )
 from cogs.snacks import ShopButton, SnackPackButton
 from cogs.studio import with_caretaker_pings
@@ -34,19 +37,20 @@ from db.lives import LifeRepo
 from db.players import PlayerRepo
 from db.settings import SettingsRepo
 from db.story import LifeStoryRepo
-from wisp.links import Track, TrackKind
 from wisp.text import MESSAGE_LIMIT, text_length
 
 GUILD_ID = 100
 CHANNEL_ID = 30
 HELPER_ROLE = 55
 OTHER_ROLE = 56
+FEEDING_ROLE = 57
 MEMBER_ID = 1
 HOLDER_ID = 2
 OPTED_OUT_ID = 3
 LEFT_ID = 4
 NEWCOMER_ID = 5
-NEVER_FED_ID = 6
+LOW_ID = 6
+BANNED_ID = 7
 NO_PING = discord.AllowedMentions.none().to_dict()
 
 # ---
@@ -65,7 +69,7 @@ def make_role(role_id: int, default: bool = False) -> MagicMock:
 def make_member(user_id: int, *role_ids: int) -> MagicMock:
     member = MagicMock(spec=discord.Member)
     member.id = user_id
-    member.roles = [make_role(role_id) for role_id in role_ids]
+    member.roles = [make_role(role_id) for role_id in (FEEDING_ROLE, *role_ids)]
     member.add_roles = AsyncMock()
     member.remove_roles = AsyncMock()
     return member
@@ -114,10 +118,10 @@ def server() -> FakeServer:
     return FakeServer()
 
 
-@pytest.fixture
-def bot(
+@pytest_asyncio.fixture
+async def bot(
     db: Database, server: FakeServer, monkeypatch: pytest.MonkeyPatch
-) -> Iterator[app.WispBot]:
+) -> AsyncIterator[app.WispBot]:
     wisp_bot = app.WispBot()
     wisp_bot.settings = SettingsRepo(db)
     wisp_bot.lives = LifeRepo(db)
@@ -125,11 +129,16 @@ def bot(
     wisp_bot.players = PlayerRepo(db)
     wisp_bot.activity_log = ActivityRepo(db)
     monkeypatch.setattr(wisp_bot, "get_guild", lambda _id: server.guild)
+    await wisp_bot.settings.add_role(GUILD_ID, FEEDING_ROLE)
     yield wisp_bot
 
 
 async def set_role(bot: app.WispBot) -> None:
     await bot.settings.update(GUILD_ID, helper_role_id=HELPER_ROLE)
+
+
+def take_feeding_role(member: MagicMock) -> None:
+    member.roles = [role for role in member.roles if role.id != FEEDING_ROLE]
 
 
 async def invoke(command: Any, *args: Any, **typed: str) -> None:
@@ -193,18 +202,26 @@ def help_button(buttons: list[discord.ui.Item[Any]]) -> HelpPingsButton:
     return last
 
 
-async def feed_a_track(bot: app.WispBot, user_id: int) -> None:
-    """Record that the member fed Wisp a track."""
-    track = Track(TrackKind.SUNO, f"suno:{user_id}", f"https://suno.com/s/{user_id}")
-    now = discord.utils.utcnow()
-    await bot.activity_log.record_feed(GUILD_ID, 1, user_id, track, 1, user_id, now)
-
-
-async def test_opening_the_board_gives_no_helper_role_and_no_toggle(
+async def test_opening_the_board_gives_the_role_and_shows_the_stop_toggle(
     bot: app.WispBot, server: FakeServer
 ) -> None:
     await set_role(bot)
     member = server.add(MEMBER_ID)
+
+    buttons = await open_board(bot, server, member)
+
+    member.add_roles.assert_awaited_once_with(
+        server.role, reason="Did something with WiSP"
+    )
+    assert help_button(buttons).item.label == STOP_LABEL
+
+
+async def test_the_board_of_a_member_who_cannot_feed_him_has_no_role_and_no_toggle(
+    bot: app.WispBot, server: FakeServer
+) -> None:
+    await set_role(bot)
+    member = server.add(MEMBER_ID)
+    take_feeding_role(member)
 
     buttons = await open_board(bot, server, member)
 
@@ -215,7 +232,6 @@ async def test_opening_the_board_gives_no_helper_role_and_no_toggle(
 async def test_without_a_helper_role_the_board_has_no_toggle(
     bot: app.WispBot, server: FakeServer
 ) -> None:
-    await feed_a_track(bot, MEMBER_ID)
     member = server.add(MEMBER_ID, HELPER_ROLE)
 
     buttons = await open_board(bot, server, member)
@@ -239,11 +255,10 @@ async def test_a_member_who_holds_the_role_gets_the_stop_toggle(
     assert (toggle.item.label, toggle.item.custom_id) == (STOP_LABEL, HELP_PINGS_ID)
 
 
-async def test_a_feeder_without_the_role_gets_the_get_toggle_and_no_role(
+async def test_a_member_who_turned_it_off_gets_the_get_toggle_and_no_role(
     bot: app.WispBot, server: FakeServer
 ) -> None:
     await set_role(bot)
-    await feed_a_track(bot, MEMBER_ID)
     await bot.players.set_help_pings_off(GUILD_ID, MEMBER_ID, True)
     member = server.add(MEMBER_ID)
 
@@ -264,43 +279,57 @@ async def run_helperrole(bot: app.WispBot, server: FakeServer, role: MagicMock) 
     return server.sent()[-1]
 
 
-async def activate_feeder(bot: app.WispBot, user_id: int) -> None:
-    """The member opened /wisp board and fed Wisp a track."""
-    await bot.players.activate(GUILD_ID, user_id, discord.utils.utcnow())
-    await feed_a_track(bot, user_id)
+async def know(bot: app.WispBot, user_id: int) -> None:
+    """The member talked to Wisp once, without ever opening /wisp board."""
+    await bot.players.see_disclaimer(GUILD_ID, user_id, discord.utils.utcnow())
 
 
-async def test_helperrole_saves_the_role_and_gives_it_to_board_opening_feeders(
+async def test_helperrole_gives_it_to_everyone_who_did_something_with_him(
     bot: app.WispBot, server: FakeServer
 ) -> None:
-    for user_id in (MEMBER_ID, HOLDER_ID, OPTED_OUT_ID, LEFT_ID):
-        await activate_feeder(bot, user_id)
-    await bot.players.activate(GUILD_ID, NEVER_FED_ID, discord.utils.utcnow())
+    for user_id in (MEMBER_ID, HOLDER_ID, OPTED_OUT_ID, LEFT_ID, LOW_ID, BANNED_ID):
+        await know(bot, user_id)
     await bot.players.set_help_pings_off(GUILD_ID, OPTED_OUT_ID, True)
+    await bot.players.set_offense(GUILD_ID, BANNED_ID, 1, None, True)
     member = server.add(MEMBER_ID, OTHER_ROLE)
-    holder = server.add(HOLDER_ID, HELPER_ROLE)
-    opted_out = server.add(OPTED_OUT_ID)
-    newcomer = server.add(NEWCOMER_ID)
-    never_fed = server.add(NEVER_FED_ID)
+    skipped = [
+        server.add(HOLDER_ID, HELPER_ROLE),
+        *(server.add(i) for i in (OPTED_OUT_ID, LOW_ID, BANNED_ID, NEWCOMER_ID)),
+    ]
+    take_feeding_role(server.members[LOW_ID])
 
     answer = await run_helperrole(bot, server, server.role)
 
     assert (await bot.settings.get(GUILD_ID)).helper_role_id == HELPER_ROLE
-    member.add_roles.assert_awaited_once_with(server.role, reason="Fed WiSP a track")
-    for skipped in (holder, opted_out, newcomer, never_fed):
-        skipped.add_roles.assert_not_awaited()
+    member.add_roles.assert_awaited_once_with(
+        server.role, reason="Did something with WiSP"
+    )
+    for other in skipped:
+        other.add_roles.assert_not_awaited()
     assert answer == (
         f"♪ <@&{HELPER_ROLE}> is WiSP's helper role now. His mess, tantrum, "
         "lights off, lonely and new episode posts in his House ping it.\n"
-        "・Given to 1 of the members who fed WiSP a track"
+        "・Members with a role that can feed WiSP get it when they do anything "
+        "with him. Given to 1 just now"
     )
+
+
+async def test_helperrole_skips_members_he_only_ever_looked_up(
+    bot: app.WispBot, server: FakeServer
+) -> None:
+    await bot.players.get(GUILD_ID, MEMBER_ID)
+    member = server.add(MEMBER_ID)
+
+    await run_helperrole(bot, server, server.role)
+
+    member.add_roles.assert_not_awaited()
 
 
 async def test_a_forbidden_backfill_is_reported_once_and_stops(
     bot: app.WispBot, server: FakeServer
 ) -> None:
     for user_id in (MEMBER_ID, HOLDER_ID):
-        await activate_feeder(bot, user_id)
+        await know(bot, user_id)
         server.add(user_id).add_roles.side_effect = forbidden()
 
     await invoke(helperrole, make_ctx(bot, server), server.role)
@@ -309,7 +338,8 @@ async def test_a_forbidden_backfill_is_reported_once_and_stops(
     assert report.startswith("Error in giving the helper role: Forbidden:")
     server.members[HOLDER_ID].add_roles.assert_not_awaited()
     assert answer.splitlines()[1:] == [
-        "・Given to 0 of the members who fed WiSP a track",
+        "・Members with a role that can feed WiSP get it when they do anything "
+        "with him. Given to 0 just now",
         "・Some members didn't get it; the error is above. WiSP needs Manage "
         f"Roles, and his own role above <@&{HELPER_ROLE}>.",
     ]
@@ -320,7 +350,7 @@ async def test_another_discord_failure_is_reported_and_the_rest_still_get_it(
     bot: app.WispBot, server: FakeServer
 ) -> None:
     for user_id in (MEMBER_ID, HOLDER_ID):
-        await activate_feeder(bot, user_id)
+        await know(bot, user_id)
     failing = server.add(MEMBER_ID)
     failing.add_roles.side_effect = discord.HTTPException(MagicMock(status=500), "boom")
     fine = server.add(HOLDER_ID)
@@ -330,7 +360,7 @@ async def test_another_discord_failure_is_reported_and_the_rest_still_get_it(
     report, answer = server.sent()
     assert report.startswith("Error in giving the helper role: HTTPException:")
     fine.add_roles.assert_awaited_once()
-    assert "・Given to 1 of the members who fed WiSP a track" in answer
+    assert "Given to 1 just now" in answer
 
 
 @pytest.mark.parametrize(
@@ -623,6 +653,83 @@ async def test_a_switch_that_fails_is_reported_and_records_nothing(
     (report,) = server.sent()
     assert report.startswith("Error in the Caretaker pings switch: Forbidden:")
     assert (await bot.players.get(GUILD_ID, MEMBER_ID)).help_pings_off is False
+
+
+async def test_the_switch_tells_a_member_who_cannot_feed_him_why_it_did_nothing(
+    bot: app.WispBot, server: FakeServer
+) -> None:
+    await set_role(bot)
+    member = server.add(MEMBER_ID)
+    take_feeding_role(member)
+
+    answers = await press_switch(bot, server, member)
+
+    member.add_roles.assert_not_awaited()
+    assert answers == [
+        "♪ That didn't work: you need one of the roles that can feed WiSP to be "
+        f"a Caretaker: <@&{FEEDING_ROLE}>."
+    ]
+
+
+async def test_a_holder_who_cannot_feed_him_can_still_turn_the_pings_off(
+    bot: app.WispBot, server: FakeServer
+) -> None:
+    await set_role(bot)
+    member = server.add(MEMBER_ID, HELPER_ROLE)
+    take_feeding_role(member)
+
+    await press_switch(bot, server, member)
+
+    member.remove_roles.assert_awaited_once()
+
+
+# ---
+# Giving the role for any button or command
+# ---
+
+
+@pytest.mark.parametrize(
+    ("custom_id", "command", "given"),
+    [
+        ("wisp:poke", None, True),
+        (None, "wisp feed", True),
+        (None, "wisp board", False),
+        (HELP_PINGS_ID, None, False),
+        ("wisp:caretakerpings", None, False),
+    ],
+)
+async def test_any_button_or_command_gives_the_role(
+    bot: app.WispBot,
+    server: FakeServer,
+    custom_id: str | None,
+    command: str | None,
+    given: bool,
+) -> None:
+    await set_role(bot)
+    member = server.add(MEMBER_ID)
+    interaction = make_interaction(bot, server, member)
+    interaction.type = discord.InteractionType.component
+    interaction.data = {} if custom_id is None else {"custom_id": custom_id}
+    interaction.command = None
+    if command is not None:
+        interaction.command = MagicMock(qualified_name=command)
+
+    await on_interaction(interaction)
+
+    assert member.add_roles.await_count == given
+
+
+async def test_a_role_that_cannot_be_given_is_only_logged(
+    bot: app.WispBot, server: FakeServer, caplog: pytest.LogCaptureFixture
+) -> None:
+    await set_role(bot)
+    member = server.add(MEMBER_ID)
+    member.add_roles.side_effect = forbidden()
+
+    assert await give_caretaker(bot, server.guild, member) is False
+
+    assert f"Could not give {MEMBER_ID} the helper role" in caplog.text
+    assert server.sent() == []
 
 
 # ---

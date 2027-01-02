@@ -221,8 +221,8 @@ _MENU: Final[tuple[tuple[str, tuple[_Entry, ...]], ...]] = (
             _Entry(("food",), "How much a ViiBR track and a Suno track fill him."),
             _Entry(
                 ("helperrole",),
-                "The Caretaker role: given to everyone who feeds him, pinged by "
-                "his House posts.",
+                "The Caretaker role, for anyone who can feed him and does things "
+                "with him.",
             ),
             _Entry(("caretaker",), "Post that role's button."),
             _Entry(("beta",), "Open or close beta testing."),
