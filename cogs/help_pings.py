@@ -269,7 +269,8 @@ class CaretakerPingsButton(
 
     The post is shared, so its label never changes: each press flips the
     presser's own help pings, the same as the button under their board, and
-    says privately which way they went.
+    says privately which way they went. Turning them on also sends
+    `caretaker_button`, so a track the button answered can feed Wisp.
     """
 
     def __init__(self) -> None:
@@ -299,8 +300,11 @@ class CaretakerPingsButton(
     async def _toggle(self, interaction: discord.Interaction) -> None:
         await interaction.response.defer()
         turned_on = await _flip(interaction)
-        if turned_on is not None:
-            await say_privately(interaction, _ON if turned_on else _OFF)
+        if turned_on is None:
+            return
+        await say_privately(interaction, _ON if turned_on else _OFF)
+        if turned_on:
+            bot_of(interaction).dispatch("caretaker_button", interaction)
 
 
 async def _flip(interaction: discord.Interaction) -> bool | None:

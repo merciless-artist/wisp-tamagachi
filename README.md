@@ -293,12 +293,16 @@ and `mp4s/`) are not committed.
   and your balance), or already done. A duel or poke that did not count says
   why. While he is frozen, snacks, gifts, medicine, pokes, duels and chores
   are refused; tracks, badge buys and magazine buys still work.
-- **Tracks.** A track that feeds him gets his `wisp_happy` reaction. One
-  that does not feed him gets no reaction and no post anywhere, so a busy
-  track drop never floods his House: no feeding role, board not opened, banned,
-  no living Wisp, daily limit, link already fed, a share link for no song, or
-  staff set that kind of track to 0 meal points. Wisp still never posts in the
-  track drop.
+- **Tracks.** A track that feeds him gets his `wisp_happy` reaction. A
+  member needs a feeding role, and either the Caretaker role or to have opened
+  `/wisp board` once. One with a feeding role and neither of those gets a reply
+  with the Caretaker button, at most once every 30 days and without a ping;
+  pressing it gives them the role and feeds him that track. That reply
+  is the only thing Wisp posts in the track drop. Any other track that does not
+  feed him gets no reaction and no post anywhere, so a busy track drop never
+  floods his House: no feeding role, banned, no living Wisp, daily limit, link
+  already fed, a share link for no song, or staff set that kind of track to 0
+  meal points.
 
 ## Setup
 

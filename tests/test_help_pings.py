@@ -796,6 +796,20 @@ async def test_caretaker_without_a_channel_posts_where_it_was_used(
     assert posted_button(server.channel).label == "Caretaker pings on/off"
 
 
+async def test_only_turning_the_pings_on_offers_the_track_it_answered(
+    bot: app.WispBot, server: FakeServer, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await set_role(bot)
+    sent: list[str] = []
+    monkeypatch.setattr(bot, "dispatch", lambda event, *_: sent.append(event))
+
+    await press_switch(bot, server, server.add(MEMBER_ID, HELPER_ROLE))
+    assert sent == []
+
+    await press_switch(bot, server, server.add(NEWCOMER_ID))
+    assert sent == ["caretaker_button"]
+
+
 async def test_a_member_who_never_played_gets_the_role_from_the_button(
     bot: app.WispBot, server: FakeServer
 ) -> None:
