@@ -353,4 +353,4 @@ async def test_a_member_who_has_not_joined_cannot_spin(
     server.member = member_of(OTHER_USER_ID)
     interaction = make_interaction(bot, server)
     await slots.start_slots(interaction)
-    assert replies(interaction)[0].startswith("♪ Open /wisp board first")
+    assert replies(interaction)[0].startswith("♪ Join WiSP first")

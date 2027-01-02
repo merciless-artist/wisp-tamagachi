@@ -20,6 +20,7 @@ from cogs.announce import post_events, say_in_mealtime
 from cogs.channels import in_channel
 from cogs.help_pings import give_caretaker, holds_role
 from cogs.players import Blocker, feeder_blocker, maybe_meet
+from cogs.slots import SlotsButton
 from cogs.staff import StaffContext, guild_of, is_command, reply, usage_line
 from cogs.studio import helper_role, with_caretaker_pings
 from db.activity import InteractionKind
@@ -327,7 +328,8 @@ class Feeding(commands.Cog):
         track: Track,
         meal: Meal,
     ) -> None:
-        """Post the track and what it earned the member in Mealtime.
+        """Post the track and what it earned the member in Mealtime, with a Spin
+        button when it earned a slot spin.
 
         A failure is posted in Mealtime, or in Wisp's House when Mealtime cannot
         be reached.
@@ -342,7 +344,13 @@ class Feeding(commands.Cog):
             f"This fed WiSP. Here's what it earned you: {' ・ '.join(earned)}",
         )
         text = f"♪ {author.mention} fed WiSP ・ {track.url}\n{receipt}"
-        await say_in_mealtime(self.bot, guild, text, "forwarding a track to Mealtime")
+        view = None
+        if meal.spin:
+            view = discord.ui.View(timeout=None)
+            view.add_item(SlotsButton("Spin"))
+        await say_in_mealtime(
+            self.bot, guild, text, "forwarding a track to Mealtime", view=view
+        )
 
 
 # ---

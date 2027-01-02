@@ -3,7 +3,7 @@
 A menu lives only in the memory of the bot that sent it. It never times out
 (`Lasting`), and the custom id of everything in it carries this run's token.
 After a restart the old menu still shows; `ClosedMenu` and `ClosedPage` catch
-a press on its selects and its buttons and tell the member to open the menu
+a press on its selects and its buttons and offer a button that opens the menu
 again. A press on a menu this run sent goes to the menu itself: discord.py
 offers every press to the dynamic items as well as to the live view, so they
 turn away this run's token and each press is answered once.
@@ -15,10 +15,12 @@ from typing import Any, Final
 
 import discord
 
-from cogs.groups import MENU
+from cogs.speech import CARDS_ID, FEED_ID, VAULT_ID, house_view
 
 RUN: Final = secrets.token_hex(4)
-CLOSED: Final = f"♪ This menu closed when WiSP restarted. Open it again with {MENU}."
+CLOSED: Final = "♪ This menu closed when WiSP restarted."
+_REOPENS: Final = {"feed": FEED_ID, "viibeezpack": CARDS_ID}
+"""The button that opens each slot's menu; every other slot is the Vault's."""
 
 
 class Lasting:
@@ -48,6 +50,19 @@ def page_id(slot: str, run: str = RUN) -> str:
     return f"wisp:page:{run}:{slot}"
 
 
+async def _say_closed(interaction: discord.Interaction, slot: str) -> None:
+    """Tell the member `slot`'s menu closed, with a button that opens it again."""
+    again = discord.ui.Button[discord.ui.View](
+        label="Open it again",
+        style=discord.ButtonStyle.primary,
+        custom_id=_REOPENS.get(slot, VAULT_ID),
+    )
+    await interaction.response.defer(ephemeral=True, thinking=True)
+    await interaction.followup.send(
+        CLOSED, view=house_view(again), ephemeral=True, wait=True
+    )
+
+
 class ClosedMenu(
     discord.ui.DynamicItem[discord.ui.Select[Any]],
     template=re.compile(r"wisp:menu:(?P<run>[0-9a-f]{8}):(?P<slot>[a-z]+)"),
@@ -61,6 +76,7 @@ class ClosedMenu(
 
     def __init__(self, slot: str, run: str) -> None:
         super().__init__(discord.ui.Select(custom_id=menu_id(slot, run)))
+        self.slot = slot
         self.run = run
 
     @classmethod
@@ -79,8 +95,8 @@ class ClosedMenu(
         return self.run != RUN
 
     async def callback(self, interaction: discord.Interaction) -> None:
-        """Tell the member the menu closed and where to open it again."""
-        await interaction.response.send_message(CLOSED, ephemeral=True)
+        """Tell the member the menu closed and offer to open it again."""
+        await _say_closed(interaction, self.slot)
 
 
 class ClosedPage(
@@ -94,6 +110,7 @@ class ClosedPage(
 
     def __init__(self, slot: str, run: str) -> None:
         super().__init__(discord.ui.Button(custom_id=page_id(slot, run)))
+        self.slot = slot
         self.run = run
 
     @classmethod
@@ -112,5 +129,5 @@ class ClosedPage(
         return self.run != RUN
 
     async def callback(self, interaction: discord.Interaction) -> None:
-        """Tell the member the menu closed and where to open it again."""
-        await interaction.response.send_message(CLOSED, ephemeral=True)
+        """Tell the member the menu closed and offer to open it again."""
+        await _say_closed(interaction, self.slot)

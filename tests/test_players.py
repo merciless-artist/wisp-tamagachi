@@ -384,7 +384,7 @@ async def test_a_credit_past_the_daily_limit_names_the_limit(bot: app.WispBot) -
     ("roles", "activated", "reason"),
     [
         ((), True, f"you don't have a role that can feed WiSP: <@&{QUALIFYING_ROLE}>."),
-        ((QUALIFYING_ROLE,), False, "you haven't opened /wisp board yet."),
+        ((QUALIFYING_ROLE,), False, "you haven't joined yet."),
     ],
     ids=["no-role", "board-not-opened"],
 )

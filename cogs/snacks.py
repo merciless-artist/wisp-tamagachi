@@ -56,6 +56,7 @@ from cogs.players import (
     check_member,
     maybe_meet,
     member_blocker,
+    needs_join,
     no_wisp_text,
     press,
     refusal_text,
@@ -569,6 +570,9 @@ async def _confirm(
 ) -> None:
     """Show the Vault's `page` in place of the one pressed, under `note`.
 
+    A `note` that says the member has not joined is answered privately instead,
+    with the Join WiSP button, and the page stays as it is.
+
     A failure is reported as `context` and never reaches the caller, so
     whatever follows the confirmation, such as announcing a gift, still
     happens. With `tell_member`, the member is also told it failed, for when
@@ -577,6 +581,9 @@ async def _confirm(
     bot = bot_of(interaction)
     guild_id = require_guild(interaction)
     try:
+        if note is not None and needs_join(note):
+            await say_privately(interaction, note)
+            return
         vault = await page(bot, guild_id, interaction.user.id, note)
         await interaction.edit_original_response(view=vault, allowed_mentions=_NO_PING)
     except EXPECTED_FAILURES as error:

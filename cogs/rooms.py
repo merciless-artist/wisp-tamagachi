@@ -23,7 +23,7 @@ if TYPE_CHECKING:
 # ---
 
 
-NOT_JOINED: Final = "Open /wisp board first so WiSP can give you a storage locker."
+NOT_JOINED: Final = "Join WiSP first so he can give you a storage locker."
 _RENAME_CONTEXT: Final = "renaming a room"
 _MAKE_CONTEXT: Final = "making a storage locker"
 

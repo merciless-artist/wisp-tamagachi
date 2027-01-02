@@ -13,7 +13,7 @@ import pytest
 import app
 from cogs import interaction as interaction_cog
 from cogs.conversation import PokeButton
-from cogs.interaction import interaction_layout, interaction_lines
+from cogs.interaction import MenuButton, interaction_layout, interaction_lines
 from cogs.rhyme_duel import PlayButton
 from cogs.snacks import FeedButton, ShopButton, SnackPackButton
 from cogs.viibeez import ViiBeeZButton
@@ -144,6 +144,20 @@ async def test_each_line_is_followed_by_its_persistent_button() -> None:
         (LunchboxButton, "Lunchbox", "wisp:lunchbox"),
     ]
     assert interaction_layout().timeout is None
+
+
+async def test_everything_else_opens_the_menu_only_to_the_presser(
+    bot: app.WispBot,
+) -> None:
+    interaction = make_interaction(bot)
+
+    await MenuButton().callback(interaction)
+
+    call = interaction.followup.send.await_args
+    assert call.kwargs["ephemeral"] is True
+    assert call.kwargs["wait"] is True
+    assert [text for text, _ in card_parts(sent_menu(call))] == LINES
+    interaction.channel.send.assert_not_awaited()
 
 
 async def test_the_lines_match_the_card() -> None:

@@ -65,7 +65,7 @@ NO_ROLE = (
     "♪ You can't take care of WiSP: you don't have a role that can feed WiSP: "
     f"<@&{QUALIFYING_ROLE}>."
 )
-NOT_OPENED = "♪ You can't take care of WiSP: you haven't opened /wisp board yet."
+NOT_OPENED = "♪ You can't take care of WiSP: you haven't joined yet."
 BANNED = "♪ You can't take care of WiSP: you are banned from feeding WiSP right now."
 FROZEN = "♪ WiSP is frozen right now, so nothing can change until staff unfreeze him."
 NO_POST = "♪ That post can't be found, so nothing was done."

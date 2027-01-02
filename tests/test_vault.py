@@ -18,6 +18,7 @@ import app
 from cogs import groups, vault
 from cogs.headers import without_title
 from cogs.snacks import ShopButton, SnackPackButton
+from cogs.speech import FEED_ID
 from cogs.studio import LEADERBOARD_LINE
 from cogs.vault import (
     refresh_vault,
@@ -276,6 +277,31 @@ async def test_board_activates_once(bot: app.WispBot) -> None:
     assert board_only.startswith(INTRO[0])
     player = await bot.players.get(GUILD_ID, FIRST_USER)
     assert (player.activated_at, player.balance) == (activated, STARTER_COINS)
+
+
+async def test_the_join_button_joins_once_and_offers_the_care_buttons(
+    bot: app.WispBot, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    room = AsyncMock()
+    monkeypatch.setattr(vault, "open_room", room)
+    first, second = make_interaction(bot), make_interaction(bot)
+
+    await vault.JoinWispButton().callback(first)
+    await vault.JoinWispButton().callback(second)
+
+    (welcome,) = followups(first)
+    assert f"{STARTER_COINS} WC to start" in welcome and DISCLAIMER in welcome
+    assert followups(second) == [
+        "♪ You've already joined. Pick a button to play with him."
+    ]
+    for pressed in (first, second):
+        assert pressed.followup.send.await_args.kwargs["wait"] is True
+        view = pressed.followup.send.await_args.kwargs["view"]
+        assert FEED_ID in [child.custom_id for child in view.children]
+    assert room.await_count == 2
+    player = await bot.players.get(GUILD_ID, FIRST_USER)
+    assert player.activated_at is not None
+    assert player.balance == STARTER_COINS
 
 
 async def test_board_skips_a_disclaimer_already_seen(bot: app.WispBot) -> None:
