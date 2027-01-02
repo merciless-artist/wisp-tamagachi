@@ -403,9 +403,12 @@ where the command was used.
   choose which roles can feed Wisp. A refusal for a missing role
   names the server's feeding roles (up to two, then "or N more").
 - `!wisp helperrole @role` sets the helper role, pinged by the mess, tantrum
-  and lights off posts (see His chores), and gives it at once to every member
-  who opened `/wisp board`, is still in the server and has not turned help
-  pings off; the answer says how many got it. A failure to give it is posted
+  and lights off posts (see His chores). Only members with a role that can feed
+  Wisp (`!wisp roles`) can have it. They get it the first time they do anything
+  with him (talk to him, feed him, press one of his buttons or use one of his
+  commands), unless they are banned from him or turned help pings off. The
+  command also gives it at once to every such member who ever opened
+  `/wisp board` or talked to him; the answer says how many. A failure is posted
   where the command was used as `Error in giving the helper role: ...`, and a
   Forbidden stops the rest (Wisp needs Manage Roles and his own role above the
   helper role). @everyone is refused. `!wisp helperrole off` clears it, so the
@@ -495,7 +498,8 @@ where the command was used.
 - `!wisp caretaker [#channel] [words...]` posts the button that gives
   the helper role, in that channel or thread (or where it was used), then
   deletes the command. Without words he uses his own. Anyone who can see the
-  post can press it to get the role, and again to drop it. Post it in as many
+  post and has a role that can feed Wisp can press it to get the role, and again to drop it;
+  anyone else is told why not. Post it in as many
   places as you like.
 - `!wisp song <link> <words...>` makes Wisp post the words and, underneath,
   the link (http or https) in the Jam Space thread, exactly as typed: no
@@ -509,13 +513,12 @@ Member commands:
 
 - `/wisp board` shows the leaderboard and Wisp's past versions, privately,
   with the shop and Snack Pack buttons. Open it once to join in. With a helper
-  role set, opening it gives you that role right away, and the buttons end
+  role set, a member who can feed Wisp gets that role, and the buttons end
   with **Stop help pings** (or **Get help pings** when you don't have it),
   which takes the role off or gives it back, says so privately and relabels
-  itself to match. Once you
-  stop them, Wisp never gives the role back on his own; pressing Get help
-  pings does. A role Wisp cannot give is only logged, and the board still
-  shows.
+  itself to match. Once you stop them, Wisp never gives the role back on his
+  own; pressing Get help pings does. A role Wisp cannot give is only logged, and
+  the board still shows.
 - `/wisp vault` (also the **ViiBR Vault** button) is the shop, where you spend
   wisp coins (WC, the points you can spend). It is one private Components V2
   message that turns its pages in place. The front page says what Wisp wants

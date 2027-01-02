@@ -22,6 +22,7 @@ from cogs.assets import MoodGif, mood_image, nap_image, wake_video
 from cogs.channels import where_of
 from cogs.chores import wake_by_poke
 from cogs.groups import require_guild
+from cogs.help_pings import give_caretaker
 from cogs.house_memory import keep, recall
 from cogs.moody import moody_round, post, view_kwargs
 from cogs.pictures import art_kwargs, talk_image
@@ -495,6 +496,8 @@ class Conversation(commands.Cog):
         player = await self.bot.players.get(guild.id, message.author.id)
         if player.is_banned(now):
             return
+        if isinstance(message.author, discord.Member):
+            await give_caretaker(self.bot, guild, message.author)
         if await self.bot.players.see_disclaimer(guild.id, player.user_id, now):
             try:
                 await _reply(self.bot, message, DISCLAIMER)

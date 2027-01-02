@@ -1,13 +1,12 @@
 """Help pings: the helper role, pinged when Wisp needs a member's hand.
 
-Staff choose the role with `!wisp helperrole`. A member gets it the first time
-a track of theirs feeds Wisp (feeding already needs /wisp board opened), and
-Wisp's House posts for a mess, a tantrum, lights off, getting lonely and a new
-episode on his TV ping it. A member who fed him turns it off and on again with
-the button under their board or the Caretaker pings switch under any House
-post that pinged them, and one who turned it off is never given it again by
-Wisp. Anyone can also take the role with the same switch under a post staff
-put up with `!wisp caretaker`.
+Staff choose the role with `!wisp helperrole`; only members with a role that can
+feed him may have it. Such a member gets it the first time they do anything with
+Wisp, and his House posts for a mess, a tantrum, lights off, getting lonely and
+a new episode on his TV ping it. They turn it off and on again with the button
+under their board, the Caretaker pings switch under any House post that pinged
+them, or the same switch under a post staff put up with `!wisp caretaker`. One
+who turned it off is never given it again by Wisp.
 """
 
 import logging
@@ -27,7 +26,8 @@ from cogs.studio import (
     helper_role,
     with_caretaker_pings,
 )
-from wisp.text import MESSAGE_LIMIT, text_length
+from wisp.rules import FEEDING_ROLES_SHOWN
+from wisp.text import MESSAGE_LIMIT, any_role, text_length
 
 if TYPE_CHECKING:
     from app import WispBot
@@ -38,7 +38,7 @@ HELP_PINGS_ID: Final = "wisp:helppings"
 STOP_LABEL: Final = "Stop help pings"
 GET_LABEL: Final = "Get help pings"
 _GIVING: Final = "giving the helper role"
-_FED_REASON: Final = "Fed WiSP a track"
+_DID_REASON: Final = "Did something with WiSP"
 _ON_REASON: Final = "Turned help pings on"
 _OFF_REASON: Final = "Turned help pings off"
 _ON: Final = (
@@ -52,6 +52,10 @@ _OFF: Final = (
 )
 _NO_PING: Final = discord.AllowedMentions.none()
 _NO_ROLE: Final = "♪ There are no help pings right now: staff haven't set a role."
+_MAY_NOT: Final = (
+    "♪ That didn't work: you need one of the roles that can feed WiSP to be a "
+    "Caretaker: {roles}."
+)
 _NOT_EVERYONE: Final = (
     "♪ Everyone has that role, so pinging it would ping the whole server. "
     "Pick another role."
@@ -71,6 +75,7 @@ _NO_ROLE_TO_GIVE: Final = (
     "♪ There's no Caretaker role to hand out yet. Set it with "
     "!wisp helperrole @role, then post the button."
 )
+_BOARD_COMMAND: Final = "wisp board"
 _BUTTON_CANNOT_GIVE: Final = (
     "♪ Not posted: the button wouldn't work yet. WiSP needs Manage Roles, and "
     "his own role above {role}."
@@ -86,23 +91,64 @@ def holds_role(member: discord.Member, role: discord.Role) -> bool:
     return any(held.id == role.id for held in member.roles)
 
 
-async def give_on_feed(
+async def _may_have_it(
     bot: "WispBot", guild: discord.Guild, member: discord.Member
-) -> None:
-    """Give the helper role to a member whose track just fed Wisp, unless they
-    turned it off.
+) -> bool:
+    """Whether the member has one of the roles that can feed Wisp."""
+    feeding = await bot.settings.roles(guild.id)
+    return any(held.id in feeding for held in member.roles)
 
-    A Discord failure is only logged, so it never spoils the feed.
+
+async def give_caretaker(
+    bot: "WispBot", guild: discord.Guild, member: discord.Member
+) -> bool:
+    """Give the helper role to a member who did something with Wisp.
+
+    Only a member with a role that can feed him gets it, never one who is banned from
+    Wisp or turned it off. A Discord failure is only logged, so it never
+    spoils what they did. Returns whether they hold the role now.
     """
     role = helper_role(guild, await bot.settings.get(guild.id))
-    if role is None or holds_role(member, role):
-        return
-    if (await bot.players.get(guild.id, member.id)).help_pings_off:
-        return
+    if role is None:
+        return False
+    if holds_role(member, role):
+        return True
+    if not await _may_have_it(bot, guild, member):
+        return False
+    player = await bot.players.get(guild.id, member.id)
+    if player.help_pings_off or player.is_banned(discord.utils.utcnow()):
+        return False
     try:
-        await member.add_roles(role, reason=_FED_REASON)
+        await member.add_roles(role, reason=_DID_REASON)
     except discord.HTTPException as error:
         log.warning("Could not give %d the helper role: %s", member.id, error)
+        return False
+    return True
+
+
+def _custom_id(interaction: discord.Interaction) -> object:
+    """The custom id of the button pressed, or None when it was no button."""
+    return None if interaction.data is None else interaction.data.get("custom_id")
+
+
+async def on_interaction(interaction: discord.Interaction) -> None:
+    """Give the helper role for any button or command of Wisp's.
+
+    The two switches are left out, since they change the role themselves, and
+    so is /wisp board, which gives it before it draws its button.
+    """
+    if (
+        interaction.type is discord.InteractionType.autocomplete
+        or _custom_id(interaction) in (HELP_PINGS_ID, CARETAKER_PINGS_ID)
+        or (
+            interaction.command is not None
+            and interaction.command.qualified_name == _BOARD_COMMAND
+        )
+        or interaction.guild is None
+        or not isinstance(interaction.user, discord.Member)
+    ):
+        return
+    await give_caretaker(bot_of(interaction), interaction.guild, interaction.user)
 
 
 async def board_toggle(
@@ -110,44 +156,42 @@ async def board_toggle(
 ) -> bool | None:
     """Whether the member's board shows the help pings button holding the role.
 
-    None means no button: there is no helper role, or the member neither
-    holds it nor ever fed Wisp a track. Opening the board gives nothing.
+    Opening the board counts as doing something with Wisp, so it gives the
+    role first. None means no button: there is no helper role, or the member
+    neither holds it nor may have it.
     """
-    role = helper_role(guild, await bot.settings.get(guild.id))
-    if role is None:
-        return None
-    if holds_role(member, role):
+    if await give_caretaker(bot, guild, member):
         return True
-    if await bot.activity_log.has_fed_a_track(guild.id, member.id):
-        return False
-    return None
+    if helper_role(guild, await bot.settings.get(guild.id)) is None:
+        return None
+    return False if await _may_have_it(bot, guild, member) else None
 
 
-async def give_to_feeders(
+async def give_to_everyone_so_far(
     bot: "WispBot",
     guild: discord.Guild,
     role: discord.Role,
     where: discord.abc.Messageable | None,
 ) -> tuple[int, bool]:
-    """Give `role` to every member who opened /wisp board, fed Wisp a track and
-    lacks it.
+    """Give `role` to every member who ever did something with Wisp, has a role
+    that can feed him and lacks it.
 
-    Members who turned help pings off and members who left the server are
-    skipped. A Discord failure is reported in `where`; a Forbidden stops the
-    rest, since Wisp may not give the role to anyone then. Returns how many
+    Members who turned help pings off, are banned from Wisp or left the server
+    are skipped. A Discord failure is reported in `where`; a Forbidden stops
+    the rest, since Wisp may not give the role to anyone then. Returns how many
     members got it and whether any failed.
     """
     given = 0
     failed = False
-    feeders = await bot.activity_log.track_feeder_ids(guild.id)
-    for player in await bot.players.activated(guild.id):
-        if player.help_pings_off or player.user_id not in feeders:
+    now = discord.utils.utcnow()
+    for player in await bot.players.joined_or_talked(guild.id):
+        if player.help_pings_off or player.is_banned(now):
             continue
         try:
             member = await guild.fetch_member(player.user_id)
-            if holds_role(member, role):
+            if holds_role(member, role) or not await _may_have_it(bot, guild, member):
                 continue
-            await member.add_roles(role, reason=_FED_REASON)
+            await member.add_roles(role, reason=_DID_REASON)
         except discord.NotFound:
             continue
         except discord.HTTPException as error:
@@ -264,16 +308,22 @@ async def _flip(interaction: discord.Interaction) -> bool | None:
     who doesn't, and return whether they are on now.
 
     The role changes first, so a failed change records nothing. With no
-    helper role, the presser is told so privately and this returns None.
+    helper role, or for a presser who may not have it, the presser is
+    told why privately and this returns None.
     """
     bot = bot_of(interaction)
     guild_id = require_guild(interaction)
     member = interaction.user
-    role = helper_role(interaction.guild, await bot.settings.get(guild_id))
-    if role is None or not isinstance(member, discord.Member):
+    guild = interaction.guild
+    role = helper_role(guild, await bot.settings.get(guild_id))
+    if guild is None or role is None or not isinstance(member, discord.Member):
         await say_privately(interaction, _NO_ROLE)
         return None
     turning_on = not holds_role(member, role)
+    if turning_on and not await _may_have_it(bot, guild, member):
+        feeding = any_role(await bot.settings.roles(guild_id), FEEDING_ROLES_SHOWN)
+        await say_privately(interaction, _MAY_NOT.format(roles=feeding))
+        return None
     if turning_on:
         await member.add_roles(role, reason=_ON_REASON)
     else:
@@ -294,8 +344,10 @@ async def _flip(interaction: discord.Interaction) -> bool | None:
     usage="@role | off",
 )
 async def helperrole(ctx: StaffContext, role: discord.Role) -> None:
-    """Make `role` the helper role and give it to everyone who fed Wisp a track.
+    """Make `role` the helper role and give it to everyone who earned it.
 
+    That is every member with a role that can feed Wisp who ever did something
+    with him.
     @everyone is refused, since pinging it pings the whole server. The answer
     warns when Discord won't let Wisp ping the role, so staff can fix it.
     """
@@ -304,11 +356,12 @@ async def helperrole(ctx: StaffContext, role: discord.Role) -> None:
         return
     guild = guild_of(ctx)
     await ctx.bot.settings.update(guild.id, helper_role_id=role.id)
-    given, failed = await give_to_feeders(ctx.bot, guild, role, ctx.channel)
+    given, failed = await give_to_everyone_so_far(ctx.bot, guild, role, ctx.channel)
     lines = [
         f"♪ {role.mention} is WiSP's helper role now. His mess, tantrum, "
         "lights off, lonely and new episode posts in his House ping it.",
-        f"・Given to {given} of the members who fed WiSP a track",
+        "・Members with a role that can feed WiSP get it when they do anything "
+        f"with him. Given to {given} just now",
         *await _ping_warning(ctx, role),
     ]
     if failed:
@@ -379,7 +432,10 @@ async def caretaker(
 
 
 async def setup(bot: "WispBot") -> None:
-    """Load the helper role commands and register both help pings buttons."""
+    """Load the helper role commands, both help pings buttons and the listener
+    that gives the role.
+    """
     bot.add_command(helperrole)
     bot.add_command(caretaker)
     bot.add_dynamic_items(HelpPingsButton, CaretakerPingsButton)
+    bot.add_listener(on_interaction)

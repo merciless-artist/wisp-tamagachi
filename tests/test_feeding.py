@@ -326,7 +326,7 @@ async def test_a_fed_track_gives_the_helper_role(
 
     await cog.on_message(message(VIIBR_URL, author=author))
 
-    author.add_roles.assert_awaited_once_with(role, reason="Fed WiSP a track")
+    author.add_roles.assert_awaited_once_with(role, reason="Did something with WiSP")
 
 
 async def test_a_track_that_does_not_feed_gives_no_helper_role(

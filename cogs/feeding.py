@@ -17,7 +17,7 @@ from discord.ext import commands
 
 from cogs.announce import post_events, say_in_mealtime
 from cogs.channels import in_channel
-from cogs.help_pings import give_on_feed
+from cogs.help_pings import give_caretaker
 from cogs.players import feeder_blocker, maybe_meet
 from cogs.staff import StaffContext, guild_of, is_command, reply, usage_line
 from db.activity import InteractionKind
@@ -128,7 +128,7 @@ class Feeding(commands.Cog):
         except NotFed:
             return
         await self._react(guild, message)
-        await give_on_feed(self.bot, guild, author)
+        await give_caretaker(self.bot, guild, author)
         await self._forward(guild, author, track, meal)
         await post_events(self.bot, guild.id, meal.events)
         await maybe_meet(

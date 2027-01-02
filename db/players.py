@@ -108,6 +108,19 @@ class PlayerRepo:
         )
         return [_from_row(row) for row in rows]
 
+    async def joined_or_talked(self, guild_id: int) -> list[Player]:
+        """Return the players who opened /wisp board or talked to Wisp, by id.
+
+        The rest are blank rows, made by looking someone up.
+        """
+        rows = await self._db.fetchall(
+            f"{_SELECT} {self._db.t('players')} WHERE guild_id = %s "
+            "AND (activated_at IS NOT NULL OR disclaimer_seen_at IS NOT NULL) "
+            "ORDER BY user_id",
+            (guild_id,),
+        )
+        return [_from_row(row) for row in rows]
+
     async def add_points(self, guild_id: int, user_id: int, points: int) -> None:
         """Pay the member `points` wisp coins.
 

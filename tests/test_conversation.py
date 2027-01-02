@@ -3782,3 +3782,26 @@ async def test_a_poke_past_the_limit_still_counts_without_ai(
     assert tired in TIRED_LINES
     assert "\n" not in posts[2]
     assert posts[2].startswith(f"♪ <@{FIRST}> poked WiSP")
+
+
+# ---
+# The helper role
+# ---
+
+
+async def test_talking_to_him_gives_the_helper_role(
+    cog: Conversation,
+    bot: app.WispBot,
+    message: MessageFactory,
+    ai: AsyncMock,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    await lay(bot)
+    give = AsyncMock()
+    monkeypatch.setattr(conversation, "give_caretaker", give)
+    spoken = message.to_wisp("hi")
+    spoken.author = MagicMock(spec=discord.Member, id=FIRST, bot=False)
+
+    await cog.on_message(spoken)
+
+    give.assert_awaited_once_with(bot, spoken.guild, spoken.author)
