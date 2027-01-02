@@ -44,6 +44,8 @@ AUTH_FAILURE_STATUSES = frozenset({401, 403})
 # thoughts and can stop partway through his reply. Each provider is asked to
 # skip thinking its own way.
 GEMINI_NO_THINKING: Mapping[str, Any] = {"thinkingBudget": 0}
+# Gemini 3 Flash-Lite takes a level instead, and this is its lowest.
+GEMINI_LITE_THINKING: Mapping[str, Any] = {"thinkingLevel": "minimal"}
 GROQ_OPTIONS: Mapping[str, Any] = {"reasoning_effort": "none"}
 OPENROUTER_OPTIONS: Mapping[str, Any] = {"reasoning": {"enabled": False}}
 ELECTRONHUB_OPTIONS: Mapping[str, Any] = {"reasoning_effort": "none"}
@@ -148,6 +150,9 @@ class GeminiProvider:
         self.name = f"gemini {model}"
         self._url = f"{base_url}/models/{model}:generateContent"
         self._api_key = api_key
+        self._thinking = (
+            GEMINI_LITE_THINKING if LIGHT_MODEL_MARK in model else GEMINI_NO_THINKING
+        )
 
     async def complete(self, session: aiohttp.ClientSession, prompt: Prompt) -> str:
         """Ask Gemini; thought parts are left out of the answer."""
@@ -156,7 +161,7 @@ class GeminiProvider:
             "contents": [{"role": "user", "parts": [{"text": prompt.user}]}],
             "generationConfig": {
                 "maxOutputTokens": AI_MAX_OUTPUT_TOKENS,
-                "thinkingConfig": dict(GEMINI_NO_THINKING),
+                "thinkingConfig": dict(self._thinking),
             },
         }
         return await post_for_text(
